@@ -6,14 +6,20 @@ from typing import Optional
 
 
 def find_data_dir(start: Optional[Path] = None) -> Optional[Path]:
-    """Return ``kit-app-template-main/source/data`` if discoverable."""
+    """Return ``source/data`` if discoverable (dev tree or packaged ``app/`` layout)."""
     try:
         probe = (start or Path(__file__).resolve())
         for _ in range(16):
+            if probe.is_file():
+                probe = probe.parent
+            # Packaged worker: /opt/goteverse/app/source/data (exts live under app/exts/)
+            if (probe / "source" / "data").is_dir():
+                return (probe / "source" / "data").resolve()
+            # Dev / ancestor named source
             if probe.name.lower() == "source" and (probe / "data").is_dir():
-                return probe / "data"
+                return (probe / "data").resolve()
             if probe.name.lower() == "kit-app-template-main" and (probe / "source" / "data").is_dir():
-                return probe / "source" / "data"
+                return (probe / "source" / "data").resolve()
             if probe.parent == probe:
                 break
             probe = probe.parent

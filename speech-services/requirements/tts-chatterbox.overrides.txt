@@ -1,0 +1,3 @@
+# Force the locked Perth revision when installing Chatterbox from Git.
+# chatterbox-tts metadata still lists Perth@master, which conflicts with the lock.
+resemble-perth @ git+https://github.com/resemble-ai/Perth.git@ce86c49d029f42272c1902eccb675556b9ed2330

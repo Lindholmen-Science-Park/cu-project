@@ -26,11 +26,11 @@ type FeatureCollection = {
 };
 
 export function pinColor(kind: CmsPin['kind']): string {
-  if (kind === 'toilet') return '#351a84';
-  if (kind === 'quietArea') return '#dcff7d';
+  if (kind === 'toilet') return '#1e1e1e';
+  if (kind === 'quietArea') return '#a0ffcd';
   if (kind === 'emergencyExit') return '#c0392b';
   if (kind === 'kiosk') return '#c45c26';
-  if (kind === 'ticketOffice') return '#5b2c8a';
+  if (kind === 'ticketOffice') return '#2f6f5e';
   if (kind === 'elevator') return '#5d6d7e';
   return '#ffffff';
 }
@@ -55,7 +55,7 @@ function ensurePoiLayers(map: MapboxMap): void {
       source: POI_SOURCE_ID,
       filter: ['has', 'point_count'],
       paint: {
-        'circle-color': '#351a84',
+        'circle-color': '#1e1e1e',
         'circle-opacity': 0,
         'circle-radius': 1,
       },
@@ -195,12 +195,15 @@ export function syncPoiMarkers(
     if (!pin) continue;
     const id = `pin-${pin.id}`;
     nextIds.add(id);
+    // Pin GPS from CMS world XZ — not querySourceFeatures geometry (cluster tiles can
+    // collapse every point onto one coordinate, stacking markers).
+    const lngLat: [number, number] = [pin.lon, pin.lat];
     const existing = markers.get(id);
     if (existing) {
-      existing.setLngLat(coords);
+      existing.setLngLat(lngLat);
     } else {
       const el = createPinButton(pin, t, onSelect);
-      markers.set(id, new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(coords).addTo(map));
+      markers.set(id, new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lngLat).addTo(map));
     }
   }
 

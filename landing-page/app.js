@@ -4,7 +4,6 @@ const CIRCULAR_CIRCUMFERENCE = 2 * Math.PI * 108;
 /** Hold the logo animation before the first status view. Matches logo-animation.gif (~3.3s). */
 const INTRO_MIN_MS = 3400;
 const config = window.ACCESSCITY_PIXEL_STREAMING_CONFIG || {};
-const inboundShareId = getInboundShareId();
 
 const landing = document.querySelector(".landing");
 const panels = {
@@ -27,6 +26,7 @@ const linearProgress = document.querySelector(".linear-progress");
 const linearFill = document.querySelector("#linear-progress-fill");
 
 let activeSessionId = "";
+let activeLease = null;
 let pollTimer = 0;
 let availabilityTimer = 0;
 /** @type {"warm" | "cold"} */
@@ -155,6 +155,13 @@ async function startSession() {
     }
 
     activeSessionId = payload.sessionId;
+    activeLease = payload;
+    if (payload.status === "ready" || payload.workerStatus === "ready") {
+      if (payload.publicIp && payload.signalingPort) {
+        redirectToStream(payload);
+        return;
+      }
+    }
     showStartingView(payload);
     startPolling();
   } catch (error) {
@@ -211,7 +218,12 @@ async function pollSession() {
 
     if (payload.status === "ready" || payload.workerStatus === "ready") {
       setProgress(100);
-      redirectToStream(payload);
+      redirectToStream({
+        ...activeLease,
+        ...payload,
+        connectionToken: payload.connectionToken || activeLease?.connectionToken,
+        sessionGeneration: payload.sessionGeneration || activeLease?.sessionGeneration,
+      });
       stopPolling();
       return;
     }
@@ -287,19 +299,7 @@ function buildViewerUrl(session) {
   if (session.sessionGeneration) {
     url.searchParams.set("generation", session.sessionGeneration);
   }
-  if (inboundShareId) {
-    url.searchParams.set("share", inboundShareId);
-  }
   return url.toString();
-}
-
-function getInboundShareId() {
-  const params = new URLSearchParams(window.location.search);
-  const share = String(params.get("share") || "").trim();
-  if (!share) {
-    return "";
-  }
-  return /^[A-Za-z0-9_-]{16,128}$/.test(share) ? share : "";
 }
 
 function showStartingView(session) {

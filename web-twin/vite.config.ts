@@ -6,6 +6,37 @@ import { cmsMediaProxyPlugin } from './vite.media-proxy';
 
 const DEFAULT_GATE_ROUTE_URL = 'https://citylab.gate-ai.eu/wayfinding/api/route';
 
+function aiChatProxy(env: Record<string, string>) {
+  const apiUrl = String(env.AI_AGENT_API_URL || '').trim();
+  if (!apiUrl) return {};
+  let parsed: URL;
+  try {
+    parsed = new URL(apiUrl);
+  } catch {
+    return {};
+  }
+  const username = String(env.AI_AGENT_USERNAME || '').trim();
+  const password = String(env.AI_AGENT_PASSWORD || '').trim();
+  const auth =
+    username && password ? Buffer.from(`${username}:${password}`).toString('base64') : '';
+  return {
+    '/ai-chat': {
+      target: parsed.origin,
+      changeOrigin: true,
+      timeout: 35_000,
+      proxyTimeout: 35_000,
+      rewrite: () => `${parsed.pathname}${parsed.search}`,
+      configure: (proxy: {
+        on: (event: string, fn: (proxyReq: { setHeader: (name: string, value: string) => void }) => void) => void;
+      }) => {
+        proxy.on('proxyReq', (proxyReq) => {
+          if (auth) proxyReq.setHeader('Authorization', `Basic ${auth}`);
+        });
+      },
+    },
+  };
+}
+
 function gateProxy(env: Record<string, string>) {
   const routeUrl = String(env.GATE_WAYFINDING_API_URL || env.VITE_GATE_WAYFINDING_API_URL || DEFAULT_GATE_ROUTE_URL).replace(
     /\/+$/,
@@ -22,7 +53,7 @@ function gateProxy(env: Record<string, string>) {
     '/gate-wayfinding': {
       target: parsed.origin,
       changeOrigin: true,
-      rewrite: () => `${parsed.pathname}${parsed.search}`,
+      rewrite: (path: string) => path.replace(/^\/gate-wayfinding/, '/wayfinding/api'),
       configure: (proxy: { on: (event: string, fn: (proxyReq: { setHeader: (name: string, value: string) => void }) => void) => void }) => {
         proxy.on('proxyReq', (proxyReq) => {
           if (key) proxyReq.setHeader('X-API-Key', key);
@@ -33,7 +64,7 @@ function gateProxy(env: Record<string, string>) {
 }
 
 export default defineConfig(({ command, mode }) => {
-  const env = loadEnv(mode, resolve(__dirname, '..'), ['VITE_', 'CMS_API', 'GATE_']);
+  const env = loadEnv(mode, resolve(__dirname, '..'), ['VITE_', 'CMS_API', 'GATE_', 'AI_AGENT_']);
   const cmsBase = String(env.VITE_CMS_API_BASE_URL || env.CMS_API_BASE_URL || '').replace(/\/+$/, '');
 
   return {
@@ -56,6 +87,7 @@ export default defineConfig(({ command, mode }) => {
             }
           : {}),
         ...gateProxy(env),
+        ...aiChatProxy(env),
       },
     },
   };

@@ -5,15 +5,16 @@ status: stable
 
 # Text-to-Speech (TTS)
 
-CU "Listen" buttons read out content via the browser **Web Speech API** (`SpeechSynthesis`). All voice logic lives in **one** place: `web-viewer-sample-main/src/services/speechSynthesis.ts`. Per-character voice data lives in **`interactions/engine.json`** on the Kit side — the frontend never picks a default character voice.
+CU "Listen" buttons synthesize audio through the **speech-services gateway** (`POST /speech/v1/tts`) and play the returned file in the browser. All voice logic lives in **one** place: `web-viewer-sample-main/src/services/speechSynthesis.ts` (`speakText` → `speechService.ts`). Per-character voice data lives in **`interactions/engine.json`** on the Kit side — the frontend never picks a default character voice. The browser Web Speech API is not used.
 
 ## Invariants
-- One module: `speechSynthesis.ts`. Voice **language** = language of the spoken text (WCAG 3.1.2). Voice **character** (gender/rate/pitch) from `AvatarVoiceProfile` in `engine.json`.
-- Gender is a preference, not a hard OS filter. TTS language must match the text being spoken (`wcag-accessibility.mdc`).
+- One module: `speechSynthesis.ts`. Voice **language** = language of the spoken text (WCAG 3.1.2). Gateway voice id/engine from `AvatarVoiceProfile` in `engine.json` when set.
+- TTS language must match the text being spoken (`wcag-accessibility.mdc`).
 - Frontend never invents a default character voice.
+- Gateway URL: hosted HTTPS viewer uses same-origin `/speech/v1` (CloudFront + session headers). Local Vite uses `VITE_SPEECH_SERVICE_URL` or `http://127.0.0.1:8088`. Optional `?speech=` override.
 
 ## Key files
-- `src/services/speechSynthesis.ts`, `interactions/engine.json`
+- `src/services/speechSynthesis.ts`, `src/services/speechService.ts`, `interactions/engine.json`
 
 ## Do not
 - Duplicate SpeechSynthesis helpers, hardcode gender allowlists, or pick a character voice in React.
@@ -119,9 +120,9 @@ That's it — `parseVoiceProfile` reads the `voice` field on the `avatarChat.ope
 ## Pitfalls
 
 - **Don't hardcode `FEMALE_/MALE_VOICE_PROFILE` in components or contexts** — those constants are TTS-implementation details (rate/pitch/name-hint defaults), not data about *who* has what voice. Always go through `parseVoiceProfile(<kit data>)`.
-- **Don't add new gender allowlists in `ttsLanguageFor`** — every UI language should get its own voice (the OS decides what's installed); the only "force-to-en" mapping lives in `aiLanguageFor`, scoped to AI request payloads and AI reply tagging.
-- **Voice list is async on first load** — `SpeechSynthesis.getVoices()` may return `[]` on the very first call. `pickVoice` returns `null` in that case and `speakText` falls back to the OS default; subsequent clicks pick correctly.
-- **Always cancel on unmount** — utterances continue speaking after the component unmounts unless you call `controller.cancel()` in a cleanup effect.
+- **Don't add new gender allowlists in `ttsLanguageFor`** — map UI/message language to a gateway locale (`en-US`, `sv-SE`, …). The only "force-to-en" mapping lives in `aiLanguageFor`, scoped to AI request payloads and AI reply tagging.
+- **Gateway must be reachable from the browser** — Listen fails with `network_error` / `model_unavailable` if `127.0.0.1:8088` is the Mac and Chatterbox is on the GPU worker. Forward 8088 or pass `?speech=`.
+- **Always cancel on unmount** — in-flight `/tts` and `<audio>` playback continue unless `controller.cancel()` runs in a cleanup effect.
 ## Related
 
 - Voice vs UI language: `localization.mdc`

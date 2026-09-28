@@ -13,6 +13,9 @@ export type WalkingPath = {
   distanceMeters: number;
   durationSeconds: number;
   source: 'mapbox' | 'straight' | 'gate' | 'stitched';
+  /** USD centimetres, aligned with `coordinates` (GATE waypoint z when present). */
+  worldYCm?: number[];
+  gateDebug?: import('./gateWayfinding').GateDebugProbe;
 };
 
 function encodeLngLat(point: LngLat): string {
@@ -108,12 +111,17 @@ export async function fetchWalkingPath(options: {
 export function snapPathToDestination(path: WalkingPath, dest: LngLat): WalkingPath {
   const last = path.coordinates[path.coordinates.length - 1];
   const destCoord: [number, number] = [dest.lon, dest.lat];
-  if (!last) return { ...path, coordinates: [destCoord] };
+  const ys = path.worldYCm;
+  const aligned = Boolean(ys && ys.length === path.coordinates.length);
+  if (!last) {
+    return { ...path, coordinates: [destCoord], worldYCm: aligned ? ys : undefined };
+  }
   const gap = distanceMeters({ lng: last[0], lat: last[1] }, { lng: dest.lon, lat: dest.lat });
   if (gap < 2) {
     const coordinates = path.coordinates.slice(0, -1);
     coordinates.push(destCoord);
-    return { ...path, coordinates };
+    return { ...path, coordinates, worldYCm: aligned ? ys : undefined };
   }
-  return { ...path, coordinates: [...path.coordinates, destCoord] };
+  const worldYCm = aligned && ys ? [...ys, ys[ys.length - 1]] : undefined;
+  return { ...path, coordinates: [...path.coordinates, destCoord], worldYCm };
 }

@@ -11,10 +11,14 @@
     "modeVenue": "Lieu",
     "enterVenue": "Ouvrir le plan du lieu",
     "modeThirdPerson": "3e personne",
-    "enterThirdPerson": "Activer la vue à la troisième personne"
+    "enterThirdPerson": "Activer la vue à la troisième personne",
+    "enterWalk": "Activer la vue marche"
   },
   "common": {
-    "labelInName": "{{visible}}, {{name}}"
+    "labelInName": "{{visible}}, {{name}}",
+    "listen": "Écouter",
+    "stopListening": "Arrêter l'écoute",
+    "send": "Envoyer"
   },
   "controls": {
     "openControls": "Ouvrir les contrôles",
@@ -73,7 +77,24 @@
   "venue": {
     "label": "Plan du lieu",
     "zoomIn": "Zoom avant",
-    "zoomOut": "Zoom arrière"
+    "zoomOut": "Zoom arrière",
+    "mapContent": "Contenu du plan du lieu",
+    "pois": "Lieux",
+    "cameras": "Caméras",
+    "cameraLabel": "Caméra {{id}}",
+    "closeCamera": "Fermer les détails de la caméra",
+    "cameraOnline": "Données récentes disponibles",
+    "cameraNoRecentData": "Aucune donnée récente",
+    "cameraSummary": "{{people}} personnes · {{vehicles}} véhicules · {{sound}} dB",
+    "sensorMetric": "Mesure affichée sur le plan",
+    "crowdDensity": "Densité du public",
+    "soundLevel": "Niveau sonore",
+    "low": "Faible",
+    "high": "Élevé",
+    "peopleObserved_one": "{{count}} personne observée",
+    "peopleObserved_other": "{{count}} personnes observées",
+    "liveEstimateNote": "Estimations en direct des caméras. Les zones peuvent se chevaucher ; il ne s'agit pas d'une prévision.",
+    "level": { "none": "Aucune donnée", "low": "Faible", "medium": "Moyen", "high": "Élevé" }
   },
   "cms": {
     "event": "Événement",
@@ -156,10 +177,80 @@
     "poiRouteUnreachable": "Aucun itinéraire piéton n'a pu être trouvé vers cet endroit.",
     "toiletMinAway": "{{count}} min de marche",
     "toiletSecAway": "{{count}} sec de marche",
+    "routeDistanceEta": "{{meters}} m · {{eta}}",
     "directionsBack": "Retour",
     "directionsCurrentPosition": "Position actuelle",
     "directionsStartNavigation": "Démarrer la navigation",
     "arrived": "Vous êtes arrivé !"
+  },
+  "debug": {
+    "gate": {
+      "title": "Pose GATE",
+      "show": "Afficher",
+      "hide": "Masquer",
+      "you": "Vous maintenant",
+      "expects": "Ce que GATE a utilisé",
+      "lonLat": "Lon, lat",
+      "usdXz": "USD X, Z (cm)",
+      "worldY": "USD Y",
+      "wouldSendZ": "z envoyé",
+      "requestStart": "Requête départ",
+      "requestDest": "Requête destination",
+      "snapStart": "Snap départ",
+      "snapDest": "Snap destination",
+      "drawSource": "Dessiné depuis",
+      "drawShortest": "shortest-path (viewer)",
+      "drawRoute": "repli /route",
+      "nodes": "Nœuds GATE",
+      "pathFirst": "Trajet premier z",
+      "pathLast": "Trajet dernier z",
+      "pathRange": "Plage z du trajet",
+      "startJump": "Y vs départ GATE",
+      "startJumpValue": "{{cm}} cm (joueur − premier GATE)",
+      "destGap": "Dest ΔXZ",
+      "heading": "Cap",
+      "headingValue": "twin {{twin}}° · trajet {{path}}° · Δ {{delta}}°",
+      "calib": "Calibrer le trajet",
+      "calibHint": "Le trajet citron se met à jour en direct. Copiez les chiffres quand un cap paraît juste.",
+      "graphShow": "Afficher la carte de nœuds GATE",
+      "graphLegend": "Couleurs des arêtes GATE",
+      "graphHint": "La carte de nœuds se dessine au-dessus de l’arène. Citron = plus proche, cyan = départ, orange = destination. En 1re personne : nœuds proches.",
+      "nearest": "Nœud le plus proche",
+      "legend": {
+        "rows": "Rangées de sièges",
+        "stairs": "Escaliers / ascenseur",
+        "roads": "Voies",
+        "enrichment": "Liens d’enrichissement",
+        "entrance": "Entrées"
+      },
+      "model": "Graphe GATE",
+      "modelEnriched": "Topologie enrichie (salle + voies extérieures)",
+      "modelOriginal": "Original zones / nœuds / arêtes",
+      "pivot": "Tourner autour de",
+      "pivotStart": "Départ du trajet",
+      "pivotVenue": "Centre de la salle",
+      "pivotOrigin": "Origine géoréf.",
+      "yaw": "Lacet (horaire)",
+      "east": "Est",
+      "north": "Nord",
+      "liftY": "Élever Y",
+      "reset": "Réinitialiser",
+      "copy": "Copier les chiffres",
+      "copied": "Copié",
+      "copyFailed": "Copie impossible",
+      "noRoute": "Planifiez un itinéraire dans la salle pour voir le départ et la destination GATE.",
+      "noSnap": "Pas de snap",
+      "level": "niveau",
+      "floor": {
+        "basement": "sous-sol",
+        "exterior": "extérieur",
+        "foyer": "hall",
+        "mezzanine": "mezzanine",
+        "parkett": "parterre",
+        "bowl": "tribune haute",
+        "unknown": "inconnu"
+      }
+    }
   },
   "seat": {
     "section": "Section",
@@ -172,9 +263,62 @@
     "navViewMode": "Mode de vue de navigation",
     "byFoot": "À pied",
     "wheelchair": "Fauteuil roulant",
+    "routePreferences": "Préférences d’itinéraire",
+    "avoidLoudAreas": "Éviter les zones bruyantes",
+    "avoidCrowdedAreas": "Éviter les zones fréquentées",
     "doesNotExist": "La place {{id}} n'existe pas",
     "label": "Place {{id}}",
     "sectionRowSeatLabel": "Section {{section}}, Rangée {{row}}, Place {{seat}}",
     "closeSeatRoute": "Fermer les indications vers votre place"
+  },
+  "streaming": {
+    "closeChat": "Fermer le chat",
+    "genericError": "Une erreur s'est produite. Veuillez réessayer."
+  },
+  "interactions": {
+    "avatar_saga": {
+      "greeting": "Bienvenue au Scandinavium\nComment puis-je vous aider ?",
+      "quickAction_navigate_help": "Comment naviguer",
+      "quickAction_horseshow_info": "Parlez-moi du Gothenburg Horseshow"
+    }
+  },
+  "avatar": {
+    "listen": "Écouter",
+    "askQuestion": "Posez votre question",
+    "sendMessage": "Envoyer le message",
+    "openChatWithGuide": "Ouvrir le chat avec le guide",
+    "languageSwitchYes": "Oui",
+    "languageSwitchNo": "Non",
+    "typing": "{{name}} est en train d'écrire"
+  },
+  "cctv": {
+    "open": "État du site en direct",
+    "live": "En direct",
+    "forecast": "Prévision",
+    "forecastTitle": "Prévision du jour de match",
+    "viewMode": "Vue des données du site",
+    "forecastReady": "Prévision disponible",
+    "forecastUnavailable": "Aucune prévision disponible pour le moment",
+    "forecastNeedsHistory": "Une prévision sera affichée après la collecte et la validation d'un historique anonyme suffisant par intervalles de 15 minutes.",
+    "forecastSeparation": "Les prévisions sont calculées séparément des observations en direct des caméras.",
+    "title": "Activité du site",
+    "close": "Fermer l'activité du site",
+    "loading": "Chargement des données des caméras…",
+    "error": "Les données des caméras ne sont pas disponibles actuellement.",
+    "updatedAgo": "Mis à jour il y a {{count}} s",
+    "updatedAt": "Mis à jour à {{time}}",
+    "peopleObserved": "personnes observées",
+    "vehiclesObserved": "véhicules observés",
+    "camerasReporting": "caméras actives",
+    "observationNote": "Observations anonymes du dernier échantillon. Les comptages peuvent se chevaucher entre caméras.",
+    "gameToday": "Match à domicile {{competition}} aujourd'hui",
+    "nextGame": "Prochain match à domicile {{competition}} de Frölunda",
+    "camera": "Caméra …{{serial}}",
+    "occupancy": "comptage de zone",
+    "tracker": "estimation du suivi",
+    "people": "Personnes",
+    "vehicles": "Véhicules",
+    "bags": "Sacs",
+    "sound": "Son"
   }
 }

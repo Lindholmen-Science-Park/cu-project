@@ -1,0 +1,179 @@
+---
+- name: Install Goteverse CCTV MQTT forwarder
+  hosts: cctv
+  become: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    NEEDRESTART_MODE: a
+    NEEDRESTART_SUSPEND: "1"
+  vars:
+    mqtt_host: "10.2.201.10"
+    mqtt_port: 1883
+    mqtt_user: ""
+    mqtt_password: ""
+    mqtt_topic: "#"
+    mqtt_client_id: "goteverse-cctv-forwarder"
+    ingest_url: ""
+    ingest_token: ""
+    flush_seconds: 5
+    flush_batch: 50
+    keep_days: 14
+    mqtt_forwarder_user: goteverse-mqtt
+    mqtt_forwarder_install_dir: /opt/goteverse-mqtt-forwarder
+    mqtt_forwarder_venv: /opt/goteverse-mqtt-forwarder/venv
+    mqtt_forwarder_data_dir: /var/lib/goteverse-mqtt-forwarder
+
+  tasks:
+    - name: Require MQTT and ingest secrets
+      ansible.builtin.assert:
+        that:
+          - mqtt_user | length > 0
+          - mqtt_password | length > 0
+          - ingest_url | length > 0
+          - ingest_token | length > 0
+        fail_msg: "Need secrets.yml with mqtt_user, mqtt_password, ingest_url, ingest_token."
+
+    - name: Install OS packages
+      ansible.builtin.apt:
+        name:
+          - python3
+          - python3-venv
+          - python3-pip
+          - python3-setuptools
+          - ca-certificates
+          - curl
+        update_cache: true
+        state: present
+
+    - name: Create service user
+      ansible.builtin.user:
+        name: "{{ mqtt_forwarder_user }}"
+        system: true
+        shell: /usr/sbin/nologin
+        home: "{{ mqtt_forwarder_data_dir }}"
+        create_home: false
+
+    - name: Create install and data directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ mqtt_forwarder_user }}"
+        group: "{{ mqtt_forwarder_user }}"
+        mode: "0750"
+      loop:
+        - "{{ mqtt_forwarder_install_dir }}"
+        - "{{ mqtt_forwarder_data_dir }}"
+        - "{{ mqtt_forwarder_data_dir }}/archive"
+
+    - name: Install forwarder script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/mqtt_forwarder.py"
+        dest: "{{ mqtt_forwarder_install_dir }}/mqtt_forwarder.py"
+        owner: "{{ mqtt_forwarder_user }}"
+        group: "{{ mqtt_forwarder_user }}"
+        mode: "0644"
+        remote_src: true
+
+    - name: Install Python requirements file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/files/requirements.txt"
+        dest: "{{ mqtt_forwarder_install_dir }}/requirements.txt"
+        owner: "{{ mqtt_forwarder_user }}"
+        group: "{{ mqtt_forwarder_user }}"
+        mode: "0644"
+        remote_src: true
+
+    - name: Create virtualenv
+      ansible.builtin.command:
+        cmd: python3 -m venv {{ mqtt_forwarder_venv }}
+        creates: "{{ mqtt_forwarder_venv }}/bin/python"
+
+    - name: Own the virtualenv
+      ansible.builtin.file:
+        path: "{{ mqtt_forwarder_install_dir }}"
+        owner: "{{ mqtt_forwarder_user }}"
+        group: "{{ mqtt_forwarder_user }}"
+        recurse: true
+
+    - name: Install Python packages
+      ansible.builtin.pip:
+        requirements: "{{ mqtt_forwarder_install_dir }}/requirements.txt"
+        virtualenv: "{{ mqtt_forwarder_venv }}"
+
+    - name: Write environment file
+      ansible.builtin.template:
+        src: mqtt-forwarder.env.j2
+        dest: /etc/goteverse-mqtt-forwarder.env
+        owner: root
+        group: "{{ mqtt_forwarder_user }}"
+        mode: "0640"
+      no_log: true
+      notify: Restart mqtt forwarder
+
+    - name: Install systemd unit
+      ansible.builtin.template:
+        src: goteverse-mqtt-forwarder.service.j2
+        dest: /etc/systemd/system/goteverse-mqtt-forwarder.service
+        mode: "0644"
+      notify: Restart mqtt forwarder
+
+    - name: Enable and start forwarder
+      ansible.builtin.systemd:
+        name: goteverse-mqtt-forwarder
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Flush handlers so the service is running with the latest files
+      ansible.builtin.meta: flush_handlers
+
+    - name: Confirm systemd unit is active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, goteverse-mqtt-forwarder]
+      changed_when: false
+      register: forwarder_active
+
+    - name: Probe AWS ingest health from Ubuntu
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -fsS
+          - --max-time
+          - "15"
+          - "{{ ingest_url | regex_replace('/ingest/?$', '/health') }}"
+      register: aws_health
+      changed_when: false
+
+    - name: Check MQTT TCP reachability
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - import socket; s = socket.create_connection(("{{ mqtt_host }}", {{ mqtt_port }}), 5); s.close()
+      register: mqtt_tcp
+      changed_when: false
+      failed_when: false
+
+    - name: Warn if MQTT port is closed
+      ansible.builtin.debug:
+        msg: >-
+          TCP {{ mqtt_host }}:{{ mqtt_port }} did not accept connections.
+          The forwarder is installed and will keep retrying. Ask Intraservice to allow
+          this Ubuntu host to 10.2.201.10 TCP 1883 (stateful return). Ping can succeed
+          while 1883 is still blocked.
+      when: mqtt_tcp.rc != 0
+
+    - name: Show install result
+      ansible.builtin.debug:
+        msg:
+          - "forwarder={{ forwarder_active.stdout }}"
+          - "aws_health={{ aws_health.stdout }}"
+          - "mqtt_tcp={{ 'open' if mqtt_tcp.rc == 0 else 'blocked' }}"
+          - "logs: sudo journalctl -u goteverse-mqtt-forwarder -f"
+
+  handlers:
+    - name: Restart mqtt forwarder
+      ansible.builtin.systemd:
+        name: goteverse-mqtt-forwarder
+        state: restarted
+        daemon_reload: true

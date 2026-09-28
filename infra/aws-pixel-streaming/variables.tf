@@ -155,10 +155,40 @@ variable "worker_idle_timeout_minutes" {
   default     = 10
 }
 
+variable "worker_claim_timeout_minutes" {
+  description = "Minutes before a reserved warm worker with no viewer connection is released back to the pool."
+  type        = number
+  default     = 3
+}
+
 variable "stale_session_timeout_minutes" {
   description = "Minutes before starting sessions without a ready worker are considered stale."
   type        = number
   default     = 30
+}
+
+variable "worker_max_lifetime_minutes" {
+  description = "Hard wall-clock lifetime for a GPU worker from EC2 LaunchTime, even if DynamoDB still has a live session. Prevents forgotten g6e instances from running for days."
+  type        = number
+  default     = 480
+}
+
+variable "worker_orphan_grace_seconds" {
+  description = "Seconds a newly launched tagged worker may exist before cleanup requires a live DynamoDB session. Covers the RunInstances-to-PutItem race."
+  type        = number
+  default     = 180
+}
+
+variable "worker_sweep_regions" {
+  description = "Extra AWS regions scanned for tagged GPU workers. Always includes aws_region and configured worker fallbacks. Keep historical regions here after a region move."
+  type        = list(string)
+  default     = ["eu-central-1", "eu-north-1"]
+}
+
+variable "cleanup_schedule_expression" {
+  description = "EventBridge schedule for GPU worker cleanup and orphan sweep."
+  type        = string
+  default     = "rate(1 minute)"
 }
 
 variable "warm_pool_enabled" {
@@ -189,6 +219,32 @@ variable "warm_pool_timezone" {
   description = "IANA timezone used for the warm pool schedule."
   type        = string
   default     = "Europe/Stockholm"
+}
+
+variable "ai_agent_api_url" {
+  description = "City AI agent chat URL used by the anonymous WordPress/CU POST /chat proxy. Credentials stay in Lambda env, never in the browser."
+  type        = string
+  default     = "https://accesscity.goteborg.se/api/chat"
+}
+
+variable "ai_agent_username" {
+  description = "Optional HTTP Basic Auth username for the city AI agent. Leave empty when the upstream needs no auth."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "ai_agent_password" {
+  description = "Optional HTTP Basic Auth password for the city AI agent. Leave empty when the upstream needs no auth."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "ai_agent_timeout" {
+  description = "Upstream AI agent timeout in seconds. Keep under API Gateway's 30s HTTP API limit."
+  type        = number
+  default     = 28
 }
 
 variable "monthly_budget_limit_usd" {

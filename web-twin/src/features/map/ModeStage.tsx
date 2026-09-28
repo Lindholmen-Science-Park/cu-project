@@ -4,7 +4,9 @@ import type { CmsPin } from '../../services/cmsRows';
 import { MapView } from '../map/MapView';
 import type { MapCameraId } from '../map/mapCameras';
 import type { PlayerPose, WalkingRoute } from '../navigation/routeTypes';
-import { VenueView } from '../venue/VenueView';
+import { VenueView, type VenueCameraMode } from '../venue/VenueView';
+import type { GateGraphView } from '../../services/gateGraph';
+import type { RouteAvoidancePreferences } from '../../services/gateRouteAvoidance';
 
 const VENUE_BLEND_DELAY_MS = 880;
 const VENUE_FADE_MS = 720;
@@ -28,10 +30,14 @@ type ModeStageProps = {
   onChooseMapPoint?: (point: { lon: number; lat: number }) => void;
   routePicking?: boolean;
   navigating?: boolean;
+  cameraMode?: VenueCameraMode;
   initialSeatId?: string | null;
   seatFinderOpen?: boolean;
   onSeatFinderOpenChange?: (open: boolean) => void;
-  onGoToSeat?: (seatId: string, accessible: boolean) => void;
+  onGoToSeat?: (seatId: string, accessible: boolean, avoidance?: RouteAvoidancePreferences) => void;
+  onLook?: (bearing: number) => void;
+  onPickGround?: (hit: { x: number; y: number; z: number }) => void;
+  gateGraph?: GateGraphView | null;
 };
 
 function cameraForMode(mode: StageMode): MapCameraId {
@@ -52,10 +58,14 @@ export function ModeStage({
   onChooseMapPoint,
   routePicking = true,
   navigating = false,
+  cameraMode = 'overview',
   initialSeatId = null,
   seatFinderOpen = false,
   onSeatFinderOpenChange,
   onGoToSeat,
+  onLook,
+  onPickGround,
+  gateGraph = null,
 }: ModeStageProps) {
   const [mapCamera, setMapCamera] = useState<MapCameraId>(cameraForMode(mode));
   const [venueMounted, setVenueMounted] = useState(mode === 'venue');
@@ -113,10 +123,14 @@ export function ModeStage({
         route={route}
         playerPose={playerPose}
         navigating={navigating}
+        cameraMode={cameraMode}
         initialSeatId={initialSeatId}
         finderOpen={seatFinderOpen}
         onFinderOpenChange={onSeatFinderOpenChange}
         onGoToSeat={onGoToSeat}
+        onLook={onLook}
+        onPickGround={onPickGround}
+        gateGraph={gateGraph}
       />
     ) : (
       <MapView
@@ -170,10 +184,14 @@ export function ModeStage({
             route={route}
             playerPose={playerPose}
             navigating={navigating}
+            cameraMode={cameraMode}
             initialSeatId={initialSeatId}
             finderOpen={seatFinderOpen}
             onFinderOpenChange={onSeatFinderOpenChange}
             onGoToSeat={onGoToSeat}
+            onLook={onLook}
+            onPickGround={onPickGround}
+            gateGraph={gateGraph}
           />
         </div>
       ) : null}

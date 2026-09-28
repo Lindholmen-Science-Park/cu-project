@@ -96,6 +96,25 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Stream device-lost looking city-ward from stadium spawn (Kit 110.2 trial) | `kit-sdk-update.mdc` — 110.2 rolled back to 110.1.3; observations only, no proven cause |
 | Composer Camera Light / Blue Sky / light rigs, or File → Open city / stadium WIP, then GPU device-lost (Kit 110.3 trial) | `kit-sdk-update.mdc` — 110.3 rolled back to 110.1.3; observations only, no proven cause |
 | Web Twin share / settings / filters unlike CU; new Web Twin-only API | `web-twin.mdc` — handshake on shared contracts; no private backends; frontend QoL may differ |
+| Web Twin share button does nothing / in-memory share / ?share= 404 | `web-twin.mdc` — same AWS `POST/GET /shares` as CU, not `/share-api`; log `web-twin/docs/FOUNDING_PHASE1.md` |
+| Web Twin restroom_x / only “Toilet” on pin | `web-twin.mdc` — titles from flags (`poiLocalizedTitle`), not CMS `name`; log `FOUNDING_PHASE1.md` |
+| Web Twin Find on map empty shows all / toilets-only default | `web-twin.mdc` — Twin checked = truth, all on by default; CU empty = all is not Twin |
+| Web Twin markers missing until a filter is toggled | `web-twin.mdc` — paint on `sourcedata`/`idle`, not one `render`; log `FOUNDING_PHASE1.md` |
+| Web Twin 360 black on localhost / CORS | `web-twin.mdc` — Vite `/media-proxy`; log `FOUNDING_PHASE1.md` |
+| Web Twin venue map zoom vs CU schematic | `web-twin.mdc` — frontend QoL allowed; no new backend; log `FOUNDING_PHASE1.md` |
 | Web Twin changing CU / streaming .kit / startstream | `web-twin.mdc` — never edit CU for Twin; separate `web-twin/` launch only (e.g. splat capture overlay) |
-| Find my seat Web Twin / 3D bowl / click-to-go indoor | `web-twin-venue-bowl.mdc` — point cloud + path follow; SVG remains Venue map; no WASD |
+| Find my seat Web Twin / 3D bowl / click-to-go indoor | `web-twin-venue-bowl.mdc` — CU chairs + shell, not SVG; no WASD |
+| Web Twin splat wow / foyer capture looks terrible / CAD stills | `web-twin-venue-bowl.mdc` — splat is not the wow path; log `web-twin/docs/ARENA_MESH_EXTRACT.md` |
+| Web Twin walking in the ceiling / indoor first person | `web-twin-venue-bowl.mdc` — follow is FP at CU `cameraHeight` (125 cm); third-person +3.6 m sat in corridor slabs |
+| Web Twin blank venue / empty page after camera edit | `web-twin-venue-bowl.mdc` — do not delete `FLY_MS` / `CLICK_PX` / `HIGHLIGHT_YELLOW`; log `ARENA_MESH_EXTRACT.md` |
+| GATE node map underground / bowl stretch / floating top seats / Enriched vs Original | `web-twin-venue-bowl.mdc` — seat Helmert; research log `web-twin/docs/GATE_WAYFINDING_ALIGNMENT.md`; `?gateDebug=1` |
+| Web Twin wayfinding from plaza / yard goes upstairs / wrong floor start / through emergency exit | `web-twin-venue-bowl.mdc` — aula z 6.2–8; plaza uses CU front door `entrance_connector`, not `evac_connector`; log `GATE_WAYFINDING_ALIGNMENT.md` |
+| Get directions through Scandinavium walls / Mapbox indoor / orphan route balls | `web-twin.mdc` — Mapbox outdoor to door, GATE indoor; log `web-twin/docs/WAYFINDING_LITE.md` |
+| Web Twin walk locked to OSM roads / plaza click ignored / stadium footprint | `web-twin.mdc` — façade pixel only; log `web-twin/docs/MAPBOX_WALK_CHROME.md` |
+| Web Twin Mapbox first person / camera spins around a point ahead | `web-twin.mdc` — outdoor walk is third person; FreeCamera eye-in-wall; log `MAPBOX_WALK_CHROME.md` |
+| Web Twin walk shows all POIs / clusters / white canvas on Walk | `web-twin.mdc` — 50 m HTML cull, do not `setData`; log `MAPBOX_WALK_CHROME.md` |
+| Web Twin hamburger / 3rd person under settings stack | `web-twin.mdc` — `ChromeNav`; log `MAPBOX_WALK_CHROME.md` |
+| Web Twin AI chat / Saga guide / city-agent credentials in the SPA | `web-twin.mdc` — AWS `POST /chat` on the share broker, not Kit `ai.agent.*`; log `web-twin/docs/AI_CHAT.md` |
+| Web Twin chat hits `/ai-chat` or accesscity.goteborg.se from the browser | `web-twin.mdc` — `{VITE_SHARE_API_ENDPOINT}/chat`; Vite `/ai-chat` is fallback only; log `AI_CHAT.md` |
+| Web Twin remaining work / todo / what to lift next | `web-twin.mdc` + `web-twin/docs/TODO.md` — bookmarks, settings UI, wheelchair, FOA, turn-by-turn, live layers |
 

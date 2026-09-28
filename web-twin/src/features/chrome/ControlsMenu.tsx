@@ -15,6 +15,8 @@ type ControlsMenuProps = {
   onSelectMap: () => void;
   onSelectVenue: () => void;
   onOpenSeatFinder: () => void;
+  onOpenChat: () => void;
+  onOpenLiveStatus: () => void;
   onOpenFilters: () => void;
   onOpenSettings: () => void;
   onClose: () => void;
@@ -31,6 +33,8 @@ export function ControlsMenu({
   onSelectMap,
   onSelectVenue,
   onOpenSeatFinder,
+  onOpenChat,
+  onOpenLiveStatus,
   onOpenFilters,
   onOpenSettings,
   onClose,
@@ -139,6 +143,12 @@ export function ControlsMenu({
           </button>
           <button type="button" className="text-button text-button--on-light" onClick={onOpenSeatFinder}>
             {t('seat.findMySeat')}
+          </button>
+          <button type="button" className="text-button text-button--on-light" onClick={onOpenChat}>
+            {t('avatar.openChatWithGuide')}
+          </button>
+          <button type="button" className="text-button text-button--on-light" onClick={onOpenLiveStatus}>
+            {t('cctv.open')}
           </button>
           <button type="button" className="text-button text-button--on-light" onClick={onOpenFilters}>
             {t('filters.open')}

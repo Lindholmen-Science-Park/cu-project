@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 
 import type { CmsPin } from '../../services/cmsRows';
 import type { PlayerPose, WalkingRoute } from '../navigation/routeTypes';
+import type { GateGraphView } from '../../services/gateGraph';
 import { SeatBowlCanvas } from './SeatBowlCanvas';
 import { SeatFindSheet } from './SeatFindSheet';
 import { VenueMapView } from './VenueMapView';
+import type { VenueCameraMode } from './seats/useSeatBowl';
 import {
   mobilityForSeat,
   parseSeatId,
@@ -14,8 +16,11 @@ import {
   type SeatQuery,
 } from './seats/seatHierarchy';
 import { getSeatRecord } from './seats/seatsLookup';
+import type { RouteAvoidancePreferences } from '../../services/gateRouteAvoidance';
 
 type VenueSurface = 'bowl' | 'map';
+
+export type { VenueCameraMode };
 
 type VenueViewProps = {
   pins: CmsPin[];
@@ -23,10 +28,14 @@ type VenueViewProps = {
   route?: WalkingRoute | null;
   playerPose: PlayerPose;
   navigating?: boolean;
+  cameraMode?: VenueCameraMode;
   initialSeatId?: string | null;
   finderOpen?: boolean;
   onFinderOpenChange?: (open: boolean) => void;
-  onGoToSeat?: (seatId: string, accessible: boolean) => void;
+  onGoToSeat?: (seatId: string, accessible: boolean, avoidance?: RouteAvoidancePreferences) => void;
+  onLook?: (bearing: number) => void;
+  onPickGround?: (hit: { x: number; y: number; z: number }) => void;
+  gateGraph?: GateGraphView | null;
 };
 
 export function VenueView({
@@ -35,10 +44,14 @@ export function VenueView({
   route = null,
   playerPose,
   navigating = false,
+  cameraMode = 'overview',
   initialSeatId = null,
   finderOpen = false,
   onFinderOpenChange,
   onGoToSeat,
+  onLook,
+  onPickGround,
+  gateGraph = null,
 }: VenueViewProps) {
   const { t } = useTranslation();
   const [surface, setSurface] = useState<VenueSurface>('bowl');
@@ -101,7 +114,11 @@ export function VenueView({
           routePinId={destPin?.id ?? null}
           playerPose={playerPose}
           following={navigating}
+          cameraMode={cameraMode}
           statusText={statusText}
+          gateGraph={gateGraph}
+          onLook={onLook}
+          onPickGround={onPickGround}
           onPickSeat={(id) => {
             const parsed = parseSeatId(id);
             const record = getSeatRecord(id);
@@ -140,11 +157,11 @@ export function VenueView({
         initialQuery={query}
         initialMobility={mobility}
         onClose={closeSheet}
-        onShowSeat={(next, nextMobility) => {
+        onShowSeat={(next, nextMobility, avoidance) => {
           applySeat(next, nextMobility, false);
           closeSheet();
           const id = seatIdFromQuery(next);
-          if (getSeatRecord(id)) onGoToSeat?.(id, nextMobility === 'wheelchair');
+          if (getSeatRecord(id)) onGoToSeat?.(id, nextMobility === 'wheelchair', avoidance);
         }}
       />
     </div>

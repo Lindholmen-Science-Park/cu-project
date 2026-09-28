@@ -1,0 +1,4 @@
+# Optional Mac control-node inventory. Windows users should use windows.env instead.
+
+[cctv]
+ubuntu ansible_host=YOUR_UBUNTU_HOST ansible_user=YOUR_SSH_USER ansible_ssh_private_key_file=~/.ssh/id_ed25519

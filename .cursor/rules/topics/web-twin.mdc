@@ -15,22 +15,46 @@ A **new feature** here means a new backend, API, or data contract that would not
 - **No Web Twin-only backends.** Do not add filters, share fields, settings keys, or APIs that CU cannot import or does not already offer. Shared `goteverse.cu.userPrefs.v1`, `?share=` / `POST|GET /shares` bundle `v: 1`, same CMS `GET /events`.
 - **Maximal lift.** For every CU capability, start from CU topics + `web-viewer-sample-main`. Reuse semantics, i18n copy, prefs keys, Share API, CMS row kinds. A thinner-than-CU slice of a shared contract is a gap to close, not a product choice.
 - **Substitute runtime only.** Replace Kit/USD/NavMesh/WebRTC with Mapbox, venue SVG, browser players. Ignore Kit-only world keys on import (`timeOfDay`, navmesh mode, people) — do not invent replacement **services** unless CU already exposes that task another way.
-- **Frontend QoL is allowed.** Pinch/scroll zoom, control placement, and similar client-only affordances do not need a CU counterpart, as long as they do not add new backends.
+- **Frontend QoL is allowed.** Pinch/scroll zoom, control placement, and similar client-only affordances do not need a CU counterpart, as long as they do not add new backends. Founding clarification: `web-twin/docs/FOUNDING_PHASE1.md`.
+- **Find on map (Twin).** Checked categories are a union. Default = all on, including the five toilet subtypes. Nothing checked → no pins. “Clear filter” restores `DEFAULT_PIN_FILTER`, not empty. Do not copy CU `empty = show all` / toilets-only default.
+- **POI titles.** Toilet / kiosk / ticket / exit titles come from flags (`poiLocalizedTitle`), not CMS `name` (`restroom_01`).
+- **Map pin paint.** Sync HTML markers on `style.load` / `sourcedata` / `idle` after the GeoJSON source exists. Do not wait for one Mapbox `render` (first load stays empty until a filter toggle).
+- **Mapbox walk is third-person point-and-click** (no WASD). `WALK_VIEW`: zoom 20.2, pitch 85 (Mapbox max). Lemon marker at `map.getCenter()`. Block a click only if the **pixel** is a building façade (`screenHitIsBuilding`) — not OSM footprints, landmarks, or trees. Log: `web-twin/docs/MAPBOX_WALK_CHROME.md`.
+- **Walk POIs.** HTML pins within 50 m (`WALK_POI_MAX_VISIBLE_M` = CU `coin_poi_max_visible_m`); hide clusters. Filter in `syncPoiMarkers`; never `setData` a filtered GeoJSON on `move` (aborts `flyTo`, white canvas).
+- **Chrome.** Floating hamburger + view toggle (CU stack, CU copy). Walk / 3rd person is the toggle under the burger, not a menu row.
+- **AI guide.** Same Access City HTTP as Kit (`prompt` / `session_id` / `app_language`). Browser calls the anonymous AWS broker `POST /chat` (`{VITE_SHARE_API_ENDPOINT}/chat`), not the city agent and not a Twin-only API. Log: `web-twin/docs/AI_CHAT.md`.
 - **No AWS deploy unless asked** in that message.
 - **Never edit CU for Web Twin.** Handshake is CU → Twin, not the reverse. Do not change `web-viewer-sample-main`, `younite.usd_viewer_streaming_*.kit`, `younite.usd_composer.kit`, or `startstream*.bat` (except a **new** sibling bat). If Kit must run (RTX capture, export), add **new files only** under `web-twin/` plus a fully separate launch (`--ext-folder` / `--enable`). Do not splice Web Twin tooling into existing CU/Kit code.
 
 ## Key files
 - `LIGHTWEIGHT_WEB_TWIN.md` — product brief
+- `web-twin/docs/TODO.md` — remaining citizen-task backlog (bookmarks, settings UI, wheelchair, FOA, turn-by-turn, live layers, globe)
 - `web-twin/` — SPA
 - Sibling: `web-twin-venue-bowl.mdc` (3D seat bowl + click-to-go; SVG schematic still behind Venue map)
-- CU counterparts: `cu-ui-prefs.mdc`, `cu-settings-share.mdc`, `venue-map.mdc`, `cms-content-pipeline.mdc`, `wcag-accessibility.mdc`
+- Session logs: `web-twin/docs/FOUNDING_PHASE1.md` (10 Sep Phase 0–1 + handshake/QoL), `web-twin/docs/MAPBOX_WALK_CHROME.md` (10 Sep street walk + hamburger), `web-twin/docs/WAYFINDING_LITE.md` (10 Sep Mapbox + first GATE `/route`), `web-twin/docs/GATE_WAYFINDING_ALIGNMENT.md` (12 Sep Helmert / `/shortest-path`), `web-twin/docs/AI_CHAT.md` (12–13 Sep Access City guide HTTP; first cut Vite `/ai-chat`, then AWS `POST /chat`)
+- CU counterparts: `cu-ui-prefs.mdc`, `cu-settings-share.mdc`, `venue-map.mdc`, `cms-content-pipeline.mdc`, `wcag-accessibility.mdc`, `external-wayfinding.mdc`, `ai-agent.mdc`
 
 ## Do not
 - Ship a Web Twin-only share, filter, or setting **key** that CU cannot import or does not already offer.
-- Add a private API or bundle shape for Web Twin.
+- Add a private API or bundle shape for Web Twin (in-memory `/share-api` failed the CU handshake — `FOUNDING_PHASE1.md`).
+- Treat Twin Find-on-map like CU (`empty = show all`). Checked boxes are the source of truth.
 - Copy CU Figma chrome into Web Twin when the product has no Web Twin mock — still use CU **behavior and copy** where the flow is shared, not a parallel invention of backend meaning.
 - Patch existing CU/Kit files so Web Twin can work. New Kit-side helpers live in a separate setup (see `web-twin/kit-capture/`).
+- Mapbox-route an indoor Scandinavium pin (toilets, tickets, …). Outdoor leg stops at the door; indoor is GATE. Log: `web-twin/docs/WAYFINDING_LITE.md`.
+- WASD or Mapbox `FreeCamera` outdoor first-person (eye sits in façades). Walk stays third person.
+- Treat OSM building footprints as walk blockers, or `setData` a walk-filtered POI source on camera move.
+- Call the city-agent chat URL from the Twin browser, or default local Twin chat to Vite `/ai-chat` when `VITE_SHARE_API_ENDPOINT` already exposes `POST /chat` (WordPress / share broker). Log: `AI_CHAT.md`.
 
 ## Appendix — skip unless debugging this subsystem
 
 Share example: CU `SettingsBundleV1` + accept/decline + expiry + optional bookmarks. Web Twin must grow toward that bundle and UX, applying only fields it understands; never a private bundle shape.
+
+Founding 10 Sep (Phase 0 spine, CMS pins, 360 CORS proxy, videobook chapters, share lift, toilet titles, venue zoom, map↔venue fly, Mapbox Standard 3D, clusters, filter U-turn, first-paint markers): `web-twin/docs/FOUNDING_PHASE1.md`. Do not use CMS `name` as a toilet title. Do not wait for one Mapbox `render` before cluster HTML.
+
+Never-edit-CU incident (splat capture first spliced into streaming `.kit` / `startstream.bat`, then rolled back to `web-twin/kit-capture/` + `startstream_splat_capture.bat`): `web-twin/docs/ARENA_MESH_EXTRACT.md`. Indoor wow is CU chair+shell extract, not splat.
+
+Mapbox walk locked to roads / plaza clicks die: façade-pixel block only, not footprints. FP FreeCamera failed. Walk POI `setData` aborted fly. Chrome/GATE Q&A: `web-twin/docs/MAPBOX_WALK_CHROME.md`.
+
+Get directions through Scandinavium walls: Mapbox has no indoor graph — outdoor leg to the door only, then GATE. First stitch + CMS-avatar miss: `web-twin/docs/WAYFINDING_LITE.md`. Do not treat CMS avatar Y &lt; 100 as stadium centimetres. Do not Mapbox an indoor pin when GATE fails.
+
+AI guide first cut used Vite `/ai-chat` (Kit credentials) even though the anonymous broker `POST /chat` was already live on the share execute-api. User correction 13 Sep; Twin now uses `{VITE_SHARE_API_ENDPOINT}/chat` in DEV and prod. Log: `web-twin/docs/AI_CHAT.md`. Do not put agent Basic Auth in the SPA.

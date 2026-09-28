@@ -30,7 +30,11 @@ if [[ -f "$lock_requirements" ]]; then
 fi
 
 uv venv "$venv" --python "$python_version" --allow-existing --no-project
-uv pip install --python "${venv}/bin/python" --torch-backend cu128 -r "$requirements"
+install_args=(--python "${venv}/bin/python" --torch-backend cu128 -r "$requirements")
+if [[ "$profile" == "tts-chatterbox" && -f requirements/tts-chatterbox.overrides.txt ]]; then
+  install_args+=(--override requirements/tts-chatterbox.overrides.txt)
+fi
+uv pip install "${install_args[@]}"
 uv pip check --python "${venv}/bin/python"
 
 "${venv}/bin/python" scripts/runtime_smoke.py "$profile"

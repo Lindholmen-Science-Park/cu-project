@@ -4,9 +4,9 @@
  */
 
 import {
+    fetchSpeechAudio,
     fetchSpeechCapabilities,
     isAbortError,
-    resolveSpeechServiceUrl,
     SpeechServiceClientError,
     synthesizeSpeechText,
     type SpeechCapabilitiesResponse,
@@ -198,6 +198,7 @@ export function speakText(text: string, options: SpeakTextOptions = {}): SpeechC
     const requestId = `tts_${randomId()}`;
     const abortController = new AbortController();
     let audio: HTMLAudioElement | null = null;
+    let objectUrl: string | null = null;
     let finished = false;
     let cancelled = false;
     let selection: Partial<VoiceSelection> = {
@@ -207,6 +208,10 @@ export function speakText(text: string, options: SpeakTextOptions = {}): SpeechC
     };
 
     const cleanupAudio = () => {
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+        }
         if (!audio) return;
         audio.pause();
         audio.removeAttribute('src');
@@ -259,8 +264,11 @@ export function speakText(text: string, options: SpeakTextOptions = {}): SpeechC
             });
             if (cancelled) return;
 
-            const audioUrl = resolveSpeechServiceUrl(synthesized.audio_url);
-            audio = new Audio(audioUrl);
+            const audioBlob = await fetchSpeechAudio(synthesized.audio_url, abortController.signal);
+            if (cancelled) return;
+
+            objectUrl = URL.createObjectURL(audioBlob);
+            audio = new Audio(objectUrl);
             audio.preload = 'auto';
             audio.onended = () => finish();
             audio.onerror = () => {

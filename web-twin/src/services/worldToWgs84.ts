@@ -43,11 +43,38 @@ export function lonLatToUsdXz(lon: number, lat: number): { x: number; z: number 
   };
 }
 
+/** Mapbox-style bearing (degrees CW from north) of a USD XZ segment. */
+export function usdXzHeadingDeg(
+  from: { x: number; z: number },
+  to: { x: number; z: number },
+): number {
+  const eastM = (to.x - from.x) * USD_METERS_PER_UNIT;
+  const northM = -(to.z - from.z) * USD_METERS_PER_UNIT;
+  if (eastM === 0 && northM === 0) return Number.NaN;
+  const deg = (Math.atan2(eastM, northM) * 180) / Math.PI;
+  return (deg + 360) % 360;
+}
+
+export function headingDeltaDeg(fromDeg: number, toDeg: number): number {
+  let delta = toDeg - fromDeg;
+  while (delta > 180) delta -= 360;
+  while (delta < -180) delta += 360;
+  return delta;
+}
+
 export function parseUsdPosition(value: unknown): { x: number; y: number; z: number } | null {
-  if (!Array.isArray(value) || value.length < 3) return null;
-  const x = Number(value[0]);
-  const y = Number(value[1]);
-  const z = Number(value[2]);
+  if (Array.isArray(value) && value.length >= 3) {
+    const x = Number(value[0]);
+    const y = Number(value[1]);
+    const z = Number(value[2]);
+    if (![x, y, z].every(Number.isFinite)) return null;
+    return { x, y, z };
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const rec = value as Record<string, unknown>;
+  const x = Number(rec.x);
+  const y = Number(rec.y);
+  const z = Number(rec.z);
   if (![x, y, z].every(Number.isFinite)) return null;
   return { x, y, z };
 }

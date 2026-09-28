@@ -114,7 +114,7 @@ export function useVenueMapViewport() {
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       if ((event.target as HTMLElement | null)?.closest('.venue-zoom')) return;
-      const fromPin = Boolean((event.target as HTMLElement | null)?.closest('.venue-pin'));
+      const fromMarker = Boolean((event.target as HTMLElement | null)?.closest('.venue-pin, .venue-camera'));
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       moved = false;
       suppressClick = false;
@@ -130,7 +130,12 @@ export function useVenueMapViewport() {
         setDragging(true);
         return;
       }
-      if (!fromPin) viewport.setPointerCapture(event.pointerId);
+      if (fromMarker) {
+        panOrigin = null;
+        pinch = null;
+        return;
+      }
+      viewport.setPointerCapture(event.pointerId);
       panOrigin = {
         x: event.clientX,
         y: event.clientY,

@@ -25,6 +25,7 @@ import {
     RESIZE_RECONNECT_COOLDOWN_MS,
     getEffectiveServer,
     getQueryStreamServer,
+    getQueryMediaPort,
     getStreamConnectResolution,
     buildSignalingPath,
     shouldProxySignaling,
@@ -244,9 +245,11 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                 const configuredMedia = isViewer
                     ? (StreamConfig.local as any).spectatorMediaPort ?? 48000
                     : StreamConfig.local.mediaPort;
-                const medPort = configuredMedia != null
-                    ? configuredMedia
-                    : (server !== '127.0.0.1' && server !== 'localhost' ? 49101 : null);
+                const queryMediaPort = getQueryMediaPort();
+                const medPort = queryMediaPort
+                    ?? (configuredMedia != null
+                        ? configuredMedia
+                        : (server !== '127.0.0.1' && server !== 'localhost' ? 49101 : null));
                 // HTTPS public hosts (office demo / CloudFront): WSS on 443 via reverse proxy.
                 // Path embeds media host + Kit signaling port for edge routing.
                 const proxySignaling = shouldProxySignaling();

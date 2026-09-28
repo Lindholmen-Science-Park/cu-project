@@ -22,7 +22,7 @@ if [ -f /opt/goteverse/config/worker.env ]; then
 fi
 
 if command -v /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl >/dev/null 2>&1; then
-  cat >/opt/aws/amazon-cloudwatch-agent/etc/goteverse-worker.json <<EOF
+  cat >/opt/aws/amazon-cloudwatch-agent/etc/goteverse-worker.json <<CW
 {
   "logs": {
     "logs_collected": {
@@ -48,23 +48,39 @@ if command -v /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl >
     }
   }
 }
-EOF
+CW
   /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/goteverse-worker.json || true
 fi
 
 if [ -x /opt/goteverse/start-streaming.sh ]; then
   chown -R ubuntu:ubuntu /opt/goteverse /home/ubuntu/.nvidia-omniverse || true
-  touch /var/log/goteverse-streaming.log
-  chown ubuntu:ubuntu /var/log/goteverse-streaming.log
-  touch /var/log/goteverse-supervisor.log
-  chown ubuntu:ubuntu /var/log/goteverse-supervisor.log
+  touch /var/log/goteverse-streaming.log /var/log/goteverse-supervisor.log
+  chown ubuntu:ubuntu /var/log/goteverse-streaming.log /var/log/goteverse-supervisor.log
+
+  # Optional AMI hardening flags (idempotent).
+  if ! grep -q -- "maxH264Profile" /opt/goteverse/start-streaming.sh; then
+    python3 - <<'PY' || true
+from pathlib import Path
+p = Path("/opt/goteverse/start-streaming.sh")
+text = p.read_text(encoding="utf-8")
+setting = "  --/video/maxH264Profile=1 \\"
+if "maxH264Profile" not in text:
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
+        if "--/persistent/UJITSO/geometry=false" in line or "--/exts/omni.kit.livestream.app/primaryStream" in line:
+            if not line.rstrip().endswith("\\"):
+                lines[idx] = line.rstrip() + " \\"
+            lines.insert(idx + 1, setting)
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            break
+PY
+  fi
   if ! grep -q -- "--/exts/younite.interactions_extension/data_file=" /opt/goteverse/start-streaming.sh; then
     python3 - <<'PY' || true
 from pathlib import Path
-
-script_path = Path("/opt/goteverse/start-streaming.sh")
+p = Path("/opt/goteverse/start-streaming.sh")
+text = p.read_text(encoding="utf-8")
 setting = "  --/exts/younite.interactions_extension/data_file=/opt/goteverse/app/source/data/interactions/engine.json"
-text = script_path.read_text(encoding="utf-8")
 if "--/exts/younite.interactions_extension/data_file=" not in text:
     lines = text.splitlines()
     for idx, line in enumerate(lines):
@@ -72,145 +88,42 @@ if "--/exts/younite.interactions_extension/data_file=" not in text:
             if not line.rstrip().endswith("\\"):
                 lines[idx] = line.rstrip() + " \\"
             lines.insert(idx + 1, setting)
-            script_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            p.write_text("\n".join(lines) + "\n", encoding="utf-8")
             break
 PY
   fi
 
-  cat >/opt/goteverse/config/worker-runtime.env <<EOF
+  # Heavy AMI patches live in worker-config/ (synced from S3 above).
+  python3 /opt/goteverse/config/patch-start-streaming-public-ip.py || true
+  python3 /opt/goteverse/config/patch-find-data-dir.py || true
+
+  cat >/opt/goteverse/config/worker-runtime.env <<ENV
 AWS_REGION=$AWS_REGION
 SESSION_TABLE_NAME=$SESSION_TABLE_NAME
 INSTANCE_ID=$INSTANCE_ID
 PUBLIC_IPV4=$PUBLIC_IPV4
 SESSION_ID=$SESSION_ID
-EOF
+ENV
 
-  cat >/opt/goteverse/stream-supervisor.sh <<'SUPERVISOR'
-#!/bin/bash
-set -euo pipefail
-
-STREAM_LOG="/var/log/goteverse-streaming.log"
-SUPERVISOR_LOG="/var/log/goteverse-supervisor.log"
-APP_PID_FILE="/run/goteverse-streaming.pid"
-READY_PATTERN='(\[stage_core\] loading\.phase: ready|scene\.loaded dispatched)'
-DISCONNECT_PATTERN='NVST Error: NVST_R_BUSY'
-
-set -a
-. /opt/goteverse/config/worker-runtime.env
-[ -f /opt/goteverse/config/worker.env ] && . /opt/goteverse/config/worker.env
-set +a
-
-log() {
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee -a "$SUPERVISOR_LOG"
-}
-
-update_session_ready() {
-  NOW=$(date +%s)
-  aws dynamodb update-item \
-    --region "$AWS_REGION" \
-    --table-name "$SESSION_TABLE_NAME" \
-    --key "{\"sessionId\":{\"S\":\"$SESSION_ID\"}}" \
-    --update-expression "SET sessionType = :session_type, #status = :status, workerStatus = :worker_status, workerInstanceId = :instance_id, publicIp = :public_ip, signalingPort = :signaling_port, mediaPort = :media_port, updatedAt = :updated_at REMOVE connectionToken, assignedAt" \
-    --expression-attribute-names '{"#status":"status"}' \
-    --expression-attribute-values "{\":session_type\":{\"S\":\"warm\"},\":instance_id\":{\"S\":\"$INSTANCE_ID\"},\":public_ip\":{\"S\":\"$PUBLIC_IPV4\"},\":status\":{\"S\":\"ready\"},\":worker_status\":{\"S\":\"ready\"},\":signaling_port\":{\"N\":\"49100\"},\":media_port\":{\"N\":\"47998\"},\":updated_at\":{\"N\":\"$NOW\"}}" >/dev/null
-}
-
-update_session_recycling() {
-  NOW=$(date +%s)
-  aws dynamodb update-item \
-    --region "$AWS_REGION" \
-    --table-name "$SESSION_TABLE_NAME" \
-    --key "{\"sessionId\":{\"S\":\"$SESSION_ID\"}}" \
-    --update-expression "SET #status = :status, workerStatus = :worker_status, updatedAt = :updated_at, recycleReason = :reason REMOVE connectionToken" \
-    --expression-attribute-names '{"#status":"status"}' \
-    --expression-attribute-values "{\":status\":{\"S\":\"recycling\"},\":worker_status\":{\"S\":\"restarting\"},\":updated_at\":{\"N\":\"$NOW\"},\":reason\":{\"S\":\"client_disconnect\"}}" >/dev/null
-}
-
-update_session_error() {
-  NOW=$(date +%s)
-  aws dynamodb update-item \
-    --region "$AWS_REGION" \
-    --table-name "$SESSION_TABLE_NAME" \
-    --key "{\"sessionId\":{\"S\":\"$SESSION_ID\"}}" \
-    --update-expression "SET #status = :status, workerStatus = :worker_status, updatedAt = :updated_at" \
-    --expression-attribute-names '{"#status":"status"}' \
-    --expression-attribute-values "{\":status\":{\"S\":\"error\"},\":worker_status\":{\"S\":\"error\"},\":updated_at\":{\"N\":\"$NOW\"}}" >/dev/null
-}
-
-start_app() {
-  : > "$STREAM_LOG"
-  chown ubuntu:ubuntu "$STREAM_LOG"
-  setsid runuser -u ubuntu -- bash -lc 'set -a; [ -f /opt/goteverse/config/worker.env ] && . /opt/goteverse/config/worker.env; set +a; cd /opt/goteverse/app && exec /opt/goteverse/start-streaming.sh' >>"$STREAM_LOG" 2>&1 &
-  APP_PGID=$!
-  echo "$APP_PGID" > "$APP_PID_FILE"
-  log "Started Kit app process group $APP_PGID"
-}
-
-stop_app() {
-  APP_PGID=$(cat "$APP_PID_FILE" 2>/dev/null || true)
-  if [ -z "$APP_PGID" ]; then
-    return
-  fi
-
-  log "Stopping Kit app process group $APP_PGID"
-  kill -TERM -- -$APP_PGID 2>/dev/null || true
-  sleep 5
-  kill -KILL -- -$APP_PGID 2>/dev/null || true
-  rm -f "$APP_PID_FILE"
-}
-
-wait_ready() {
-  APP_PGID=$(cat "$APP_PID_FILE" 2>/dev/null || true)
-  for _ in $(seq 1 900); do
-    if grep -Eq "$READY_PATTERN" "$STREAM_LOG"; then
-      return 0
-    fi
-    if [ -n "$APP_PGID" ] && ! kill -0 "$APP_PGID" 2>/dev/null; then
-      return 1
-    fi
-    sleep 2
-  done
-  return 1
-}
-
-wait_disconnect() {
-  while IFS= read -r line; do
-    case "$line" in
-      *"$DISCONNECT_PATTERN"*)
-        return 0
-        ;;
-    esac
-  done < <(tail -n0 -F "$STREAM_LOG")
-}
-
-if [ ! -x /opt/goteverse/start-streaming.sh ]; then
-  log "Missing /opt/goteverse/start-streaming.sh. AMI bootstrap is incomplete."
-  update_session_error || true
-  exit 1
-fi
-
-while true; do
-  start_app
-  if wait_ready; then
-    log "Kit app ready; marking worker warm/ready"
-    update_session_ready || true
+  if [ -f /opt/goteverse/config/stream-supervisor.sh ]; then
+    cp /opt/goteverse/config/stream-supervisor.sh /opt/goteverse/stream-supervisor.sh
+    chmod 755 /opt/goteverse/stream-supervisor.sh
   else
-    log "Streaming app did not report scene readiness within 30 minutes."
-    update_session_error || true
-    stop_app
-    sleep 10
-    continue
+    echo "Missing worker-config/stream-supervisor.sh in artifacts bucket"
+    exit 1
   fi
-
-  wait_disconnect
-  log "Detected client disconnect; recycling Kit app"
-  update_session_recycling || true
-  stop_app
-  sleep 5
-done
-SUPERVISOR
-  chmod 755 /opt/goteverse/stream-supervisor.sh
   nohup /opt/goteverse/stream-supervisor.sh >/var/log/goteverse-supervisor.log 2>&1 &
+
+  # Colocated TTS/STT on the same GPU as Kit causes CUDA contention / stream
+  # instability. Keep speech packages on the AMI but do not start them here.
+  # Re-enable only with dedicated speech GPU capacity (see speech-services/STACK.md).
+  systemctl stop goteverse-speech 2>/dev/null || true
+  systemctl disable goteverse-speech 2>/dev/null || true
+  systemctl mask goteverse-speech 2>/dev/null || true
+  mkdir -p /opt/goteverse/config
+  echo "disabled=$(date -u +%Y-%m-%dT%H:%M:%SZ) reason=gpu_contention_with_kit" \
+    >/opt/goteverse/config/speech-disabled || true
+  echo "colocated goteverse-speech left stopped (Kit-only GPU)"
 else
   echo "Missing /opt/goteverse/start-streaming.sh. AMI bootstrap is incomplete."
   WORKER_STATUS="error"
@@ -220,7 +133,7 @@ else
     --region "$AWS_REGION" \
     --table-name "$SESSION_TABLE_NAME" \
     --key "{\"sessionId\":{\"S\":\"$SESSION_ID\"}}" \
-    --update-expression "SET workerInstanceId = :instance_id, publicIp = :public_ip, #status = :status, workerStatus = :worker_status, signalingPort = :signaling_port, mediaPort = :media_port, updatedAt = :updated_at" \
+    --update-expression "SET workerInstanceId = :instance_id, publicIp = :public_ip, #status = :status, workerStatus = :worker_status, signalingPort = :signaling_port, mediaPort = :media_port, updatedAt = :updated_at, expiresAt = :expires_at" \
     --expression-attribute-names '{"#status":"status"}' \
-    --expression-attribute-values "{\":instance_id\":{\"S\":\"$INSTANCE_ID\"},\":public_ip\":{\"S\":\"$PUBLIC_IPV4\"},\":status\":{\"S\":\"$SESSION_STATUS\"},\":worker_status\":{\"S\":\"$WORKER_STATUS\"},\":signaling_port\":{\"N\":\"49100\"},\":media_port\":{\"N\":\"47998\"},\":updated_at\":{\"N\":\"$NOW\"}}"
+    --expression-attribute-values "{\":instance_id\":{\"S\":\"$INSTANCE_ID\"},\":public_ip\":{\"S\":\"$PUBLIC_IPV4\"},\":status\":{\"S\":\"$SESSION_STATUS\"},\":worker_status\":{\"S\":\"$WORKER_STATUS\"},\":signaling_port\":{\"N\":\"49100\"},\":media_port\":{\"N\":\"47998\"},\":updated_at\":{\"N\":\"$NOW\"},\":expires_at\":{\"N\":\"$((NOW + 86400))\"}}"
 fi

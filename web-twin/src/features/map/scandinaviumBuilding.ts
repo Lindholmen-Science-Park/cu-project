@@ -6,8 +6,8 @@ import { SKANDINAVIUM_WGS84 } from '../../services/worldToWgs84';
 import { distanceMeters } from './walkGeo';
 import { queryBuildings } from './walkCollision';
 
-/** Brand purple — Scandinavium `select` state vs other Standard buildings. */
-export const SCANDINAVIUM_SELECT_COLOR = '#351a84';
+/** Younite mint — Scandinavium `select` state vs other Standard buildings. */
+export const SCANDINAVIUM_SELECT_COLOR = '#a0ffcd';
 
 const DOOR_EXIT_MAX_M = 40;
 const MIN_VENUE_HEIGHT_M = 15;

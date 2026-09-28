@@ -1,25 +1,29 @@
 import json
-import math
 import os
-import re
 import secrets
 import time
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import boto3
 from botocore.exceptions import ClientError
+
+from chat_proxy import proxy_chat
 
 
 dynamodb = boto3.resource("dynamodb")
 ec2_clients = {}
 
 TABLE = dynamodb.Table(os.environ["SESSION_TABLE_NAME"])
-SHARES_TABLE = dynamodb.Table(os.environ["SHARE_TABLE_NAME"])
-SHARE_PUBLIC_BASE_URL = os.environ.get("SHARE_PUBLIC_BASE_URL", "")
+SHARE_TABLE_NAME = os.environ.get("SHARE_TABLE_NAME", "")
+SHARE_TABLE = dynamodb.Table(SHARE_TABLE_NAME) if SHARE_TABLE_NAME else None
+SHARE_EXPIRY_SECONDS = {
+    "24h": 24 * 60 * 60,
+    "7d": 7 * 24 * 60 * 60,
+    "30d": 30 * 24 * 60 * 60,
+}
 LAUNCH_TEMPLATE_ID = os.environ["WORKER_LAUNCH_TEMPLATE_ID"]
 SUBNET_IDS = [subnet_id for subnet_id in os.environ["WORKER_SUBNET_IDS"].split(",") if subnet_id]
 SECURITY_GROUP_IDS = [sg_id for sg_id in os.environ["WORKER_SECURITY_GROUP_IDS"].split(",") if sg_id]
@@ -35,17 +39,9 @@ WARM_POOL_START_HOUR = int(os.environ.get("WARM_POOL_START_HOUR", "8"))
 WARM_POOL_END_HOUR = int(os.environ.get("WARM_POOL_END_HOUR", "18"))
 WARM_POOL_TIMEZONE = os.environ.get("WARM_POOL_TIMEZONE", "Europe/Stockholm")
 
-USER_SESSION_STATUSES = {"starting", "ready", "assigned", "active"}
+USER_SESSION_STATUSES = {"starting", "ready", "active"}
 WARM_SESSION_STATUSES = {"warming", "ready"}
 SESSION_TTL_SECONDS = 24 * 60 * 60
-SHARE_SCHEMA_VERSION = 1
-SHARE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
-SHARE_MAX_BODY_BYTES = 300 * 1024
-SHARE_EXPIRY_SECONDS = {
-    "24h": 24 * 60 * 60,
-    "7d": 7 * 24 * 60 * 60,
-    "30d": 30 * 24 * 60 * 60,
-}
 CAPACITY_STATUS_SESSION_ID = "__capacity_status__"
 CAPACITY_STATUS_TTL_SECONDS = 5 * 60
 CAPACITY_ERROR_CODES = {
@@ -66,13 +62,6 @@ class ServiceUnavailableError(Exception):
         self.error_type = error_type
 
 
-class HttpError(Exception):
-    def __init__(self, status_code, message):
-        super().__init__(message)
-        self.status_code = status_code
-        self.message = message
-
-
 def handler(event, _context):
     method = event.get("requestContext", {}).get("http", {}).get("method", "")
     path = event.get("rawPath", "/")
@@ -82,10 +71,6 @@ def handler(event, _context):
             return _json_response(200, get_availability())
         if method == "POST" and path == "/sessions":
             return _json_response(202, create_session())
-        if method == "POST" and path == "/shares":
-            return _json_response(201, create_share(event))
-        if method == "GET" and path.startswith("/shares/"):
-            return _json_response(200, get_share(path.rsplit("/", 1)[-1]))
         if method == "GET" and path.startswith("/sessions/") and path.endswith("/authorize"):
             session_id = path.split("/")[2]
             return authorize_session(session_id, event.get("queryStringParameters") or {})
@@ -93,9 +78,17 @@ def handler(event, _context):
             return _json_response(200, get_session(path.rsplit("/", 1)[-1]))
         if method == "DELETE" and path.startswith("/sessions/"):
             return _json_response(202, delete_session(path.rsplit("/", 1)[-1]))
+        if method == "POST" and path == "/shares":
+            return _json_response(200, create_share(_parse_json_body(event)))
+        if method == "GET" and path.startswith("/shares/"):
+            payload = get_share(path.rsplit("/", 1)[-1])
+            if payload is None:
+                return _json_response(404, {"message": "Not found"})
+            return _json_response(200, payload)
+        if method == "POST" and path == "/chat":
+            status, payload = proxy_chat(_parse_json_body(event))
+            return _json_response(status, payload)
         return _json_response(404, {"message": "Not found"})
-    except HttpError as exc:
-        return _json_response(exc.status_code, {"message": exc.message})
     except ValueError as exc:
         return _json_response(400, {"message": str(exc)})
     except ServiceUnavailableError as exc:
@@ -107,6 +100,57 @@ def handler(event, _context):
     except Exception as exc:
         print(f"Unhandled broker error: {exc}")
         return _json_response(500, {"message": "Internal server error"})
+
+
+def _parse_json_body(event):
+    raw = event.get("body") or "{}"
+    if event.get("isBase64Encoded"):
+        import base64
+
+        raw = base64.b64decode(raw).decode("utf-8")
+    try:
+        data = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid json") from exc
+    if not isinstance(data, dict):
+        raise ValueError("invalid json")
+    return data
+
+
+def create_share(body):
+    if SHARE_TABLE is None:
+        raise ValueError("share table is not configured")
+    expiry = str(body.get("expiry") or "7d")
+    seconds = SHARE_EXPIRY_SECONDS.get(expiry)
+    bundle = body.get("bundle")
+    if not seconds:
+        raise ValueError("invalid expiry")
+    if not isinstance(bundle, dict) or bundle.get("v") != 1:
+        raise ValueError("invalid bundle")
+    share_id = str(uuid.uuid4())
+    now = int(time.time())
+    expires_at = now + seconds
+    SHARE_TABLE.put_item(
+        Item={
+            "shareId": share_id,
+            "bundle": bundle,
+            "expiresAt": expires_at,
+            "createdAt": now,
+        }
+    )
+    return {"shareId": share_id, "expiresAt": expires_at}
+
+
+def get_share(share_id):
+    if SHARE_TABLE is None or not share_id:
+        return None
+    item = SHARE_TABLE.get_item(Key={"shareId": share_id}).get("Item")
+    if not item:
+        return None
+    expires_at = int(item.get("expiresAt") or 0)
+    if expires_at and int(time.time()) > expires_at:
+        return None
+    return {"bundle": item.get("bundle"), "expiresAt": expires_at}
 
 
 def create_session():
@@ -126,8 +170,13 @@ def create_session():
     warm_session = _claim_warm_worker(now)
     if warm_session:
         _clear_capacity_unavailable()
-        _ensure_warm_pool(now)
         return warm_session
+
+    if _capacity_recently_unavailable():
+        raise ServiceUnavailableError(
+            "Cloud streaming capacity is temporarily unavailable in the configured AWS regions. Please try again later.",
+            error_type="capacity_unavailable",
+        )
 
     session_id = str(uuid.uuid4())
     response, worker_region = _run_worker_instance(session_id, now, worker_role="user")
@@ -146,7 +195,7 @@ def create_session():
             "sessionGeneration": 1,
             "createdAt": now,
             "updatedAt": now,
-            "expiresAt": now + 3600,
+            "expiresAt": now + SESSION_TTL_SECONDS,
         }
     )
 
@@ -164,7 +213,14 @@ def create_session():
 
 def _claim_warm_worker(now):
     items = _scan_sessions()
-    for claim_status in ("ready", "warming"):
+    claimed = _claim_warm_from_candidates(now, items, require_unreserved=True)
+    if claimed:
+        return claimed
+    return _claim_warm_from_candidates(now, items, require_unreserved=False)
+
+
+def _claim_warm_from_candidates(now, items, require_unreserved):
+    for claim_status in ("ready",):
         for item in items:
             if item.get("sessionType") != "warm" or item.get("status") != claim_status:
                 continue
@@ -174,24 +230,28 @@ def _claim_warm_worker(now):
                 continue
             if claim_status == "warming" and not item.get("workerInstanceId"):
                 continue
+            if require_unreserved and item.get("connectionToken"):
+                continue
+            if not require_unreserved and not item.get("connectionToken"):
+                continue
 
             try:
                 session_generation = int(item.get("sessionGeneration", 0)) + 1
+                condition = "sessionType = :warm_type AND #status = :claim_status"
+                if require_unreserved:
+                    condition += " AND attribute_not_exists(connectionToken)"
                 response = TABLE.update_item(
                     Key={"sessionId": item["sessionId"]},
                     UpdateExpression=(
-                        "SET sessionType = :user_type, #status = :assigned, "
-                        "assignedAt = :now, updatedAt = :now, expiresAt = :expires_at, "
-                        "connectionToken = :connection_token, sessionGeneration = :session_generation"
+                        "SET connectionToken = :connection_token, reservedAt = :now, "
+                        "updatedAt = :now, expiresAt = :expires_at, "
+                        "sessionGeneration = :session_generation "
+                        "REMOVE assignedAt"
                     ),
-                    ConditionExpression=(
-                        "sessionType = :warm_type AND #status = :claim_status"
-                    ),
+                    ConditionExpression=condition,
                     ExpressionAttributeNames={"#status": "status"},
                     ExpressionAttributeValues={
-                        ":user_type": "user",
                         ":warm_type": "warm",
-                        ":assigned": "assigned",
                         ":claim_status": claim_status,
                         ":connection_token": _new_connection_token(),
                         ":session_generation": session_generation,
@@ -265,12 +325,13 @@ def _run_worker_instance(session_id, now, worker_role):
 def get_availability():
     counts = _session_counts()
     active_count = counts["activeUserSessions"]
-    available_slots = max(MAX_CONCURRENT_SESSIONS - active_count, 0)
+    available_slots = max(MAX_CONCURRENT_SESSIONS - counts["occupiedSessions"], 0)
     worker_configured = bool(_worker_regions())
-    capacity_blocked = _capacity_recently_unavailable() and counts["readyWarmWorkers"] == 0
+    has_ready_warm = counts["readyWarmWorkers"] > 0
+    capacity_blocked = _capacity_recently_unavailable() and not has_ready_warm
 
     payload = {
-        "available": available_slots > 0 and worker_configured and not capacity_blocked,
+        "available": worker_configured and (has_ready_warm or (available_slots > 0 and not capacity_blocked)),
         "activeSessions": active_count,
         "availableSlots": available_slots,
         "maxConcurrentSessions": MAX_CONCURRENT_SESSIONS,
@@ -309,16 +370,42 @@ def authorize_session(session_id, query):
     expected_server = item.get("publicIp")
     expected_port = str(_to_jsonable(item.get("signalingPort", "")))
 
-    if (
-        item.get("sessionType") != "user"
-        or item.get("status") not in USER_SESSION_STATUSES
-        or not expected_token
-        or query.get("connectionToken") != expected_token
-        or query.get("generation") != expected_generation
-        or query.get("server") != expected_server
-        or query.get("signalingPort") != expected_port
-    ):
+    session_type = item.get("sessionType")
+    status = item.get("status")
+    lease_ok = bool(expected_token) and query.get("connectionToken") == expected_token
+    identity_ok = (
+        query.get("generation") == expected_generation
+        and query.get("server") == expected_server
+        and query.get("signalingPort") == expected_port
+    )
+    reserved_warm = session_type == "warm" and status in WARM_SESSION_STATUSES and lease_ok
+    user_lease = session_type == "user" and status in USER_SESSION_STATUSES and lease_ok
+    leftover_assigned = session_type == "user" and status == "assigned" and lease_ok
+
+    if not identity_ok or not (reserved_warm or user_lease or leftover_assigned):
         return _json_response(403, {"authorized": False, "message": "invalid session lease"})
+
+    now = int(time.time())
+    try:
+        TABLE.update_item(
+            Key={"sessionId": session_id},
+            UpdateExpression=(
+                "SET sessionType = :user, #status = :active, lastAuthorizedAt = :now, "
+                "updatedAt = :now REMOVE reservedAt, assignedAt"
+            ),
+            ConditionExpression="connectionToken = :token",
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":user": "user",
+                ":active": "active",
+                ":token": expected_token,
+                ":now": now,
+            },
+        )
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return _json_response(403, {"authorized": False, "message": "invalid session lease"})
+        raise
 
     worker_region = item.get("workerRegion") or "eu-north-1"
     return _json_response(
@@ -357,73 +444,6 @@ def delete_session(session_id):
     return {"sessionId": session_id, "status": "terminating"}
 
 
-def create_share(event):
-    body = _parse_json_body(event)
-    bundle = body.get("bundle")
-    if not isinstance(bundle, dict):
-        raise ValueError("bundle must be an object")
-    if bundle.get("v") != SHARE_SCHEMA_VERSION:
-        raise ValueError("unsupported bundle schema version")
-
-    expires_in = body.get("expiresIn") or body.get("expiry") or "7d"
-    if expires_in not in SHARE_EXPIRY_SECONDS:
-        raise ValueError("expiresIn must be one of: 24h, 7d, 30d")
-
-    now = int(time.time())
-    expires_at = now + SHARE_EXPIRY_SECONDS[expires_in]
-    item_bundle = _to_dynamodb_json(bundle)
-    share_id = ""
-
-    for _ in range(3):
-        share_id = _new_share_id()
-        try:
-            SHARES_TABLE.put_item(
-                Item={
-                    "shareId": share_id,
-                    "schemaVersion": SHARE_SCHEMA_VERSION,
-                    "bundle": item_bundle,
-                    "createdAt": now,
-                    "expiresAt": expires_at,
-                },
-                ConditionExpression="attribute_not_exists(shareId)",
-            )
-            break
-        except ClientError as exc:
-            if exc.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
-                raise
-            share_id = ""
-
-    if not share_id:
-        raise HttpError(500, "could not allocate share id")
-
-    response = {
-        "shareId": share_id,
-        "expiresAt": expires_at,
-    }
-    share_url = _build_share_url(share_id)
-    if share_url:
-        response["url"] = share_url
-    return response
-
-
-def get_share(share_id):
-    normalized_share_id = _normalize_share_id(share_id)
-    response = SHARES_TABLE.get_item(Key={"shareId": normalized_share_id})
-    item = response.get("Item")
-    if not item:
-        raise HttpError(404, "share not found")
-
-    expires_at = int(_to_jsonable(item.get("expiresAt", 0)) or 0)
-    if expires_at and int(time.time()) > expires_at:
-        raise HttpError(410, "share expired")
-
-    return {
-        "shareId": normalized_share_id,
-        "expiresAt": expires_at,
-        "bundle": _to_jsonable(item.get("bundle") or {}),
-    }
-
-
 def _ensure_warm_pool(now):
     if (
         not WARM_POOL_ENABLED
@@ -434,7 +454,7 @@ def _ensure_warm_pool(now):
         return
 
     counts = _session_counts()
-    available_user_slots = max(MAX_CONCURRENT_SESSIONS - counts["activeUserSessions"], 0)
+    available_user_slots = max(MAX_CONCURRENT_SESSIONS - counts["occupiedSessions"], 0)
     desired_warm_workers = min(WARM_POOL_TARGET_READY, available_user_slots)
     missing_warm_workers = max(desired_warm_workers - counts["warmWorkers"], 0)
 
@@ -478,7 +498,10 @@ def _record_capacity_unavailable():
 
 
 def _clear_capacity_unavailable():
-    TABLE.delete_item(Key={"sessionId": CAPACITY_STATUS_SESSION_ID})
+    try:
+        TABLE.delete_item(Key={"sessionId": CAPACITY_STATUS_SESSION_ID})
+    except ClientError as exc:
+        print(f"Failed to clear capacity status: {exc}")
 
 
 def _capacity_recently_unavailable():
@@ -515,7 +538,7 @@ def _scan_sessions():
     response = TABLE.scan(
         ProjectionExpression=(
             "sessionId, sessionType, #status, workerStatus, workerInstanceId, workerRegion, "
-            "publicIp, signalingPort, mediaPort, sessionGeneration"
+            "publicIp, signalingPort, mediaPort, sessionGeneration, connectionToken, reservedAt"
         ),
         ExpressionAttributeNames={"#status": "status"},
     )
@@ -526,7 +549,7 @@ def _scan_sessions():
             ExclusiveStartKey=response["LastEvaluatedKey"],
             ProjectionExpression=(
                 "sessionId, sessionType, #status, workerStatus, workerInstanceId, workerRegion, "
-                "publicIp, signalingPort, mediaPort, sessionGeneration"
+                "publicIp, signalingPort, mediaPort, sessionGeneration, connectionToken, reservedAt"
             ),
             ExpressionAttributeNames={"#status": "status"},
         )
@@ -537,21 +560,29 @@ def _scan_sessions():
 
 def _session_counts():
     active_user_sessions = 0
+    reserved_workers = 0
     warm_workers = 0
     ready_warm_workers = 0
 
     for item in _scan_sessions():
         session_type = item.get("sessionType", "user")
         status = item.get("status")
+        reserved = bool(item.get("connectionToken"))
         if session_type == "warm" and status in WARM_SESSION_STATUSES:
             warm_workers += 1
             if status == "ready" and item.get("workerStatus") == "ready":
                 ready_warm_workers += 1
+            if reserved:
+                reserved_workers += 1
+        elif session_type == "user" and status == "assigned":
+            reserved_workers += 1
         elif session_type == "user" and status in USER_SESSION_STATUSES:
             active_user_sessions += 1
 
     return {
         "activeUserSessions": active_user_sessions,
+        "reservedWorkers": reserved_workers,
+        "occupiedSessions": active_user_sessions + reserved_workers,
         "warmWorkers": warm_workers,
         "readyWarmWorkers": ready_warm_workers,
     }
@@ -571,41 +602,6 @@ def _worker_tags(session_id, worker_role):
 
 def _new_connection_token():
     return secrets.token_urlsafe(32)
-
-
-def _new_share_id():
-    return secrets.token_urlsafe(24)
-
-
-def _normalize_share_id(share_id):
-    normalized = str(share_id or "").strip()
-    if not SHARE_ID_PATTERN.fullmatch(normalized):
-        raise ValueError("invalid share id")
-    return normalized
-
-
-def _parse_json_body(event):
-    body_text = event.get("body") or ""
-    if len(body_text.encode("utf-8")) > SHARE_MAX_BODY_BYTES:
-        raise HttpError(413, "share payload too large")
-    try:
-        parsed = json.loads(body_text)
-    except json.JSONDecodeError:
-        raise ValueError("invalid JSON body")
-    if not isinstance(parsed, dict):
-        raise ValueError("request body must be an object")
-    return parsed
-
-
-def _build_share_url(share_id):
-    base = SHARE_PUBLIC_BASE_URL.strip()
-    if not base:
-        return ""
-    parts = urlsplit(base)
-    query = dict(parse_qsl(parts.query, keep_blank_values=True))
-    query["share"] = share_id
-    path = parts.path or "/"
-    return urlunsplit((parts.scheme, parts.netloc, path, urlencode(query), parts.fragment))
 
 
 def _worker_regions():
@@ -669,19 +665,4 @@ def _to_jsonable(value):
         return {key: _to_jsonable(item) for key, item in value.items()}
     if isinstance(value, Decimal):
         return int(value) if value % 1 == 0 else float(value)
-    return value
-
-
-def _to_dynamodb_json(value):
-    if isinstance(value, list):
-        return [_to_dynamodb_json(item) for item in value]
-    if isinstance(value, dict):
-        return {str(key): _to_dynamodb_json(item) for key, item in value.items()}
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            raise ValueError("bundle contains an invalid number")
-        try:
-            return Decimal(str(value))
-        except InvalidOperation:
-            raise ValueError("bundle contains an invalid number")
     return value

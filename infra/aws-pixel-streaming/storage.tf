@@ -45,6 +45,36 @@ resource "aws_s3_object" "worker_env" {
   server_side_encryption = "AES256"
 }
 
+resource "aws_s3_object" "stream_supervisor" {
+  bucket = aws_s3_bucket.artifacts.id
+  key    = "worker-config/stream-supervisor.sh"
+  source = "${path.module}/worker-config/stream-supervisor.sh"
+  etag   = filemd5("${path.module}/worker-config/stream-supervisor.sh")
+
+  content_type           = "text/x-shellscript; charset=utf-8"
+  server_side_encryption = "AES256"
+}
+
+resource "aws_s3_object" "patch_find_data_dir" {
+  bucket = aws_s3_bucket.artifacts.id
+  key    = "worker-config/patch-find-data-dir.py"
+  source = "${path.module}/worker-config/patch-find-data-dir.py"
+  etag   = filemd5("${path.module}/worker-config/patch-find-data-dir.py")
+
+  content_type           = "text/x-python; charset=utf-8"
+  server_side_encryption = "AES256"
+}
+
+resource "aws_s3_object" "patch_start_streaming_public_ip" {
+  bucket = aws_s3_bucket.artifacts.id
+  key    = "worker-config/patch-start-streaming-public-ip.py"
+  source = "${path.module}/worker-config/patch-start-streaming-public-ip.py"
+  etag   = filemd5("${path.module}/worker-config/patch-start-streaming-public-ip.py")
+
+  content_type           = "text/x-python; charset=utf-8"
+  server_side_encryption = "AES256"
+}
+
 resource "aws_dynamodb_table" "sessions" {
   name         = "${local.name_prefix}-sessions"
   billing_mode = "PAY_PER_REQUEST"

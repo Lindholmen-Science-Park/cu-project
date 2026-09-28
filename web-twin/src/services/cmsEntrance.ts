@@ -7,7 +7,8 @@ export type EntranceAnchor = {
   worldX: number;
   worldY: number;
   worldZ: number;
-  source: 'cms' | 'cu-avatar';
+  yawDeg: number;
+  source: 'cms' | 'cu';
 };
 
 /** CU Saga (`avatars_layer.usda`) — Kit welcome avatar until CMS avatars merge. */
@@ -39,18 +40,61 @@ export type SpawnPose = {
   bearing: number;
 };
 
+function poseFromWorld(
+  x: number,
+  y: number,
+  z: number,
+  yawDeg: number,
+): SpawnPose & { worldY: number } {
+  const { lon, lat } = usdXzToLonLat(x, z);
+  return { lon, lat, bearing: usdYawDegToMapBearing(yawDeg), worldY: y };
+}
+
 /** Front-of-house ground pose — CU entrance spawn, not the Cesium stadium origin. */
 export function cuFrontSpawnPose(): SpawnPose & { worldY: number } {
-  const { lon, lat } = usdXzToLonLat(CU_ENTRANCE_SPAWN.x, CU_ENTRANCE_SPAWN.z);
-  return { lon, lat, bearing: usdYawDegToMapBearing(CU_ENTRANCE_SPAWN.yawDeg), worldY: CU_ENTRANCE_SPAWN.y };
+  return poseFromWorld(CU_ENTRANCE_SPAWN.x, CU_ENTRANCE_SPAWN.y, CU_ENTRANCE_SPAWN.z, CU_ENTRANCE_SPAWN.yawDeg);
+}
+
+/** CU first-person start (`PlayerSpawnPoint_01`). */
+export function cuFirstPersonSpawnPose(): SpawnPose & { worldY: number } {
+  return poseFromWorld(
+    CU_FIRST_PERSON_SPAWN.x,
+    CU_FIRST_PERSON_SPAWN.y,
+    CU_FIRST_PERSON_SPAWN.z,
+    CU_FIRST_PERSON_SPAWN.yawDeg,
+  );
+}
+
+/** CMS avatar/npc placement when present; otherwise CU `PlayerSpawnPoint_01`. */
+export function playerStartPose(entrance: EntranceAnchor): SpawnPose & { worldY: number } {
+  if (entrance.source === 'cms') {
+    return poseFromWorld(entrance.worldX, entrance.worldY, entrance.worldZ, entrance.yawDeg);
+  }
+  return cuFirstPersonSpawnPose();
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
-function fromWorld(x: number, y: number, z: number, source: EntranceAnchor['source']): EntranceAnchor {
-  return { worldX: x, worldY: y, worldZ: z, ...usdXzToLonLat(x, z), source };
+function yawFromPlacement(row: Record<string, unknown>, fallback: number): number {
+  const placement = asRecord(row.placement);
+  const rot = placement?.rotationEulerDeg ?? placement?.rotation;
+  if (Array.isArray(rot) && rot.length >= 2) {
+    const yaw = Number(rot[1]);
+    if (Number.isFinite(yaw)) return yaw;
+  }
+  return fallback;
+}
+
+function fromWorld(
+  x: number,
+  y: number,
+  z: number,
+  source: EntranceAnchor['source'],
+  yawDeg: number,
+): EntranceAnchor {
+  return { worldX: x, worldY: y, worldZ: z, yawDeg, ...usdXzToLonLat(x, z), source };
 }
 
 /** Current stadium CMS/USD placements are centimetres (foyer Y ~2200). Meter-CRS drafts have Y ~5. */
@@ -67,19 +111,29 @@ function rowLooksLikeGuide(row: Record<string, unknown>, language: string): bool
 }
 
 export function cuSagaEntranceAnchor(): EntranceAnchor {
-  return fromWorld(CU_SAGA_WORLD.x, CU_SAGA_WORLD.y, CU_SAGA_WORLD.z, 'cu-avatar');
+  return fromWorld(CU_SAGA_WORLD.x, CU_SAGA_WORLD.y, CU_SAGA_WORLD.z, 'cu', CU_FIRST_PERSON_SPAWN.yawDeg);
+}
+
+export function cuFirstPersonEntranceAnchor(): EntranceAnchor {
+  return fromWorld(
+    CU_FIRST_PERSON_SPAWN.x,
+    CU_FIRST_PERSON_SPAWN.y,
+    CU_FIRST_PERSON_SPAWN.z,
+    'cu',
+    CU_FIRST_PERSON_SPAWN.yawDeg,
+  );
 }
 
 export function cuDoorEntranceAnchor(): EntranceAnchor {
-  return fromWorld(CU_ENTRANCE_SPAWN.x, CU_ENTRANCE_SPAWN.y, CU_ENTRANCE_SPAWN.z, 'cu-avatar');
+  return fromWorld(CU_ENTRANCE_SPAWN.x, CU_ENTRANCE_SPAWN.y, CU_ENTRANCE_SPAWN.z, 'cu', CU_ENTRANCE_SPAWN.yawDeg);
 }
 
 /**
- * Front-door / welcome-avatar point shared with CU.
- * CMS `kind: avatar|npc` in stadium centimetres when present; otherwise Kit Saga.
+ * Player / indoor-start point shared with CU.
+ * CMS `kind: avatar|npc` in stadium centimetres when present; otherwise Kit `PlayerSpawnPoint_01`.
  */
 export function parseCmsEntranceAnchor(event: unknown, language = 'en'): EntranceAnchor {
-  const fallback = cuSagaEntranceAnchor();
+  const fallback = cuFirstPersonEntranceAnchor();
   const rec = asRecord(event);
   const rows = Array.isArray(rec?.data) ? rec.data : [];
   const avatars: Record<string, unknown>[] = [];
@@ -96,7 +150,7 @@ export function parseCmsEntranceAnchor(event: unknown, language = 'en'): Entranc
   if (!chosen) return fallback;
   const xyz = parseUsdPosition(asRecord(chosen.placement)?.position);
   if (!xyz) return fallback;
-  return fromWorld(xyz.x, xyz.y, xyz.z, 'cms');
+  return fromWorld(xyz.x, xyz.y, xyz.z, 'cms', yawFromPlacement(chosen, CU_FIRST_PERSON_SPAWN.yawDeg));
 }
 
 export function uniqueEntranceStarts(primary: EntranceAnchor): EntranceAnchor[] {

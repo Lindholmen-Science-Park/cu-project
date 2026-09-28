@@ -1,0 +1,18 @@
+[Unit]
+Description=Goteverse CCTV MQTT forwarder
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ mqtt_forwarder_user }}
+Group={{ mqtt_forwarder_user }}
+EnvironmentFile=/etc/goteverse-mqtt-forwarder.env
+ExecStart={{ mqtt_forwarder_venv }}/bin/python {{ mqtt_forwarder_install_dir }}/mqtt_forwarder.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

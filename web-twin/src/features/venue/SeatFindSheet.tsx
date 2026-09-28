@@ -11,13 +11,14 @@ import {
   sectionsFor,
 } from './seats/seatHierarchy';
 import { getSeatRecordForQuery } from './seats/seatsLookup';
+import { NO_ROUTE_AVOIDANCE, type RouteAvoidancePreferences } from '../../services/gateRouteAvoidance';
 
 type SeatFindSheetProps = {
   open: boolean;
   initialQuery: SeatQuery | null;
   initialMobility: SeatMobility;
   onClose: () => void;
-  onShowSeat: (query: SeatQuery, mobility: SeatMobility) => void;
+  onShowSeat: (query: SeatQuery, mobility: SeatMobility, avoidance: RouteAvoidancePreferences) => void;
 };
 
 export function SeatFindSheet({
@@ -38,6 +39,7 @@ export function SeatFindSheet({
   const [row, setRow] = useState(initialQuery?.row ?? '');
   const [seat, setSeat] = useState(initialQuery?.seat ?? '');
   const [missing, setMissing] = useState(false);
+  const [avoidance, setAvoidance] = useState<RouteAvoidancePreferences>(NO_ROUTE_AVOIDANCE);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +48,7 @@ export function SeatFindSheet({
     setRow(initialQuery?.row ?? '');
     setSeat(initialQuery?.seat ?? '');
     setMissing(false);
+    setAvoidance(NO_ROUTE_AVOIDANCE);
   }, [open, initialMobility, initialQuery]);
 
   const sectionList = sectionsFor(mobility);
@@ -116,7 +119,7 @@ export function SeatFindSheet({
       return;
     }
     setMissing(false);
-    onShowSeat(query, mobility);
+    onShowSeat(query, mobility, avoidance);
   };
 
   return (
@@ -163,6 +166,25 @@ export function SeatFindSheet({
               {t('seat.wheelchair')}
             </button>
           </div>
+          <fieldset className="seat-find__avoidance">
+            <legend>{t('seat.routePreferences')}</legend>
+            <label>
+              <input
+                type="checkbox"
+                checked={avoidance.sound}
+                onChange={(event) => setAvoidance((current) => ({ ...current, sound: event.target.checked }))}
+              />
+              <span>{t('seat.avoidLoudAreas')}</span>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={avoidance.crowd}
+                onChange={(event) => setAvoidance((current) => ({ ...current, crowd: event.target.checked }))}
+              />
+              <span>{t('seat.avoidCrowdedAreas')}</span>
+            </label>
+          </fieldset>
           <label className="controls-menu__field">
             <span>{t('seat.section')}</span>
             <select

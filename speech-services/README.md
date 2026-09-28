@@ -76,6 +76,10 @@ the built-in Chatterbox guide voices. Model snapshots and voice files are not
 committed. Keep voice assets, generated audio, model caches, uploads, and local
 reports out of git.
 
+To try the same stack next to Kit on an existing AWS worker AMI, without
+broker or CloudFront changes, see
+`infra/aws-pixel-streaming/docs/manual-colocated-speech-test.md`.
+
 ## Run The Local Stack
 
 Start Whisper, Chatterbox, and the gateway in one shell:

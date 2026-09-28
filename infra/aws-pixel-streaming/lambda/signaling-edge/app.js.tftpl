@@ -3,6 +3,13 @@
 const https = require('https');
 
 const BROKER_API_ENDPOINT = '${broker_api_endpoint}'.replace(/\/+$/, '');
+const SPEECH_PORT = 8088;
+const SPEECH_RULES = [
+  { method: 'GET', pattern: /^\/speech\/v1\/capabilities$/ },
+  { method: 'POST', pattern: /^\/speech\/v1\/stt\/transcriptions$/ },
+  { method: 'POST', pattern: /^\/speech\/v1\/tts$/ },
+  { method: 'GET', pattern: /^\/speech\/v1\/tts\/cache\/[a-f0-9]{64}\.(?:ogg|wav)$/ },
+];
 
 function isValidIpv4(value) {
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(value || '')) {
@@ -36,6 +43,12 @@ function toEc2PublicDns(ipv4, workerRegion) {
   return 'ec2-' + ipv4.replace(/\./g, '-') + '.' + region + '.compute.amazonaws.com';
 }
 
+function headerValue(headers, name) {
+  const values = headers[name.toLowerCase()];
+  if (!values || !values[0]) return '';
+  return String(values[0].value || '').trim();
+}
+
 function parseSignalingPath(uri) {
   const parts = (uri || '').split('/').filter(Boolean);
   if (parts[0] !== 'signaling' || parts.length < 6) {
@@ -52,12 +65,67 @@ function parseSignalingPath(uri) {
   return { targetServer, targetPort, sessionId, generation, connectionToken, upstreamPath };
 }
 
+function parseSpeechRequest(request) {
+  const method = request.method || 'GET';
+  const uri = String(request.uri || '').split('?')[0];
+  const allowed = SPEECH_RULES.some((rule) => rule.method === method && rule.pattern.test(uri));
+  if (!allowed) {
+    return { error: response(403, 'Speech path is not allowed') };
+  }
+
+  const sessionId = headerValue(request.headers, 'x-goteverse-session-id');
+  const generation = headerValue(request.headers, 'x-goteverse-session-generation');
+  const connectionToken = headerValue(request.headers, 'x-goteverse-connection-token');
+  const targetServer = headerValue(request.headers, 'x-goteverse-worker');
+  const signalingPort = Number(headerValue(request.headers, 'x-goteverse-signaling-port') || '49100');
+
+  if (!sessionId || !generation || !connectionToken || !isValidIpv4(targetServer) || !isAllowedSignalingPort(signalingPort)) {
+    return { error: response(401, 'Missing speech session lease') };
+  }
+
+  return {
+    target: {
+      targetServer,
+      targetPort: signalingPort,
+      sessionId,
+      generation,
+      connectionToken,
+    },
+    uri,
+  };
+}
+
 function response(status, body) {
+  const statusDescription =
+    status === 401 ? 'Unauthorized' : status === 403 ? 'Forbidden' : 'Bad Request';
   return {
     status: String(status),
-    statusDescription: status === 403 ? 'Forbidden' : 'Bad Request',
+    statusDescription,
     body,
+    headers: {
+      'content-type': [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }],
+      // Prevent the viewer SPA 403→index.html custom error from masking API failures.
+      'cache-control': [{ key: 'Cache-Control', value: 'no-store' }],
+    },
   };
+}
+
+function rewriteOrigin(request, upstreamHost, port, uri) {
+  request.origin = {
+    custom: {
+      domainName: upstreamHost,
+      port,
+      protocol: 'http',
+      path: '',
+      sslProtocols: ['TLSv1.2'],
+      readTimeout: 60,
+      keepaliveTimeout: 5,
+      customHeaders: {},
+    },
+  };
+  request.headers.host = [{ key: 'Host', value: upstreamHost }];
+  request.uri = uri;
+  return request;
 }
 
 function authorizeSession(target) {
@@ -102,7 +170,25 @@ function authorizeSession(target) {
 
 exports.handler = async (event) => {
   const request = event.Records[0].cf.request;
-  const target = parseSignalingPath(request.uri);
+  const uri = request.uri || '';
+
+  if (uri.startsWith('/speech/v1')) {
+    const parsed = parseSpeechRequest(request);
+    if (parsed.error) {
+      return parsed.error;
+    }
+
+    const auth = await authorizeSession(parsed.target);
+    if (!auth.authorized) {
+      // 401 (not 403): CloudFront custom_error_response maps 403→/index.html for the SPA.
+      return response(401, 'Invalid or expired speech session lease');
+    }
+
+    const upstreamHost = toEc2PublicDns(parsed.target.targetServer, auth.workerRegion);
+    return rewriteOrigin(request, upstreamHost, SPEECH_PORT, parsed.uri);
+  }
+
+  const target = parseSignalingPath(uri);
 
   if (!target) {
     return response(403, 'Missing signaling session lease');
@@ -118,20 +204,5 @@ exports.handler = async (event) => {
   }
 
   const upstreamHost = toEc2PublicDns(target.targetServer, auth.workerRegion);
-  request.origin = {
-    custom: {
-      domainName: upstreamHost,
-      port: target.targetPort,
-      protocol: 'http',
-      path: '',
-      sslProtocols: ['TLSv1.2'],
-      readTimeout: 60,
-      keepaliveTimeout: 5,
-      customHeaders: {},
-    },
-  };
-  request.headers.host = [{ key: 'Host', value: upstreamHost }];
-  request.uri = target.upstreamPath;
-
-  return request;
+  return rewriteOrigin(request, upstreamHost, target.targetPort, target.upstreamPath);
 };

@@ -29,6 +29,15 @@ export function getQueryStreamServer(): string {
     return new URLSearchParams(window.location.search).get('server')?.trim() || '';
 }
 
+/** AWS workers listen on UDP 47998; office DNAT uses 49101. */
+export function getQueryMediaPort(): number | null {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('mediaPort')?.trim();
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export function getQuerySessionLease(): { sessionId: string; generation: string; connectionToken: string } {
     if (typeof window === 'undefined') {
         return { sessionId: '', generation: '', connectionToken: '' };

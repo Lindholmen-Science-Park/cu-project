@@ -25,8 +25,9 @@ export function useRouteFollow({
   onPose,
   onEnterVenue,
   onArrive,
-}: UseRouteFollowOptions): { remainingSeconds: number } {
+}: UseRouteFollowOptions): { remainingSeconds: number; remainingMeters: number } {
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [remainingMeters, setRemainingMeters] = useState(0);
   const onPoseRef = useRef(onPose);
   onPoseRef.current = onPose;
   const onEnterVenueRef = useRef(onEnterVenue);
@@ -37,10 +38,11 @@ export function useRouteFollow({
   useEffect(() => {
     if (!running || !route) {
       setRemainingSeconds(0);
+      setRemainingMeters(0);
       return undefined;
     }
     const indoor = Boolean(route.indoorVenue);
-    const sampler = createRouteSampler(route.coordinates);
+    const sampler = createRouteSampler(route.coordinates, route.worldYCm);
     if (!sampler) {
       if (indoor) onEnterVenueRef.current();
       onArriveRef.current();
@@ -57,8 +59,10 @@ export function useRouteFollow({
     const emit = (pose: PlayerPose, traveledMeters = 0) => {
       const y0 = route.originWorldY;
       const y1 = route.destWorldY;
-      const worldY =
-        Number.isFinite(y0) && Number.isFinite(y1) && sampler && sampler.totalMeters > 0.05
+      const drapedY = pose.worldY;
+      const worldY = Number.isFinite(drapedY)
+        ? Number(drapedY)
+        : Number.isFinite(y0) && Number.isFinite(y1) && sampler.totalMeters > 0.05
           ? Number(y0) + (Number(y1) - Number(y0)) * Math.min(1, traveledMeters / sampler.totalMeters)
           : Number.isFinite(y1)
             ? Number(y1)
@@ -74,6 +78,7 @@ export function useRouteFollow({
       const end = sampler.poseAt(sampler.totalMeters);
       emit(end, sampler.totalMeters);
       setRemainingSeconds(0);
+      setRemainingMeters(0);
       onArriveRef.current();
       return undefined;
     }
@@ -81,6 +86,7 @@ export function useRouteFollow({
     const start = sampler.poseAt(0);
     emit(start, 0);
     setRemainingSeconds(duration);
+    setRemainingMeters(sampler.totalMeters);
 
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -91,10 +97,12 @@ export function useRouteFollow({
       if (Math.abs(remainingTime - lastEta) >= 0.25) {
         lastEta = remainingTime;
         setRemainingSeconds(remainingTime);
+        setRemainingMeters(remainingDist);
       }
       if (remainingTime <= 0.02 || remainingDist <= 0.05) {
         emit(sampler.poseAt(sampler.totalMeters), sampler.totalMeters);
         setRemainingSeconds(0);
+        setRemainingMeters(0);
         onArriveRef.current();
         return;
       }
@@ -108,5 +116,5 @@ export function useRouteFollow({
     };
   }, [running, route, entrance]);
 
-  return { remainingSeconds };
+  return { remainingSeconds, remainingMeters };
 }

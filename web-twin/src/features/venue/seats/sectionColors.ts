@@ -1,7 +1,7 @@
 /** Distinct section tints. Selection uses size + a live label, not color alone. */
 const PALETTE = [
-  '#8b7cff',
-  '#dcff7d',
+  '#5d8a7a',
+  '#a0ffcd',
   '#f4a261',
   '#e76f51',
   '#2a9d8f',
@@ -36,11 +36,11 @@ export function colorForSection(section: string): string {
 }
 
 export const PIN_KIND_COLORS: Record<string, string> = {
-  toilet: '#351a84',
-  quietArea: '#dcff7d',
+  toilet: '#1e1e1e',
+  quietArea: '#a0ffcd',
   emergencyExit: '#c0392b',
   kiosk: '#c45c26',
-  ticketOffice: '#5b2c8a',
+  ticketOffice: '#2f6f5e',
   elevator: '#5d6d7e',
   video360: '#ffffff',
   videobook: '#ffffff',

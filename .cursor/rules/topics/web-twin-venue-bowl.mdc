@@ -7,23 +7,24 @@ status: stable
 
 # Web Twin venue bowl
 
-Indoor default in Web Twin is a Three.js **seat point cloud** (CU `seats_lookup.json` XYZ) plus Find my seat and point-and-click path follow. The CU SVG schematic stays behind **Venue map**. Foyer Gaussian splat is a visual layer in the same USD-metre frame — not the seat ID source.
+Indoor default in Web Twin is a Three.js **instanced CU chair mesh** (ArenaSeatV2 Down prototypes + `seats_lookup.json` XYZ / yaw) plus the extracted CU **arena shell** (bowl + foyer/extension/mezz corridors, floors, walls, stairs, railings) in the same USD-metre frame. Find my seat and point-and-click path follow sit on top. The CU SVG schematic stays behind **Venue map**. Foyer Gaussian splat is an optional visual layer — not the seat ID source.
 
 ## Invariants
-- **No WASD.** Indoor movement is click-to-go (or RouteBar Start) along a planned path. Orbit is off while following.
+- **No WASD.** Indoor movement is RouteBar **Start navigation** along a planned path. Orbit stays on until Start; orbit is off while following. On arrive, orbit pulls back and recenters on the player.
 - Seat identity is `seats_lookup.json` / `seat_hierarchy.json` (same files as CU). Splat / schematic never replace seat IDs.
-- Find my seat confirm and bowl seat click **auto-start** follow. Deep link `?mode=venue&seat=` is **look-at fly only**.
-- Indoor path: Gate when it answers, else straight-line fallback. Wheelchair cascade → `accessibleRoute`. Height is USD cm `worldY` lerped along the path.
+- Find my seat confirm, bowl seat click, and pin **Get directions** plan the route and wait for Start navigation. Deep link `?mode=venue&seat=` is **look-at fly only**.
+- Indoor path: GATE `/shortest-path` (`start_node` / `end_node`) drawn from USDA local nodes via a **seat Helmert** onto Twin chairs (not Cesium ENU + city-tile Y). Plaza start snaps to the CU **front door** (`entrance_connector` at `PlayerSpawnPoint_Entrance`), not a side aula node behind a closed `evac_connector`. Once inside the aula (≤12 m), start on that deck (GATE z 6.2–8), not the mezzanine (~8.55). Seat dest uses GATE `section-row-seat` when the id is `seat:…`. `?gateZ=0` uses origin→dest Y lerp drape. Player spawn is CMS `kind: avatar|npc` when present, otherwise CU `PlayerSpawnPoint_01`. `?gateDebug=1` shows the GATE pose overlay + node map. `?gateNode=455` is a research FOAJÉ spawn. Follow prepends the current pose. Once at the venue, the next plan starts from the **current pose**.
 - Units: USD centimetres (`metersPerUnit = 0.01`). Three.js bowl is metres. CMS pins use `worldX/Y/Z` cm.
 
 ## Key files
 - `web-twin/src/features/venue/VenueView.tsx`, `SeatBowlCanvas.tsx`, `SeatFindSheet.tsx`, `VenueMapView.tsx`
-- `web-twin/src/features/venue/seats/` — lookup, hierarchy, `useSeatBowl.ts`, `bowlRoute.ts`
-- `web-twin/src/features/navigation/useRouteFollow.ts`, `web-twin/src/services/planWalkingRoute.ts`
-- Handshake parent: `web-twin.mdc`. CU schematic: `venue-map.mdc`. Capture overlay: `web-twin/kit-capture/`, `startstream_splat_capture.bat`, `web-twin/docs/FOYER_SPLAT.md`
+- `web-twin/src/features/venue/seats/` — lookup, hierarchy, `useSeatBowl.ts`, `bowlRoute.ts`, `arenaShell.ts`, `floorHeights.ts`
+- `web-twin/scripts/extract_cu_chairs.py`, `web-twin/scripts/extract_cu_arena.py`, `web-twin/scripts/extract_gate_nodes.py`
+- `web-twin/src/features/navigation/useRouteFollow.ts`, `GateDebugPanel.tsx`, `web-twin/src/services/planWalkingRoute.ts`, `gateCalib.ts`, `gateLocalToTwin.ts`
+- Handshake parent: `web-twin.mdc`. CU schematic: `venue-map.mdc`. Capture overlay: `web-twin/kit-capture/`, `startstream_splat_capture.bat`, `web-twin/docs/FOYER_SPLAT.md`. Mesh-extract log: `web-twin/docs/ARENA_MESH_EXTRACT.md`
 
 ## Events
-None Kit-side. Browser: `?mode=venue`, `?seat=SECTION-ROW-SEAT` (e.g. `A-4-15`).
+None Kit-side. Browser: `?mode=venue`, `?seat=SECTION-ROW-SEAT` (e.g. `A-4-15`), `?gateZ=0` (restore floor drape), `?gateDebug=1` (GATE pose overlay + node map), `?gateNode=455` (GATE FOAJÉ research spawn).
 
 ## Do not
 - Add WASD / free splat locomotion.
@@ -32,18 +33,38 @@ None Kit-side. Browser: `?mode=venue`, `?seat=SECTION-ROW-SEAT` (e.g. `A-4-15`).
 - Capture foyer views on stadium **light** LOD (interiors deactivated).
 - Train or render NuRec / OmniNuRecVolumeAPI in Composer (`platform-restrictions.mdc`).
 - Wire foyer capture into `younite.usd_viewer_streaming_dev.kit`, `startstream.bat`, or CU Tools. Use `startstream_splat_capture.bat` only.
+- Import `arena_shell.bin` via Vite `?url` under `src/` (serves a JS wrapper, not the mesh). Fetch `public/venue/arena_shell.bin`.
+- Treat Gaussian splat as the indoor wow path. Chairs + shell extract is.
 
 ## Appendix — skip unless debugging this subsystem
 
+Session logs:
+- Mesh extract (SVG rejected → point cloud → CU-edit rollback → splat fail → chairs → shell → FP): `web-twin/docs/ARENA_MESH_EXTRACT.md`
+- Mapbox street walk + hamburger (GATE Q&A only): `web-twin/docs/MAPBOX_WALK_CHROME.md`
+- Map Get directions (Mapbox through walls → door + GATE `/route`): `web-twin/docs/WAYFINDING_LITE.md`
+- Start navigation → Helmert → spawn restore: `web-twin/docs/GATE_WAYFINDING_ALIGNMENT.md`
+
 ### Surfaces
-- **Bowl** (default): Three.js points, section colours, pin spheres, lemon path tube, player cone, follow camera (~6.5 m behind, 2.4 m up).
+- **Bowl** (default): CU chair InstancedMesh (orange upper / white lower, Down fold), CU arena shell (bowl + foyer/corridor floors/walls/stairs), pin spheres, lemon path tube, player cone (hidden while following). Indoor follow is **first-person** at CU `cameraHeight` (default 125 cm eye).
 - **Venue map**: existing `venue_map.svg` schematic (`VenueMapView.tsx`).
 
 ### Click-to-go
-`planToDest` in `App.tsx` stamps `originWorldY` / `destWorldY`. Seat dest via `seatRecordToDest` (metres → USD cm → lon/lat). `useRouteFollow` lerps `worldY` by distance; `bowlRoute.walkingRouteWorldMeters` draws the tube (last vertex snaps to the seat). Pin **Get directions** still waits for Start navigation.
+`planToDest` in `App.tsx` stamps `originWorldY` / `destWorldY` from the latest `playerPose` (ref, not a stale closure). Default: GATE `z` → `worldYCm`, skip drape. `?gateZ=0`: drapes indoor routes (`drapeWalkingRoute`). Seat dest via `seatRecordToDest` (metres → USD cm → lon/lat). `useRouteFollow` uses `worldYCm` after Start; `bowlRoute.walkingRouteWorldMeters` draws the preview tube (GATE z: last vertex keeps GATE Y, XZ nudge to the seat only when ΔY ≤ 1.25 m). On arrive, `useSeatBowl` pulls the orbit camera back onto the player cone (`playerOverviewCam`). When a new indoor route is planned (not following), orbit fits the lemon path (`routeOverviewCam`) once (`pinId` + waypoint count). GATE calib yaw/offset must not refit — the camera stays where the user left it. Indoor Gate starts from the current pose when `poseIsAtScandinavium`; it must not fall back to the front door.
+
+### Floor drape
+Default GATE-z: raw polyline + Y conversion, **no** 6 m XZ pull onto `floor_heights.bin` (that yanked routes into the yard). Indoor lemon tube is GATE `/shortest-path` `path_nodes` looked up in `gate_nodes_{enriched,original}.bin`. Local USDA XYZ → Twin metres is a **seat-fitted similarity** (`gateLocalToTwin.ts`): ~11 580 matching chairs give `TwinY ≈ 1.007·z + 17.65 m` (enriched) and XY yaw ~0.40° / scale ~1.003, rms ~14 cm. Do not use the CU city-tile bridge (`+1699.86 cm`) or foyer lift (`+1340 cm`) for overlay Y — those put GATE’s top on Twin’s bottom and stretch the bowl (~3.6 m extra span), so dropping until the lowest seats match leaves the top floating. `/route` waypoints are fallback only. Overlay **Calibrate path** (`?gateDebug=1`) applies clockwise yaw + east/north metres + Y cm in Twin ENU (`gateCalib.ts`); lemon tube and node map update live without a GATE refetch. Overlay **GATE graph** switches `model` (`enriched` default = stadium + outside roads, `original` = zones/nodes/edges) and re-fetches. Player spawn: CMS `avatar|npc` placement, else CU `PlayerSpawnPoint_01`. Copy-report includes yaw/east/north/Y/pivot plus dest ΔXZ, heading Δ, start jump, model, draw source, start/end node. Distance in RouteBar is `path_length` when shortest-path answers. `?gateZ=0` restores origin→dest Y lerp drape. Dev proxy: `/gate-wayfinding/*` → `/wayfinding/api/*`. Regen node bins: `python3 web-twin/scripts/extract_gate_nodes.py`.
 
 ### Y lerp
-Follow pose and the lemon tube interpolate Y separately (sampler distance vs polyline). Do not DRY unless they drift.
+Outdoor / undraped follow still interpolates origin→dest Y. Draped indoor routes use `worldYCm`.
 
 ### Foyer splat
-Optional `VITE_FOYER_SPLAT_URL` → `@mkkellogg/gaussian-splats-3d` behind the points. Missing file → bowl only. Same Y-up / +X east / −Z north metres as the bowl. Kit RTX capture (not NuRec) is a **Web Twin overlay**: `startstream_splat_capture.bat` + `web-twin/kit-capture/` (`--ext-folder`, not a streaming `.kit` dependency).
+Optional `VITE_FOYER_SPLAT_URL` → `@mkkellogg/gaussian-splats-3d` behind the chairs. Missing file → bowl only. Same Y-up / +X east / −Z north metres as the bowl. Kit RTX capture (not NuRec) is a **Web Twin overlay**: `startstream_splat_capture.bat` + `web-twin/kit-capture/` (`--ext-folder`, not a streaming `.kit` dependency). CAD RTX stills did **not** deliver stadium wow — chairs + shell extract is the path (`ARENA_MESH_EXTRACT.md`). Do not splice capture into streaming `.kit` / `startstream.bat`.
+
+### Chair instances
+`web-twin/scripts/extract_cu_chairs.py` reads `seats_instanced.usda` + extracted JSON (no CU edits) and writes `chair_down.json` / `seat_orient.json`. World yaw = Skandinavium Y (−82.43871°) + CAD rotation + 180°. Regenerate after seat rebuild.
+
+### Arena shell
+`web-twin/scripts/extract_cu_arena.py` usdcat-reads Nucleus linoleum / floor / wall / railing / foyer / extension / mezz / basement walkable payloads (no chair payloads, no CU edits) and writes `web-twin/public/venue/arena_shell.bin` plus `floor_heights.bin`. Same `/World/Skandinavium` translate + yaw as the chairs. Parses `matrix4d` and `translate`/`rotateXYZ`/`scale`. Ice-oval linoleum (misaligned stair/edge meshes) is clipped, then the 13 `Trappa_nedre_parkett*` ice-access stairs are added from git `ArenaStairs.usdc` + `scandinavium_asset.usda` overs. Regen: `python3 web-twin/scripts/extract_cu_arena.py` (needs `usdcat`; Nucleus optional if `arena_shell.bin` already exists). Heights only: `--heights-only`. Skip trees, chairs, glass, Unreal clutter (handles, raster, espresso), and `Trappa` prims (stairs come from the git payload).
+
+### First-person follow
+Indoor follow is eye-height (`cameraHeight` cm, default 125). Third-person chase (+3.6 m) sat in corridor ceilings. Do not delete `FLY_MS` / `CLICK_PX` / `HIGHLIGHT_YELLOW` when editing camera constants — that blanks the whole SPA.

@@ -102,7 +102,17 @@ function trimTrailingSlash(value: string): string {
     return value.replace(/\/+$/, '');
 }
 
+function querySpeechServiceBaseUrl(): string | null {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('speech');
+    if (!raw) return null;
+    return trimTrailingSlash(raw.trim());
+}
+
 export function getSpeechServiceBaseUrl(): string {
+    const fromQuery = querySpeechServiceBaseUrl();
+    if (fromQuery) return fromQuery;
+
     const configured = String(import.meta.env.VITE_SPEECH_SERVICE_URL || '').trim();
     if (configured) return trimTrailingSlash(configured);
 
@@ -118,6 +128,34 @@ export function getSpeechServiceBaseUrl(): string {
     }
 
     return 'http://127.0.0.1:8088';
+}
+
+function speechSessionHeaders(): Record<string, string> {
+    if (typeof window === 'undefined') return {};
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('sessionId')?.trim() || '';
+    const generation = params.get('generation')?.trim() || '';
+    const connectionToken = params.get('connectionToken')?.trim() || '';
+    const server = params.get('server')?.trim() || '';
+    const signalingPort = params.get('signalingPort')?.trim() || '49100';
+    if (!sessionId || !generation || !connectionToken || !server) return {};
+    return {
+        'X-Goteverse-Session-Id': sessionId,
+        'X-Goteverse-Session-Generation': generation,
+        'X-Goteverse-Connection-Token': connectionToken,
+        'X-Goteverse-Worker': server,
+        'X-Goteverse-Signaling-Port': signalingPort,
+    };
+}
+
+function speechFetchInit(init: RequestInit = {}): RequestInit {
+    return {
+        ...init,
+        headers: {
+            ...speechSessionHeaders(),
+            ...(init.headers as Record<string, string> | undefined),
+        },
+    };
 }
 
 function speechUrl(path: string): string {
@@ -168,10 +206,10 @@ export async function fetchSpeechCapabilities(options: {
     signal?: AbortSignal;
 } = {}): Promise<SpeechCapabilitiesResponse> {
     try {
-        const response = await fetch(speechUrl('/speech/v1/capabilities'), {
+        const response = await fetch(speechUrl('/speech/v1/capabilities'), speechFetchInit({
             method: 'GET',
             signal: options.signal,
-        });
+        }));
         return checkedJson<SpeechCapabilitiesResponse>(response, 'Speech recognition is unavailable.');
     } catch (err) {
         if (err instanceof SpeechServiceClientError || isAbortError(err)) throw err;
@@ -200,11 +238,11 @@ export async function transcribeSpeechAudio(options: {
     if (options.language) form.append('language', options.language);
 
     try {
-        const response = await fetch(speechUrl('/speech/v1/stt/transcriptions'), {
+        const response = await fetch(speechUrl('/speech/v1/stt/transcriptions'), speechFetchInit({
             method: 'POST',
             body: form,
             signal: options.signal,
-        });
+        }));
         return checkedJson<SpeechTranscriptionResponse>(response, 'Speech recognition failed.');
     } catch (err) {
         if (err instanceof SpeechServiceClientError || isAbortError(err)) throw err;
@@ -234,18 +272,41 @@ export async function synthesizeSpeechText(options: {
     if (options.engine) payload.engine = options.engine;
 
     try {
-        const response = await fetch(speechUrl('/speech/v1/tts'), {
+        const response = await fetch(speechUrl('/speech/v1/tts'), speechFetchInit({
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify(payload),
             signal: options.signal,
-        });
+        }));
         return checkedJson<SpeechSynthesisResponse>(response, 'Speech synthesis failed.');
     } catch (err) {
         if (err instanceof SpeechServiceClientError || isAbortError(err)) throw err;
         throw new SpeechServiceClientError('Speech synthesis is unavailable.', {
+            code: 'network_error',
+            status: 0,
+        });
+    }
+}
+
+export async function fetchSpeechAudio(
+    pathOrUrl: string,
+    signal?: AbortSignal,
+): Promise<Blob> {
+    const audioUrl = resolveSpeechServiceUrl(pathOrUrl);
+    try {
+        const response = await fetch(audioUrl, speechFetchInit({
+            method: 'GET',
+            signal,
+        }));
+        if (!response.ok) {
+            throw await readError(response, 'Speech audio download failed.');
+        }
+        return response.blob();
+    } catch (err) {
+        if (err instanceof SpeechServiceClientError || isAbortError(err)) throw err;
+        throw new SpeechServiceClientError('Speech audio download failed.', {
             code: 'network_error',
             status: 0,
         });

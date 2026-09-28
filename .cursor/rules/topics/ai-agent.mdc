@@ -331,3 +331,4 @@ The DOF parameters in `_apply_dof_blur()` control blur intensity:
 - General interactions framework: `.cursor/rules/topics/interactions.mdc`
 - Messaging bridge: `younite.messaging_core_extension`
 - Events API conventions: `.cursor/rules/topics/events-api.mdc`
+- Web Twin guide card (no Kit / no `ai.agent.*`): `.cursor/rules/topics/web-twin.mdc` + `web-twin/docs/AI_CHAT.md` — same HTTP body via AWS `POST /chat`

@@ -9,6 +9,7 @@ type RouteBarProps = {
   navigating?: boolean;
   arrived?: boolean;
   remainingSeconds?: number;
+  remainingMeters?: number;
   onStart?: () => void;
   onClear: () => void;
 };
@@ -21,12 +22,22 @@ function etaLabel(
   return t('search.toiletMinAway', { count: Math.max(1, Math.round(seconds / 60)) });
 }
 
+function routeSummary(
+  t: (key: string, opts?: Record<string, unknown>) => string,
+  meters: number,
+  seconds: number,
+): string {
+  const distance = Math.max(1, Math.round(meters));
+  return t('search.routeDistanceEta', { meters: distance, eta: etaLabel(t, seconds) });
+}
+
 export function RouteBar({
   route,
   status,
   navigating = false,
   arrived = false,
   remainingSeconds = 0,
+  remainingMeters = 0,
   onStart,
   onClear,
 }: RouteBarProps) {
@@ -58,9 +69,13 @@ export function RouteBar({
         : arrived
           ? t('search.arrived')
           : navigating
-            ? etaLabel(t, remainingSeconds > 0.5 ? remainingSeconds : route?.durationSeconds ?? remainingSeconds)
+            ? routeSummary(
+                t,
+                remainingMeters > 0.5 ? remainingMeters : route?.distanceMeters ?? remainingMeters,
+                remainingSeconds > 0.5 ? remainingSeconds : route?.durationSeconds ?? remainingSeconds,
+              )
             : route
-              ? etaLabel(t, route.durationSeconds)
+              ? routeSummary(t, route.distanceMeters, route.durationSeconds)
               : '';
 
   return (

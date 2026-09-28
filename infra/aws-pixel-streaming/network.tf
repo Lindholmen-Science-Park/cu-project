@@ -118,6 +118,14 @@ resource "aws_security_group" "worker" {
     cidr_blocks = var.allowed_webrtc_cidrs
   }
 
+  ingress {
+    description = "Speech gateway for CloudFront origin rewrite"
+    from_port   = 8088
+    to_port     = 8088
+    protocol    = "tcp"
+    cidr_blocks = var.allowed_webrtc_cidrs
+  }
+
   egress {
     description = "Outbound internet access for bootstrap and AWS APIs"
     from_port   = 0

@@ -1,0 +1,4 @@
+# Optional. terraform apply generates ingest_token if omitted.
+# aws_region = "eu-central-1"
+# environment = "poc"
+# message_ttl_days = 14

@@ -1,0 +1,21 @@
+[Unit]
+Description=Goteverse speech stack (Kit co-location)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/goteverse/speech-services
+Environment=HOME=/home/ubuntu
+Environment=PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/opt/goteverse/speech-services/.env.colocated
+ExecStart=/home/ubuntu/.local/bin/uv run python scripts/run_local_stack.py --ready-timeout-s 900
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

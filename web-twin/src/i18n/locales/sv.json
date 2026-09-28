@@ -11,10 +11,14 @@
     "modeVenue": "Arenan",
     "enterVenue": "Öppna arenakartan",
     "modeThirdPerson": "3:e person",
-    "enterThirdPerson": "Aktivera tredjepersonsvy"
+    "enterThirdPerson": "Aktivera tredjepersonsvy",
+    "enterWalk": "Aktivera gångvy"
   },
   "common": {
-    "labelInName": "{{visible}}, {{name}}"
+    "labelInName": "{{visible}}, {{name}}",
+    "listen": "Lyssna",
+    "stopListening": "Sluta lyssna",
+    "send": "Skicka"
   },
   "controls": {
     "openControls": "Öppna kontroller",
@@ -73,7 +77,24 @@
   "venue": {
     "label": "Arenakarta",
     "zoomIn": "Zooma in",
-    "zoomOut": "Zooma ut"
+    "zoomOut": "Zooma ut",
+    "mapContent": "Innehåll på arenakartan",
+    "pois": "Platser",
+    "cameras": "Kameror",
+    "cameraLabel": "Kamera {{id}}",
+    "closeCamera": "Stäng kameradetaljer",
+    "cameraOnline": "Aktuell data tillgänglig",
+    "cameraNoRecentData": "Ingen aktuell data",
+    "cameraSummary": "{{people}} personer · {{vehicles}} fordon · {{sound}} dB",
+    "sensorMetric": "Sensormått som visas på kartan",
+    "crowdDensity": "Publiktäthet",
+    "soundLevel": "Ljudnivå",
+    "low": "Låg",
+    "high": "Hög",
+    "peopleObserved_one": "{{count}} observerad person",
+    "peopleObserved_other": "{{count}} observerade personer",
+    "liveEstimateNote": "Live-estimat från kameror. Områden kan överlappa; detta är ingen prognos.",
+    "level": { "none": "Ingen data", "low": "Låg", "medium": "Medel", "high": "Hög" }
   },
   "cms": {
     "event": "Evenemang",
@@ -156,10 +177,80 @@
     "poiRouteUnreachable": "Ingen gångväg kunde hittas till denna plats.",
     "toiletMinAway": "{{count}} min bort",
     "toiletSecAway": "{{count}} sek bort",
+    "routeDistanceEta": "{{meters}} m · {{eta}}",
     "directionsBack": "Tillbaka",
     "directionsCurrentPosition": "Nuvarande position",
     "directionsStartNavigation": "Starta navigering",
     "arrived": "Du har kommit fram!"
+  },
+  "debug": {
+    "gate": {
+      "title": "GATE-läge",
+      "show": "Visa",
+      "hide": "Dölj",
+      "you": "Du nu",
+      "expects": "Vad GATE använde",
+      "lonLat": "Lon, lat",
+      "usdXz": "USD X, Z (cm)",
+      "worldY": "USD Y",
+      "wouldSendZ": "Skickad z",
+      "requestStart": "Begäran start",
+      "requestDest": "Begäran mål",
+      "snapStart": "Snap start",
+      "snapDest": "Snap mål",
+      "drawSource": "Ritad från",
+      "drawShortest": "shortest-path (viewer)",
+      "drawRoute": "/route-reserv",
+      "nodes": "GATE-noder",
+      "pathFirst": "Sökväg första z",
+      "pathLast": "Sökväg sista z",
+      "pathRange": "Sökväg z-intervall",
+      "startJump": "Y mot GATE-start",
+      "startJumpValue": "{{cm}} cm (spelare − GATE första)",
+      "destGap": "Mål ΔXZ",
+      "heading": "Riktning",
+      "headingValue": "twin {{twin}}° · väg {{path}}° · Δ {{delta}}°",
+      "calib": "Kalibrera väg",
+      "calibHint": "Citronvägen uppdateras när du vrider. Kopiera siffrorna när en riktning ser rätt ut.",
+      "graphShow": "Visa GATE-nodkarta",
+      "graphLegend": "GATE-kantfärger",
+      "graphHint": "Nodkartan ritas ovanpå arenan. Citron = närmast, cyan = vandringsstart, orange = mål. Första person visar närliggande noder.",
+      "nearest": "Närmaste nod",
+      "legend": {
+        "rows": "Sätesrader",
+        "stairs": "Trappor / hiss",
+        "roads": "Vägar",
+        "enrichment": "Berikningslänkar",
+        "entrance": "Entréer"
+      },
+      "model": "GATE-graf",
+      "modelEnriched": "Berikad topologi (arena + utomhusvägar)",
+      "modelOriginal": "Original zoner / noder / kanter",
+      "pivot": "Rotera runt",
+      "pivotStart": "Vägens start",
+      "pivotVenue": "Arenans mitt",
+      "pivotOrigin": "Georef-ursprung",
+      "yaw": "Gir (medurs)",
+      "east": "Öst",
+      "north": "Norr",
+      "liftY": "Lyft Y",
+      "reset": "Återställ",
+      "copy": "Kopiera siffror",
+      "copied": "Kopierat",
+      "copyFailed": "Kunde inte kopiera",
+      "noRoute": "Planera en rutt i arenan för att se GATE:s start och mål.",
+      "noSnap": "Ingen snap",
+      "level": "nivå",
+      "floor": {
+        "basement": "källare",
+        "exterior": "utomhus",
+        "foyer": "foajé",
+        "mezzanine": "mezzanin",
+        "parkett": "parkett",
+        "bowl": "övre läktare",
+        "unknown": "okänd"
+      }
+    }
   },
   "seat": {
     "section": "Sektion",
@@ -172,9 +263,62 @@
     "navViewMode": "Navigeringsvy",
     "byFoot": "Till fots",
     "wheelchair": "Rullstol",
+    "routePreferences": "Ruttpreferenser",
+    "avoidLoudAreas": "Undvik bullriga områden",
+    "avoidCrowdedAreas": "Undvik trånga områden",
     "doesNotExist": "Plats {{id}} finns inte",
     "label": "Plats {{id}}",
     "sectionRowSeatLabel": "Sektion {{section}}, Rad {{row}}, Plats {{seat}}",
     "closeSeatRoute": "Stäng vägbeskrivning till platsen"
+  },
+  "streaming": {
+    "closeChat": "Stäng chatt",
+    "genericError": "Något gick fel. Försök igen."
+  },
+  "interactions": {
+    "avatar_saga": {
+      "greeting": "Välkommen till Scandinavium\nHur kan jag hjälpa?",
+      "quickAction_navigate_help": "Hur navigerar jag",
+      "quickAction_horseshow_info": "Berätta om Gothenburg Horse Show"
+    }
+  },
+  "avatar": {
+    "listen": "Lyssna",
+    "askQuestion": "Ställ din fråga",
+    "sendMessage": "Skicka meddelande",
+    "openChatWithGuide": "Öppna chatt med guide",
+    "languageSwitchYes": "Ja",
+    "languageSwitchNo": "Nej",
+    "typing": "{{name}} skriver"
+  },
+  "cctv": {
+    "open": "Live-status för arenan",
+    "live": "Live",
+    "forecast": "Prognos",
+    "forecastTitle": "Matchdagsprognos",
+    "viewMode": "Vy för arenadata",
+    "forecastReady": "Prognos tillgänglig",
+    "forecastUnavailable": "Ingen prognos tillgänglig ännu",
+    "forecastNeedsHistory": "En prognos visas när tillräcklig anonym 15-minutershistorik har samlats in och validerats.",
+    "forecastSeparation": "Prognoser beräknas separat från liveobservationer från kamerorna.",
+    "title": "Aktivitet i arenan",
+    "close": "Stäng arenaaktivitet",
+    "loading": "Laddar live-insikter från kameror…",
+    "error": "Live-insikter från kameror är inte tillgängliga just nu.",
+    "updatedAgo": "Uppdaterad för {{count}} s sedan",
+    "updatedAt": "Uppdaterad kl. {{time}}",
+    "peopleObserved": "observerade personer",
+    "vehiclesObserved": "observerade fordon",
+    "camerasReporting": "rapporterande kameror",
+    "observationNote": "Anonyma kameraobservationer från det senaste stickprovet. Antal kan överlappa mellan kameror.",
+    "gameToday": "Dagens hemmamatch i {{competition}}",
+    "nextGame": "Frölundas nästa hemmamatch i {{competition}}",
+    "camera": "Kamera …{{serial}}",
+    "occupancy": "områdesantal",
+    "tracker": "tracker-estimat",
+    "people": "Personer",
+    "vehicles": "Fordon",
+    "bags": "Väskor",
+    "sound": "Ljud"
   }
 }

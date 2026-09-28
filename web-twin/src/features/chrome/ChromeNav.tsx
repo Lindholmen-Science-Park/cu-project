@@ -1,12 +1,14 @@
 import { useTranslation } from 'react-i18next';
 
 import type { StageMode } from '../map/ModeStage';
+import type { VenueCameraMode } from '../venue/VenueView';
 
 type ChromeNavProps = {
   menuOpen: boolean;
   menuId: string;
   mode: StageMode;
   arenaChrome: boolean;
+  venueCamera: VenueCameraMode;
   onToggleMenu: () => void;
   onToggleView: () => void;
 };
@@ -16,24 +18,42 @@ export function ChromeNav({
   menuId,
   mode,
   arenaChrome,
+  venueCamera,
   onToggleMenu,
   onToggleView,
 }: ChromeNavProps) {
   const { t } = useTranslation();
   const inVenue = mode === 'venue';
   const inWalk = mode === 'walk';
+  const venueFirstPerson = inVenue && venueCamera === 'firstPerson';
   const showVenue = arenaChrome && mode === 'map';
-  const showOverview = inVenue || inWalk;
-  const viewLabel = showVenue
-    ? t('app.modeVenue')
-    : showOverview
-      ? t('controls.viewToggleOverview')
-      : t('app.modeThirdPerson');
-  const viewName = showVenue
-    ? t('app.enterVenue')
-    : showOverview
-      ? t('controls.enterOverview')
-      : t('app.enterThirdPerson');
+
+  let viewLabel: string;
+  let viewName: string;
+  let pressed = false;
+  let thirdClass = false;
+  if (inVenue) {
+    if (venueFirstPerson) {
+      viewLabel = t('app.modeThirdPerson');
+      viewName = t('app.enterThirdPerson');
+      pressed = true;
+      thirdClass = true;
+    } else {
+      viewLabel = t('app.modeWalk');
+      viewName = t('app.enterWalk');
+    }
+  } else if (showVenue) {
+    viewLabel = t('app.modeVenue');
+    viewName = t('app.enterVenue');
+  } else if (inWalk) {
+    viewLabel = t('controls.viewToggleOverview');
+    viewName = t('controls.enterOverview');
+    pressed = true;
+  } else {
+    viewLabel = t('app.modeThirdPerson');
+    viewName = t('app.enterThirdPerson');
+    thirdClass = true;
+  }
   const viewAccessibleName = t('common.labelInName', { visible: viewLabel, name: viewName });
 
   return (
@@ -55,11 +75,11 @@ export function ChromeNav({
       </button>
       <button
         type="button"
-        className={`chrome-view-toggle${showOverview || showVenue ? '' : ' chrome-view-toggle--third'}`}
+        className={`chrome-view-toggle${thirdClass ? ' chrome-view-toggle--third' : ''}`}
         onClick={onToggleView}
         title={viewAccessibleName}
         aria-label={viewAccessibleName}
-        aria-pressed={inWalk}
+        aria-pressed={pressed}
       >
         <span className="chrome-view-toggle__label" aria-hidden="true">
           {viewLabel}

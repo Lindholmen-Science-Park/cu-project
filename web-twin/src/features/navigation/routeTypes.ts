@@ -15,6 +15,10 @@ export type WalkingRoute = WalkingPath & {
   indoorVenue?: boolean;
   originWorldY?: number;
   destWorldY?: number;
+  /** USD centimetres, one Y per coordinate (GATE z or floor drape). */
+  worldYCm?: number[];
+  /** Research: Y comes from GATE waypoint z, not floor drape. */
+  usesGateZ?: boolean;
 };
 
 export type RouteUiStatus = 'idle' | 'loading' | 'error';

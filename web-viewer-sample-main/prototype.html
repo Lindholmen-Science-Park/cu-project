@@ -1,0 +1,799 @@
+<div class="cu-proto" data-chat-api="https://8zejta5u5l.execute-api.eu-north-1.amazonaws.com/chat" data-saga-portrait="" data-saga-bg="">
+    <style>
+    #content-831 .cu-proto{
+      --cu-black:#000;--cu-white:#fff;--cu-green:#113521;
+      --cu-grey-700:#666;--cu-grey-800:#222;--cu-grey-500:#555;--cu-grey-400:#999;
+      --cu-surface:#f5f5f5;--cu-mint:#bcddc7;--cu-sand:#f8ede2;--cu-soft-grey:#edeff0;--cu-radius:8px;
+      --cu-font-display:"SchibstedGrotesk-Bold","Schibsted Grotesk",sans-serif;
+      --cu-font-body:"Schibsted Grotesk","SchibstedGrotesk-Regular",Arial,sans-serif;
+      font-family:var(--cu-font-body);color:var(--cu-black);font-size:18px;line-height:30px;
+    }
+    #content-831 .cu-proto *{box-sizing:border-box;}
+    #content-831 .cu-proto .cu-container{max-width:1230px;margin:0 auto;padding:0 30px;}
+    #content-831 .cu-proto h1{font-family:var(--cu-font-display) !important;font-weight:700 !important;font-size:48px !important;line-height:54px !important;margin:0 0 24px;color:var(--cu-black);}
+    #content-831 .cu-proto h1.cu-hero-title-full{white-space:nowrap;margin:0 0 32px;}
+    #content-831 .cu-proto h2{font-family:var(--cu-font-body) !important;font-weight:700 !important;font-size:40px !important;line-height:44px !important;margin:0 0 20px;color:var(--cu-black);}
+    #content-831 .cu-proto h3,#content-831 .cu-proto .cu-h3{font-family:var(--cu-font-body);font-weight:700;font-size:32px;line-height:38px;margin:0 0 16px;}
+    #content-831 .cu-proto h4,#content-831 .cu-proto .cu-h5{font-family:var(--cu-font-body);font-weight:700;font-size:20px;line-height:32px;margin:0 0 8px;}
+    #content-831 .cu-proto p{margin:0 0 20px;color:var(--cu-grey-800);}
+    #content-831 .cu-proto a{color:inherit;text-underline-offset:.18em;}
+    #content-831 .cu-proto .cu-muted{color:var(--cu-grey-700);}
+    #content-831 .cu-proto .cu-small{font-size:15px;line-height:24px;}
+    #content-831 .cu-proto .cu-section{padding:96px 0;}
+    #content-831 .cu-proto .cu-section--tight{padding:64px 0;}
+    #content-831 .cu-proto .hosts-section{background:var(--cu-surface);width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);}
+    #content-831 .cu-proto .step-into-section{background:var(--cu-mint);width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);}
+    #content-831 .cu-proto .cu-hero{padding:0 0 80px;background:var(--cu-surface);}
+    #content-831 .cu-proto .bleed{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);}
+    #content-831 .cu-proto .cu-lead{font-size:24px;line-height:32px;max-width:760px;}
+    #content-831 .cu-proto .cu-page-intro{max-width:820px;}
+    #content-831 .cu-proto .step-into-intro{max-width:none;width:100%;}
+    #content-831 .cu-proto .cu-eyebrow{font-family:var(--cu-font-display);font-size:15px;line-height:25px;color:var(--cu-grey-700);letter-spacing:.04em;text-transform:uppercase;margin-bottom:14px;}
+    #content-831 .cu-proto .cu-section__header{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);gap:64px;align-items:end;margin-bottom:56px;}
+    #content-831 .cu-proto .cu-section__header p{margin-bottom:0;color:var(--cu-grey-500);}
+    #content-831 .cu-proto .cu-btn{display:inline-block;font-family:var(--cu-font-display);font-size:18px;font-weight:400;color:var(--cu-white);background:var(--cu-grey-800);border:none;border-radius:var(--cu-radius);padding:12px 24px;text-decoration:none;cursor:pointer;transition:opacity .2s ease;}
+    #content-831 .cu-proto .cu-btn:hover{opacity:.82;}
+    #content-831 .cu-proto .cu-btn--light{background:var(--cu-white);color:var(--cu-black);}
+    #content-831 .cu-proto .cu-btn--outline{background:transparent;color:var(--cu-black);border:1.5px solid var(--cu-black);}
+    #content-831 .cu-proto .cu-btn--outline:hover{background:var(--cu-black);color:var(--cu-white);opacity:1;}
+    #content-831 .cu-proto .cu-btn--green{background:var(--cu-green);color:var(--cu-white);font-size:19px;padding:16px 32px;box-shadow:0 6px 18px rgba(17,53,33,.28);transition:transform .2s ease,box-shadow .2s ease,opacity .2s ease;}
+    #content-831 .cu-proto .cu-btn--green:hover{transform:scale(1.04);box-shadow:0 8px 22px rgba(17,53,33,.36);opacity:1;}
+    #content-831 .cu-proto .cu-actions{display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
+    #content-831 .cu-proto .cu-hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;}
+    #content-831 .cu-proto .cu-hero-grid__image{width:100%;}
+    #content-831 .cu-proto .cu-image-placeholder{width:100%;aspect-ratio:4/3;border-radius:var(--cu-radius);display:flex;align-items:center;justify-content:center;color:var(--cu-green);}
+    #content-831 .cu-proto .cu-image-placeholder__logo{width:79.86%;max-width:319px;height:auto;object-fit:contain;}
+    @media(max-width:767.98px){#content-831 .cu-proto .cu-hero-grid{grid-template-columns:1fr;gap:28px;}#content-831 .cu-proto .cu-hero-grid__image{order:-1;}}
+    #content-831 .cu-proto .fb{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);}
+    #content-831 .cu-proto .cu-section--mint{background:var(--cu-mint);}
+    #content-831 .cu-proto .cu-section--sand{background:var(--cu-sand);}
+    #content-831 .cu-proto .cu-section--surface{background:var(--cu-surface);}
+    #content-831 .cu-proto .cu-section--green{background:var(--cu-green);color:var(--cu-white);}
+    #content-831 .cu-proto .cu-section--green p{color:var(--cu-white);}
+    #content-831 .cu-proto .hero-media{border-radius:0;overflow:hidden;margin-top:0;margin-bottom:40px;width:100%;height:calc(100vh - 104px);height:calc(100svh - 104px);min-height:376px;background:var(--cu-green);position:relative;display:flex;align-items:center;justify-content:center;}
+    #content-831 .cu-proto .hero-chat{position:absolute;left:max(30px, calc((100vw - 1230px)/2 + 30px));bottom:28px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:60%;background:none;border:none;padding:0;cursor:pointer;text-align:left;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;}
+    #content-831 .cu-proto .hero-chat:hover .hero-chat__bubble{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.22);}
+    #content-831 .cu-proto .hero-chat:focus{outline:none;}
+    #content-831 .cu-proto .hero-chat:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:16px;}
+    #content-831 .cu-proto .hero-chat__bubble{background:var(--cu-white);color:var(--cu-black);border-radius:14px;padding:12px 18px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-family:var(--cu-font-display);transition:transform .2s ease,box-shadow .2s ease;}
+    #content-831 .cu-proto .hero-chat__bubble--small{font-size:16px;font-weight:700;padding:10px 16px;}
+    #content-831 .cu-proto .hero-icon{position:absolute;top:20px;right:20px;width:44px;height:44px;border-radius:50%;background:var(--cu-white);display:flex;align-items:center;justify-content:center;color:var(--cu-black);box-shadow:0 4px 14px rgba(0,0,0,.18);}
+    #content-831 .cu-proto .hero-icon svg{width:22px;height:22px;}
+    #content-831 .cu-proto .film-about{font-size:16px;line-height:26px;width:100%;}
+    #content-831 .cu-proto .film-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--cu-white);}
+    #content-831 .cu-proto .film-placeholder__play{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.55);color:var(--cu-white);transition:background .2s ease,transform .2s ease;}
+    #content-831 .cu-proto .film-placeholder__play svg{width:30px;height:30px;}
+    #content-831 .cu-proto .hero-media--film:hover .film-placeholder__play{background:rgba(255,255,255,.24);transform:scale(1.05);}
+    #content-831 .cu-proto .film-placeholder__title{font-family:var(--cu-font-display);font-weight:700;font-size:20px;}
+    #content-831 .cu-proto .film-placeholder__note{font-size:14px;color:rgba(255,255,255,.6);font-style:italic;}
+    #content-831 .cu-proto .film-about a{color:var(--cu-green);text-decoration:underline;text-underline-offset:.18em;font-weight:700;}
+    #content-831 .cu-proto .film-about a:hover{opacity:.75;}
+    #content-831 .cu-proto .discover-section{padding-top:64px;}
+    
+    #content-831 .cu-proto .discover-media{position:relative;width:100%;border-radius:var(--cu-radius);overflow:hidden;aspect-ratio:16/8.5;margin-bottom:56px;}
+    #content-831 .cu-proto .discover-media img{width:100%;height:100%;object-fit:cover;display:block;}
+    #content-831 .cu-proto .discover-card{position:absolute;bottom:32px;right:32px;background:rgba(255,255,255,.92);border-radius:8px;padding:28px 32px;max-width:420px;}
+    #content-831 .cu-proto .discover-card__title{font-family:var(--cu-font-body);font-weight:700;font-size:24px;margin:0 0 10px;}
+    #content-831 .cu-proto .discover-card__text{font-size:15px;line-height:22px;font-weight:700;margin:0;}
+    #content-831 .cu-proto .feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-bottom:48px;}
+    #content-831 .cu-proto .feature-item p{font-size:16px;line-height:25px;margin:0;color:var(--cu-grey-500);}
+    #content-831 .cu-proto .feature-item strong{font-weight:700;color:var(--cu-black);}
+    #content-831 .cu-proto .feature-item__media{width:100%;aspect-ratio:4/3;border-radius:var(--cu-radius);margin-bottom:14px;}
+    #content-831 .cu-proto .placeholder-box{display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;background:#e3ddfa;color:#4d3fa0;font-family:var(--cu-font-display);font-weight:700;font-size:14px;}
+    #content-831 .cu-proto .learn-more-link{font-size:16px;line-height:26px;margin-top:8px;}
+    #content-831 .cu-proto .learn-more-link a{color:var(--cu-green);text-decoration:underline;text-underline-offset:.18em;font-weight:700;}
+    #content-831 .cu-proto .learn-more-link a:hover{opacity:.75;}
+    @media screen and (max-width:900px){#content-831 .cu-proto .feature-grid{grid-template-columns:1fr;}#content-831 .cu-proto .discover-card{position:static;transform:none;max-width:none;margin-top:16px;}}
+    
+    #content-831 .cu-proto .hero-media--film{border-radius:var(--cu-radius);margin-top:40px;margin-bottom:32px;height:auto;aspect-ratio:16/9;min-height:0;}
+    #content-831 .cu-proto .hero-chat__bubble--main{font-size:22px;font-weight:700;}
+    @media screen and (max-width:767.98px){#content-831 .cu-proto .hero-chat__bubble--main{font-size:16px;}#content-831 .cu-proto .hero-chat__bubble--small{font-size:13px;padding:8px 12px;}#content-831 .cu-proto .hero-chat{bottom:14px;gap:6px;max-width:75%;}}
+    #content-831 .cu-proto .hero-media .placeholder{color:rgba(255,255,255,.75);font-family:var(--cu-font-display);text-align:center;padding:24px;}
+    #content-831 .cu-proto .hero-media iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+    #content-831 .cu-proto .whw-inner{display:grid;grid-template-columns:220px 1fr;gap:48px;align-items:start;max-width:1040px;}
+    #content-831 .cu-proto .whw-label{font-family:var(--cu-font-display);font-weight:700;font-size:40px;line-height:1.1;}
+    #content-831 .cu-proto .hosts-intro{margin-bottom:48px;}
+    #content-831 .cu-proto .hosts-intro__eyebrow{display:inline-flex;align-items:center;font-family:var(--cu-font-display);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--cu-green);background:var(--cu-mint);padding:7px 16px;border-radius:999px;margin-bottom:22px;}
+    #content-831 .cu-proto .hosts-intro__title{font-size:52px;line-height:1.05;margin:0 0 24px;letter-spacing:-.01em;max-width:820px;}
+    #content-831 .cu-proto .hosts-intro__lead{border-left:3px solid var(--cu-green);padding-left:24px;margin:0;font-size:24px;line-height:32px;color:var(--cu-grey-700);width:100%;}
+    @media screen and (max-width:767.98px){#content-831 .cu-proto .hosts-intro__title{font-size:34px;}#content-831 .cu-proto .hosts-intro__lead{padding-left:18px;font-size:17px;line-height:27px;}}
+    #content-831 .cu-proto .hosts-feature{margin:0 0 40px;}
+    #content-831 .cu-proto .hosts-feature img{width:100%;border-radius:16px;display:block;box-shadow:0 30px 60px -24px rgba(17,53,33,.4);}
+    #content-831 .cu-proto .hosts-feature figcaption{margin-top:18px;font-family:var(--cu-font-display);font-size:17px;line-height:26px;color:var(--cu-green);}
+    #content-831 .cu-proto .hosts-list{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+    #content-831 .cu-proto .host{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--cu-white);border:1px solid rgba(0,0,0,.08);border-radius:var(--cu-radius);padding:24px 32px;transition:box-shadow .2s ease,transform .2s ease;}
+    #content-831 .cu-proto .host:hover{transform:translateY(-3px);box-shadow:0 18px 38px rgba(17,53,33,.13);}
+    #content-831 .cu-proto .host__aside{display:block;padding:0;background:none;}
+    #content-831 .cu-proto .host__avatar{display:none;}
+    #content-831 .cu-proto .host__role{display:inline-block;flex-shrink:0;font-family:var(--cu-font-display);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--cu-green);background:var(--cu-mint);padding:4px 10px;border-radius:999px;}
+    #content-831 .cu-proto .host__info{padding:0;display:block;width:100%;}
+    #content-831 .cu-proto .host__header{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 10px;}
+    #content-831 .cu-proto .host__name{font-size:21px;line-height:26px;margin:0;color:var(--cu-black);}
+    #content-831 .cu-proto .host__info p{font-size:16px;line-height:26px;color:var(--cu-grey-500);margin:0;max-width:64ch;}
+    #content-831 .cu-proto .live-frame{border-radius:var(--cu-radius);overflow:hidden;aspect-ratio:16/9;background:var(--cu-green);position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;margin-top:32px;}
+    #content-831 .cu-proto .live-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;}
+    #content-831 .cu-proto .live-frame__open{position:absolute;inset:0;z-index:2;cursor:pointer;transition:background .2s ease;}
+    #content-831 .cu-proto .live-frame__open:hover{background:rgba(17,53,33,.10);}
+    #content-831 .cu-proto .patience-note{background:var(--cu-sand);border-radius:var(--cu-radius);padding:24px 32px;margin-top:24px;font-size:16px;line-height:26px;}
+    #content-831 .cu-proto .logo-wall{display:flex;flex-wrap:wrap;gap:34px 52px;align-items:center;margin-top:28px;}
+    #content-831 .cu-proto .logo-wall img{height:40px;width:auto;object-fit:contain;}
+    #content-831 .cu-proto .logo-wall .logo-dark{display:inline-flex;align-items:center;background:#111;border-radius:8px;padding:8px 16px;}
+    #content-831 .cu-proto .logo-wall .logo-dark img{height:26px;}
+    #content-831 .cu-proto .logo-wall .logo-dark--point-labs{padding:10px 18px;align-items:center;}
+    #content-831 .cu-proto .logo-wall .logo-dark--point-labs img{height:30px;}
+    #content-831 .cu-proto .eu-disclaimer-band{background:var(--cu-soft-grey);padding:56px 0;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);}
+    #content-831 .cu-proto .eu-disclaimer{font-family:"SchibstedGrotesk-MediumItalic","Schibsted Grotesk",sans-serif;font-size:20px;line-height:27px;color:var(--cu-black);margin:0;width:100%;}
+    @media screen and (max-width:991.98px){#content-831 .cu-proto h1{font-size:48px;line-height:56px;}#content-831 .cu-proto .cu-section__header{grid-template-columns:1fr;gap:34px;}#content-831 .cu-proto .cu-section{padding:72px 0;}}
+    @media screen and (max-width:767.98px){#content-831 .cu-proto .whw-inner{grid-template-columns:1fr;gap:8px;}}
+    @media screen and (max-width:640px){#content-831 .cu-proto .host{grid-template-columns:1fr;}#content-831 .cu-proto .host__aside{flex-direction:row;align-items:center;gap:16px;padding:20px 22px;}}
+    @media screen and (max-width:543.98px){#content-831 .cu-proto h1{font-size:38px;line-height:44px;}#content-831 .cu-proto h2{font-size:30px;line-height:36px;}#content-831 .cu-proto .cu-container{padding:0 20px;}#content-831 .cu-proto .hero-chat{left:max(20px, calc((100vw - 1230px)/2 + 20px));}#content-831 .cu-proto .eu-disclaimer{flex-direction:column;align-items:flex-start;}#content-831 .cu-proto .cu-hero{padding:72px 0 56px;}#content-831 .cu-proto .cu-section{padding:56px 0;}}
+    @media(max-width:767.98px){#content-831 .cu-proto .hosts-list{grid-template-columns:1fr;}}
+    </style>
+    
+    <section class="cu-hero bleed">
+        <div class="hero-media bleed" style="margin-top:0;margin-bottom:32px">
+          <img src="https://cu-project.eu/wp-content/uploads/2026/05/ENG_Digital-twin-experience-of-Gothenburg-%E2%80%93-previewing-a-venue-before-visiting_AVATAR_Credit-Kokokaka.png" alt="A phone showing the AccessCity app in front of Scandinavium, with a host avatar waving and the greeting Welcome to Scandinavium, how can I help?" loading="lazy" style="width:100%;height:100%;object-fit:cover;">
+          <button type="button" class="hero-chat" id="cu-open-saga-chat" aria-haspopup="dialog" aria-controls="cu-saga-chat" aria-label="Chat with Saga">
+            <span class="hero-chat__bubble hero-chat__bubble--small">Hi!</span>
+            <span class="hero-chat__bubble hero-chat__bubble--main">Welcome to AccessCity!</span>
+          </button>
+          <div class="hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.7 3.8 6 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-6-3.8-9s1.3-6.3 3.8-9z" stroke="currentColor" stroke-width="1.6"/></svg></div>
+        </div>
+      <div class="cu-container">
+        <h1 class="cu-hero-title-full">Prepare for your visit with AccessCity</h1>
+        <div class="cu-hero-grid">
+        <div class="cu-hero-grid__text">
+        <p class="cu-lead cu-page-intro">AccessCity is a service where you can understand and experience the Scandinavium venue digitally. It’s a prototype, which means it’s still under development. During this year’s Gothenburg Horse Show, we are testing it with the public for the first time on a larger scale.</p>
+        <h3 class="cu-h5" style="margin-top:28px">Explore Gothenburg Horse Show before you go</h3>
+        <p style="max-width:760px">A visit begins long before you actually arrive. What will it look like? Where is the entrance? How do I find the toilets? What will the crowds and sounds be like? AccessCity lets you explore Scandinavium and the surrounding area digitally before your visit – so you can get to know the place, plan ahead and feel more prepared.</p>
+        </div>
+        <div class="cu-hero-grid__image">
+          <div class="cu-image-placeholder" aria-hidden="true">
+            <img src="http://cu-project.eu/wp-content/uploads/2026/09/AccessCity-Logo.png" alt="AccessCity logo" class="cu-image-placeholder__logo">
+          </div>
+        </div>
+        </div>
+        <div class="cu-actions">
+          <a class="cu-btn cu-btn--green" href="#cu-try-it" style="display:none;">Try it now!</a>
+        </div>
+        <div class="hero-media hero-media--film">
+          <div class="film-placeholder">
+            <div class="film-placeholder__play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="11" stroke="currentColor" stroke-width="1.4"/><path d="M10 8.5v7l6-3.5-6-3.5z" fill="currentColor"/></svg></div>
+            <div class="film-placeholder__title">AccessCity prototype film</div>
+            <div class="film-placeholder__note">Add the Vimeo link here</div>
+          </div>
+        </div>
+        <p class="film-about"><strong>AccessCity is developed by the EU-funded project European Citiverses Uniting for Inclusiveness. The project explores how cities can use digital twins and AI to make urban environments more accessible and inclusive.</strong></p>
+        <p class="film-about"><strong>If you want to learn more about the project, you can read more here: <a href="https://cu-project.eu/about">https://cu-project.eu/about</a></strong></p>
+      </div>
+    </section>
+    <section class="cu-section--tight discover-section">
+      <div class="cu-container">
+        <div class="discover-media">
+          <img src="http://cu-project.eu/wp-content/uploads/2026/09/iStock-2244810983-scaled.jpg" alt="Scandinavium venue exterior, the setting for the AccessCity 3D world" loading="lazy">
+          <div class="discover-card">
+            <h4 class="discover-card__title">Discover freely!</h4>
+            <p class="discover-card__text">In AccessCity you can move freely around Scandinavium and the surrounding area. You navigate by dragging your finger on your mobile screen.</p>
+          </div>
+        </div>
+    
+        <div class="feature-grid">
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Wayfinding image</div>
+            <p><strong>Wayfinding.</strong> Get help finding your seat, toilets, kiosks and more.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Impression map image</div>
+            <p><strong>Impression map.</strong> See where there may be large crowds, loud sounds, flashing lights and other things that affect the senses.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">360° film image</div>
+            <p><strong>Discover through film.</strong> AccessCity includes several 360° films. Through them you can see what it might be like at the Gothenburg Horse Show.</p>
+          </div>
+        </div>
+    
+        <div class="feature-grid">
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Information films image</div>
+            <p><strong>Information films.</strong> See how things such as the security check at the entrance work at the Gothenburg Horse Show.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Planning image</div>
+            <p><strong>Plan.</strong> Using features such as "pin a specific spot" you can plan your visit in advance.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Sound environment image</div>
+            <p><strong>Listen to the sound environment.</strong> There are 360° audio clips you can listen to, to hear what the sound environment might be like at the Gothenburg Horse Show.</p>
+          </div>
+        </div>
+    
+        <div class="feature-grid">
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Image of games</div>
+            <p><strong>Games.</strong> Different games help you get familiar with the area.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Digital hosts image</div>
+            <p><strong>Digital hosts.</strong> AccessCity includes digital hosts to talk to, for help and information.</p>
+          </div>
+          <div class="feature-item">
+            <div class="feature-item__media placeholder-box">Icon for text-to-speech and speech-to-text</div>
+            <p><strong>Talk and listen.</strong> You can both speak text and have text read aloud in AccessCity.</p>
+          </div>
+        </div>
+    
+        <p class="learn-more-link"><strong>If you want to learn more about the project you can read more here: <a href="https://cu-project.eu/about">cu-project.eu/about</a></strong></p>
+      </div>
+    </section>
+    
+    <section class="cu-section hosts-section">
+      <div class="cu-container">
+        <div class="hosts-intro">
+          <h2 class="hosts-intro__title">Meet our host avatars</h2>
+          <p class="hosts-intro__lead">The host avatars act as interactive guides within AccessCity. Each avatar specializes in a specific area, such as navigation, security, or food options. They answer questions and provide personalized support to help users prepare for a visit based on individual needs.</p>
+        </div>
+        <figure class="hosts-feature">
+          <img src="http://cu-project.eu/wp-content/uploads/2026/08/Avatars.png" alt="The four AccessCity digital hosts: Saga, Vera, Oliv and Stellan" loading="lazy">
+          <figcaption>Every visit starts with a friendly hello — your host greets you the moment you step in.</figcaption>
+        </figure>
+        <div class="hosts-list">
+          <article class="host" style="--host:#113521">
+            <div class="host__info"><div class="host__header"><h3 class="host__name">Saga</h3><span class="host__role">The local guide</span></div><p>Saga knows about both the city's history and current events. She loves guiding curious visitors.</p></div>
+          </article>
+          <article class="host" style="--host:#1b4a32">
+            <div class="host__info"><div class="host__header"><h3 class="host__name">Vera</h3><span class="host__role">The safety host</span></div><p>Vera makes sure that all visitors feel safe and welcome.</p></div>
+          </article>
+          <article class="host" style="--host:#245a3d">
+            <div class="host__info"><div class="host__header"><h3 class="host__name">Stellan</h3><span class="host__role">Helps you find your way</span></div><p>As a wheelchair user, he knows every corridor, elevator and accessible route in Scandinavium.</p></div>
+          </article>
+          <article class="host" style="--host:#2e6a48">
+            <div class="host__info"><div class="host__header"><h3 class="host__name">Oliv</h3><span class="host__role">The food guide</span></div><p>Oliv helps you find options that suit different dietary needs, shows you where to find the shortest queues, and suggests quiet places where you can sit and eat.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+    
+    
+    <section class="cu-section step-into-section" id="cu-try-it">
+      <div class="cu-container">
+        <h2>Step into AccessCity</h2>
+        <p class="cu-page-intro step-into-intro">The prototype streams a city-scale 3D environment directly to your browser — nothing to install.</p>
+        <div class="live-frame">
+          <iframe src="https://accesscity.cu-project.eu" title="AccessCity prototype" allow="fullscreen; gamepad; microphone" allowfullscreen loading="lazy"></iframe>
+          <a class="live-frame__open" href="https://accesscity.cu-project.eu" target="_blank" rel="noopener" aria-label="Open AccessCity in a new tab" title="Open AccessCity in a new tab"></a>
+        </div>
+        <div class="patience-note">AccessCity is a prototype still under development, which means occasional bugs may occur. For the best experience, we recommend using a mobile device.</div>
+      </div>
+    </section>
+    
+    <section class="cu-section--tight">
+      <div class="cu-container">
+        <div class="cu-eyebrow">Built together by</div>
+        <div class="logo-wall">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/ournormal_logotyp_liggande_svart_RGB.svg" alt="Our Normal" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/Goteborg-Co_svart.svg" alt="Göteborg & Co" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/Gate_Logo_Dark_TypographyOnly.svg" alt="Gate" style="height:90px;" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/Romania_ICEBERG-1.svg" alt="Iceberg" style="height:60px;" loading="lazy">
+          <span class="logo-dark logo-dark--point-labs"><img src="http://cu-project.eu/wp-content/uploads/2026/08/The-Point-Lab-Logo.webp" alt="The Point Labs" loading="lazy"></span>
+          <img src="https://cu-project.eu/wp-content/uploads/2025/08/kokokaka.png" alt="Kokokaka" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/RISE_Logo_mText_Black.svg" alt="RISE" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/Logotype_Lindholmen_Science_Park_CMYK_Black-1-1.svg" alt="Lindholmen Science Park" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/virtuelldesign_logga_undertexter_2017_FINAL-4-1.svg" alt="Virtuell Design" style="height:45px;" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/logo-stacked-3.svg" alt="University of Twente" style="height:68px;" loading="lazy">
+          <img src="http://cu-project.eu/wp-content/uploads/2026/08/Younite-logo.png" alt="Younite AI" style="height:90px;" loading="lazy">
+          <img src="https://cu-project.eu/wp-content/uploads/2025/03/gbg_int_li_rgb.svg" alt="City of Gothenburg" loading="lazy">
+        </div>
+      </div>
+    </section>
+    
+    <section class="cu-section eu-disclaimer-band">
+      <div class="cu-container">
+        <p class="eu-disclaimer">Co-funded by the European Union, under the Digital Europe Programme. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union. Neither the European Union nor the granting authority can be held responsible for them.</p>
+      </div>
+    </section>
+    
+    
+    <style>
+    #content-831 .cu-proto .lang-switch{position:absolute;top:24px;right:24px;z-index:20;}
+    #content-831 .cu-proto .lang-switch__btn{width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,.92);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .15s ease;}
+    #content-831 .cu-proto .lang-switch__btn:hover{transform:scale(1.06);}
+    #content-831 .cu-proto .lang-switch__btn svg{width:20px;height:20px;color:#113521;}
+    #content-831 .cu-proto .lang-switch__menu{position:absolute;top:48px;right:0;background:#fff;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:8px;min-width:210px;display:none;flex-direction:column;gap:2px;}
+    #content-831 .cu-proto .lang-switch__menu.is-open{display:flex;}
+    #content-831 .cu-proto .lang-switch__option{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:none;border:none;text-align:left;font-family:var(--cu-font-body);font-size:14px;color:var(--cu-black);cursor:pointer;width:100%;}
+    #content-831 .cu-proto .lang-switch__option:hover{background:var(--cu-surface);}
+    #content-831 .cu-proto .lang-switch__option.is-active{background:var(--cu-mint);color:var(--cu-green);font-weight:700;}
+    </style>
+    <script>
+    (function(){
+    var CU_LANGS=[{code:"en",label:"English"},{code:"sv",label:"Swedish (Sweden)"},{code:"fi",label:"Finnish (Finland)"},{code:"ro",label:"Romanian (Romania)"},{code:"bg",label:"Bulgarian (Bulgaria)"},{code:"nl",label:"Dutch (Netherlands)"}];
+    var CU_T=[];CU_T.push({sel:"h1",en:"Prepare for your visit with AccessCity",sv:"F\u00f6rbered ditt bes\u00f6k med AccessCity",fi:"Valmistaudu vierailuusi AccessCityn avulla",ro:"Preg\u0103te\u015fte-\u021bi vizita cu AccessCity",bg:"\u041f\u043e\u0434\u0433\u043e\u0442\u0432\u0435\u0442\u0435 \u0441\u0435 \u0437\u0430 \u043f\u043e\u0441\u0435\u0449\u0435\u043d\u0438\u0435\u0442\u043e \u0441\u0438 \u0441 AccessCity",nl:"Bereid je bezoek voor met AccessCity"});
+    CU_T.push({sel:".cu-lead.cu-page-intro",en:"AccessCity is a service where you can understand and experience the Scandinavium venue digitally. It\u2019s a prototype, which means it\u2019s still under development. During this year\u2019s Gothenburg Horse Show, we are testing it with the public for the first time on a larger scale.",sv:"AccessCity \u00e4r en tj\u00e4nst d\u00e4r du digitalt kan f\u00f6rst\u00e5 och uppleva Scandinavium-arenan. Det \u00e4r en prototyp, vilket inneb\u00e4r att den fortfarande \u00e4r under utveckling. Under \u00e5rets Gothenburg Horse Show testar vi den tillsammans med allm\u00e4nheten f\u00f6r f\u00f6rsta g\u00e5ngen i st\u00f6rre skala.",fi:"AccessCity on palvelu, jonka avulla voit ymm\u00e4rt\u00e4\u00e4 ja kokea Scandinavium-areenan digitaalisesti. Kyseess\u00e4 on prototyyppi, mik\u00e4 tarkoittaa, ett\u00e4 se on viel\u00e4 kehitteill\u00e4. T\u00e4m\u00e4n vuoden Gothenburg Horse Shown aikana testaamme sit\u00e4 yleis\u00f6n kanssa ensimm\u00e4ist\u00e4 kertaa laajemmassa mittakaavassa.",ro:"AccessCity este un serviciu prin care po\u021bi \u00een\u021belege \u015fi experimenta digital sala Scandinavium. Este un prototip, ceea ce \u00eenseamn\u0103 c\u0103 este \u00eenc\u0103 \u00een dezvoltare. \u00cen cadrul edi\u021biei din acest an a Gothenburg Horse Show, \u00eel test\u0103m \u00eempreun\u0103 cu publicul pentru prima dat\u0103 la scar\u0103 mai mare.",bg:"AccessCity \u0435 \u0443\u0441\u043b\u0443\u0433\u0430, \u0447\u0440\u0435\u0437 \u043a\u043e\u044f\u0442\u043e \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u0440\u0430\u0437\u0431\u0435\u0440\u0435\u0442\u0435 \u0438 \u0438\u0437\u0436\u0438\u0432\u0435\u0435\u0442\u0435 \u0434\u0438\u0433\u0438\u0442\u0430\u043b\u043d\u043e \u0437\u0430\u043b\u0430\u0442\u0430 Scandinavium. \u0422\u043e\u0432\u0430 \u0435 \u043f\u0440\u043e\u0442\u043e\u0442\u0438\u043f, \u043a\u043e\u0435\u0442\u043e \u043e\u0437\u043d\u0430\u0447\u0430\u0432\u0430, \u0447\u0435 \u0432\u0441\u0435 \u043e\u0449\u0435 \u0435 \u0432 \u043f\u0440\u043e\u0446\u0435\u0441 \u043d\u0430 \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u043a\u0430. \u041f\u043e \u0432\u0440\u0435\u043c\u0435 \u043d\u0430 \u0442\u0430\u0437\u0433\u043e\u0434\u0438\u0448\u043d\u043e\u0442\u043e Gothenburg Horse Show \u0433\u043e \u0442\u0435\u0441\u0442\u0432\u0430\u043c\u0435 \u0441 \u043f\u0443\u0431\u043b\u0438\u043a\u0430\u0442\u0430 \u0437\u0430 \u043f\u044a\u0440\u0432\u0438 \u043f\u044a\u0442 \u0432 \u043f\u043e-\u0433\u043e\u043b\u044f\u043c \u043c\u0430\u0449\u0430\u0431.",nl:"AccessCity is een dienst waarmee je de Scandinavium-locatie digitaal kunt begrijpen en ervaren. Het is een prototype, wat betekent dat het nog in ontwikkeling is. Tijdens de Gothenburg Horse Show van dit jaar testen we het voor het eerst op grotere schaal met het publiek."});
+    CU_T.push({sel:"h3.cu-h5",en:"Explore Gothenburg Horse Show before you go",sv:"Utforska Gothenburg Horse Show innan du \u00e5ker",fi:"Tutustu Gothenburg Horse Show\u2019hun etuk\u00e4teen",ro:"Exploreaz\u0103 Gothenburg Horse Show \u00eenainte s\u0103 mergi",bg:"\u0420\u0430\u0437\u0433\u043b\u0435\u0434\u0430\u0439\u0442\u0435 Gothenburg Horse Show \u043f\u0440\u0435\u0434\u0438 \u0434\u0430 \u043e\u0442\u0438\u0434\u0435\u0442\u0435",nl:"Verken de Gothenburg Horse Show voordat je gaat"});
+    CU_T.push({sel:".cu-hero-grid__text p:last-of-type",en:"A visit begins long before you actually arrive. What will it look like? Where is the entrance? How do I find the toilets? What will the crowds and sounds be like? AccessCity lets you explore Scandinavium and the surrounding area digitally before your visit \u2013 so you can get to know the place, plan ahead and feel more prepared.",sv:"Ett bes\u00f6k b\u00f6rjar l\u00e5ngt innan du faktiskt anl\u00e4nder. Hur kommer det att se ut? Var \u00e4r ing\u00e5ngen? Hur hittar jag toaletterna? Hur kommer folkmassorna och ljuden att vara? Med AccessCity kan du utforska Scandinavium och omr\u00e5det digitalt innan ditt bes\u00f6k \u2013 s\u00e5 att du kan l\u00e4ra k\u00e4nna platsen, planera i f\u00f6rv\u00e4g och k\u00e4nna dig mer f\u00f6rberedd.",fi:"Vierailu alkaa kauan ennen kuin todella saavut paikalle. Milt\u00e4 se n\u00e4ytt\u00e4\u00e4? Miss\u00e4 sis\u00e4\u00e4nk\u00e4ynti on? Miten l\u00f6yd\u00e4n wc:t? Millaisia v\u00e4kijoukot ja \u00e4\u00e4net ovat? AccessCityn avulla voit tutustua Scandinaviumiin ja sen ymp\u00e4rist\u00f6\u00f6n digitaalisesti ennen vierailuasi \u2013 jotta voit tutustua paikkaan, suunnitella etuk\u00e4teen ja tuntea olosi valmiimmaksi.",ro:"O vizit\u0103 \u00eencepe cu mult \u00eenainte s\u0103 ajungi efectiv acolo. Cum va ar\u0103ta? Unde este intrarea? Cum g\u0103sesc toaletele? Cum vor fi mul\u021bimile \u015fi sunetele? AccessCity \u00ee\u021bi permite s\u0103 explorezi digital Scandinavium \u015fi zona \u00eenconjur\u0103toare \u00eenainte de vizit\u0103 \u2013 ca s\u0103 cuno\u015fti locul, s\u0103 planifici din timp \u015fi s\u0103 te sim\u021bi mai preg\u0103tit.",bg:"\u0412\u0441\u044f\u043a\u043e \u043f\u043e\u0441\u0435\u0449\u0435\u043d\u0438\u0435 \u0437\u0430\u043f\u043e\u0447\u0432\u0430 \u043c\u043d\u043e\u0433\u043e \u043f\u0440\u0435\u0434\u0438 \u0432\u0430\u0448\u043e\u0442\u043e \u0440\u0435\u0430\u043b\u043d\u043e \u043f\u0440\u0438\u0441\u0442\u0438\u0433\u0430\u043d\u0435. \u041a\u0430\u043a \u0449\u0435 \u0438\u0437\u0433\u043b\u0435\u0436\u0434\u0430? \u041a\u044a\u0434\u0435 \u0435 \u0432\u0445\u043e\u0434\u044a\u0442? \u041a\u0430\u043a \u0434\u0430 \u043d\u0430\u043c\u0435\u0440\u044f \u0442\u043e\u0430\u043b\u0435\u0442\u043d\u0438\u0442\u0435? \u041a\u0430\u043a\u0432\u0438 \u0449\u0435 \u0431\u044a\u0434\u0430\u0442 \u0442\u044a\u043b\u043f\u0438\u0442\u0435 \u0438 \u0437\u0432\u0443\u043a\u043e\u0432\u0435\u0442\u0435? AccessCity \u0432\u0438 \u043f\u043e\u0437\u0432\u043e\u043b\u044f\u0432\u0430 \u0434\u0430 \u0440\u0430\u0437\u0433\u043b\u0435\u0434\u0430\u0442\u0435 \u0446\u0438\u0444\u0440\u043e\u0432\u043e Scandinavium \u0438 \u043e\u043a\u043e\u043b\u043d\u0430\u0442\u0430 \u043c\u0443 \u0437\u043e\u043d\u0430 \u043f\u0440\u0435\u0434\u0438 \u043f\u043e\u0441\u0435\u0449\u0435\u043d\u0438\u0435\u0442\u043e \u0441\u0438 \u2013 \u0437\u0430 \u0434\u0430 \u043e\u043f\u043e\u0437\u043d\u0430\u0435\u0442\u0435 \u043c\u044f\u0441\u0442\u043e\u0442\u043e, \u0434\u0430 \u043f\u043b\u0430\u043d\u0438\u0440\u0430\u0442\u0435 \u043f\u0440\u0435\u0434\u0432\u0430\u0440\u0438\u0442\u0435\u043b\u043d\u043e \u0438 \u0434\u0430 \u0441\u0435 \u043f\u043e\u0447\u0443\u0432\u0441\u0442\u0432\u0430\u0442\u0435 \u043f\u043e-\u043f\u043e\u0434\u0433\u043e\u0442\u0432\u0435\u043d\u0438.",nl:"Een bezoek begint lang voordat je daadwerkelijk aankomt. Hoe zal het eruitzien? Waar is de ingang? Hoe vind ik de toiletten? Hoe zullen de drukte en geluiden zijn? Met AccessCity kun je Scandinavium en de omgeving digitaal verkennen voor je bezoek \u2013 zodat je de plek leert kennen, vooruit kunt plannen en je beter voorbereid voelt."});
+    CU_T.push({sel:".hosts-section h2",en:"Meet our host avatars",sv:"M\u00f6t v\u00e5ra v\u00e4rdavatarer",fi:"Tapaa is\u00e4nt\u00e4hahmomme",ro:"Cunoa\u015fte-i pe avatarii no\u015ftri gazd\u0103",bg:"\u0417\u0430\u043f\u043e\u0437\u043d\u0430\u0439\u0442\u0435 \u0441\u0435 \u0441 \u043d\u0430\u0448\u0438\u0442\u0435 \u0430\u0432\u0430\u0442\u0430\u0440\u0438-\u0434\u043e\u043c\u0430\u043a\u0438\u043d\u0438",nl:"Maak kennis met onze gastavatars"});
+    CU_T.push({sel:".hosts-intro__lead",en:"The host avatars act as interactive guides within AccessCity. Each avatar specializes in a specific area, such as navigation, security, or food options. They answer questions and provide personalized support to help users prepare for a visit based on individual needs.",sv:"V\u00e4rdavatarerna fungerar som interaktiva guider i AccessCity. Varje avatar \u00e4r specialiserad inom ett visst omr\u00e5de, till exempel navigering, s\u00e4kerhet eller matalternativ. De svarar p\u00e5 fr\u00e5gor och ger personligt st\u00f6d f\u00f6r att hj\u00e4lpa anv\u00e4ndare att f\u00f6rbereda sitt bes\u00f6k utifr\u00e5n individuella behov.",fi:"Is\u00e4nt\u00e4hahmot toimivat vuorovaikutteisina oppaina AccessCityss\u00e4. Jokainen hahmo on erikoistunut tiettyyn alueeseen, kuten opastukseen, turvallisuuteen tai ruokavaihtoehtoihin. Ne vastaavat kysymyksiin ja tarjoavat henkil\u00f6kohtaista tukea, jotta k\u00e4ytt\u00e4j\u00e4t voivat valmistautua vierailuun yksil\u00f6llisten tarpeidensa mukaan.",ro:"Avatarii gazd\u0103 ac\u021bioneaz\u0103 ca ghizi interactivi \u00een AccessCity. Fiecare avatar este specializat \u00eentr-un anumit domeniu, precum navigarea, siguran\u021ba sau op\u021biunile alimentare. Ace\u015ftia r\u0103spund la \u00eentreb\u0103ri \u015fi ofer\u0103 asisten\u021b\u0103 personalizat\u0103 pentru a ajuta utilizatorii s\u0103 se preg\u0103teasc\u0103 pentru vizit\u0103 \u00een func\u021bie de nevoile individuale.",bg:"\u0410\u0432\u0430\u0442\u0430\u0440\u0438\u0442\u0435-\u0434\u043e\u043c\u0430\u043a\u0438\u043d\u0438 \u0434\u0435\u0439\u0441\u0442\u0432\u0430\u0442 \u043a\u0430\u0442\u043e \u0438\u043d\u0442\u0435\u0440\u0430\u043a\u0442\u0438\u0432\u043d\u0438 \u0433\u0438\u0434\u043e\u0432\u0435 \u0432 AccessCity. \u0412\u0441\u0435\u043a\u0438 \u0430\u0432\u0430\u0442\u0430\u0440 \u0435 \u0441\u043f\u0435\u0446\u0438\u0430\u043b\u0438\u0437\u0438\u0440\u0430\u043d \u0432 \u043e\u043f\u0440\u0435\u0434\u0435\u043b\u0435\u043d\u0430 \u043e\u0431\u043b\u0430\u0441\u0442, \u043a\u0430\u0442\u043e \u043d\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044f, \u0431\u0435\u0437\u043e\u043f\u0430\u0441\u043d\u043e\u0441\u0442 \u0438\u043b\u0438 \u0445\u0440\u0430\u043d\u0438\u0442\u0435\u043b\u043d\u0438 \u043e\u043f\u0446\u0438\u0438. \u0422\u0435 \u043e\u0442\u0433\u043e\u0432\u0430\u0440\u044f\u0442 \u043d\u0430 \u0432\u044a\u043f\u0440\u043e\u0441\u0438 \u0438 \u043f\u0440\u0435\u0434\u043e\u0441\u0442\u0430\u0432\u044f\u0442 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u0430\u043d\u0430 \u043f\u043e\u0434\u043a\u0440\u0435\u043f\u0430, \u0437\u0430 \u0434\u0430 \u043f\u043e\u043c\u043e\u0433\u043d\u0430\u0442 \u043d\u0430 \u043f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b\u0438\u0442\u0435 \u0434\u0430 \u0441\u0435 \u043f\u043e\u0434\u0433\u043e\u0442\u0432\u044f\u0442 \u0437\u0430 \u043f\u043e\u0441\u0435\u0449\u0435\u043d\u0438\u0435 \u0441\u043f\u043e\u0440\u0435\u0434 \u0438\u043d\u0434\u0438\u0432\u0438\u0434\u0443\u0430\u043b\u043d\u0438\u0442\u0435 \u043d\u0443\u0436\u0434\u0438.",nl:"De gastavatars fungeren als interactieve gidsen binnen AccessCity. Elke avatar is gespecialiseerd in een specifiek gebied, zoals navigatie, veiligheid of eetopties. Ze beantwoorden vragen en bieden persoonlijke ondersteuning om gebruikers te helpen zich voor te bereiden op een bezoek op basis van individuele behoeften."});
+    CU_T.push({sel:".hosts-list .host:nth-child(1) .host__role",en:"The local guide",sv:"Den lokala guiden",fi:"Paikallinen opas",ro:"Ghidul local",bg:"\u041c\u0435\u0441\u0442\u043d\u0438\u044f\u0442 \u0433\u0438\u0434",nl:"De lokale gids"});
+    CU_T.push({sel:".hosts-list .host:nth-child(1) .host__info p",en:"Saga knows about both the city\u2019s history and current events. She loves guiding curious visitors.",sv:"Saga k\u00e4nner till b\u00e5de stadens historia och aktuella h\u00e4ndelser. Hon \u00e4lskar att guida nyfikna bes\u00f6kare.",fi:"Saga tuntee sek\u00e4 kaupungin historian ett\u00e4 ajankohtaiset tapahtumat. H\u00e4n rakastaa opastaa uteliaita vierailijoita.",ro:"Saga cunoa\u015fte at\u00e2t istoria ora\u015fului, c\u00e2t \u015fi evenimentele curente. \u00cei place s\u0103 ghideze vizitatorii curio\u015fi.",bg:"\u0421\u0430\u0433\u0430 \u043f\u043e\u0437\u043d\u0430\u0432\u0430 \u043a\u0430\u043a\u0442\u043e \u0438\u0441\u0442\u043e\u0440\u0438\u044f\u0442\u0430 \u043d\u0430 \u0433\u0440\u0430\u0434\u0430, \u0442\u0430\u043a\u0430 \u0438 \u0430\u043a\u0442\u0443\u0430\u043b\u043d\u0438\u0442\u0435 \u0441\u044a\u0431\u0438\u0442\u0438\u044f. \u0422\u044f \u043e\u0431\u0438\u0447\u0430 \u0434\u0430 \u0440\u0430\u0437\u0432\u0435\u0436\u0434\u0430 \u043b\u044e\u0431\u043e\u043f\u0438\u0442\u043d\u0438 \u043f\u043e\u0441\u0435\u0442\u0438\u0442\u0435\u043b\u0438.",nl:"Saga kent zowel de geschiedenis van de stad als de actuele gebeurtenissen. Ze begeleidt graag nieuwsgierige bezoekers."});
+    CU_T.push({sel:".hosts-list .host:nth-child(2) .host__role",en:"The safety host",sv:"Trygghetsv\u00e4rden",fi:"Turvallisuusis\u00e4nt\u00e4",ro:"Gazda de siguran\u021b\u0103",bg:"\u0414\u043e\u043c\u0430\u043a\u0438\u043d\u044a\u0442 \u043f\u043e \u0431\u0435\u0437\u043e\u043f\u0430\u0441\u043d\u043e\u0441\u0442",nl:"De veiligheidsgastvrouw"});
+    CU_T.push({sel:".hosts-list .host:nth-child(2) .host__info p",en:"Vera makes sure that all visitors feel safe and welcome.",sv:"Vera ser till att alla bes\u00f6kare k\u00e4nner sig trygga och v\u00e4lkomna.",fi:"Vera huolehtii siit\u00e4, ett\u00e4 kaikki vierailijat tuntevat olonsa turvalliseksi ja tervetulleeksi.",ro:"Vera se asigur\u0103 c\u0103 to\u021bi vizitatorii se simt \u00een siguran\u021b\u0103 \u015fi bineveni\u021bi.",bg:"\u0412\u0435\u0440\u0430 \u0441\u0435 \u0433\u0440\u0438\u0436\u0438 \u0432\u0441\u0438\u0447\u043a\u0438 \u043f\u043e\u0441\u0435\u0442\u0438\u0442\u0435\u043b\u0438 \u0434\u0430 \u0441\u0435 \u0447\u0443\u0432\u0441\u0442\u0432\u0430\u0442 \u0441\u0438\u0433\u0443\u0440\u043d\u0438 \u0438 \u0434\u043e\u0431\u0440\u0435 \u0434\u043e\u0448\u043b\u0438.",nl:"Vera zorgt ervoor dat alle bezoekers zich veilig en welkom voelen."});
+    CU_T.push({sel:".hosts-list .host:nth-child(3) .host__role",en:"Helps you find your way",sv:"Hj\u00e4lper dig hitta r\u00e4tt",fi:"Auttaa l\u00f6yt\u00e4m\u00e4\u00e4n perille",ro:"Te ajut\u0103 s\u0103 g\u0103se\u015fti drumul",bg:"\u041f\u043e\u043c\u0430\u0433\u0430 \u0432\u0438 \u0434\u0430 \u043d\u0430\u043c\u0435\u0440\u0438\u0442\u0435 \u043f\u044a\u0442\u044f",nl:"Helpt je de weg te vinden"});
+    CU_T.push({sel:".hosts-list .host:nth-child(3) .host__info p",en:"As a wheelchair user, he knows every corridor, elevator and accessible route in Scandinavium.",sv:"Som rullstolsanv\u00e4ndare k\u00e4nner han till varje korridor, hiss och tillg\u00e4nglig v\u00e4g i Scandinavium.",fi:"Py\u00f6r\u00e4tuolin k\u00e4ytt\u00e4j\u00e4n\u00e4 h\u00e4n tuntee jokaisen k\u00e4yt\u00e4v\u00e4n, hissin ja esteett\u00f6m\u00e4n reitin Scandinaviumissa.",ro:"Ca utilizator de scaun cu rotile, cunoa\u015fte fiecare coridor, lift \u015fi traseu accesibil din Scandinavium.",bg:"\u041a\u0430\u0442\u043e \u043f\u043e\u0442\u0440\u0435\u0431\u0438\u0442\u0435\u043b \u043d\u0430 \u0438\u043d\u0432\u0430\u043b\u0438\u0434\u043d\u0430 \u043a\u043e\u043b\u0438\u0447\u043a\u0430, \u0442\u043e\u0439 \u043f\u043e\u0437\u043d\u0430\u0432\u0430 \u0432\u0441\u0435\u043a\u0438 \u043a\u043e\u0440\u0438\u0434\u043e\u0440, \u0430\u0441\u0430\u043d\u0441\u044c\u043e\u0440 \u0438 \u0434\u043e\u0441\u0442\u044a\u043f\u0435\u043d \u043c\u0430\u0440\u0448\u0440\u0443\u0442 \u0432 Scandinavium.",nl:"Als rolstoelgebruiker kent hij elke gang, lift en toegankelijke route in Scandinavium."});
+    CU_T.push({sel:".hosts-list .host:nth-child(4) .host__role",en:"The food guide",sv:"Matguiden",fi:"Ruokaopas",ro:"Ghidul culinar",bg:"\u0413\u0438\u0434\u044a\u0442 \u0437\u0430 \u0445\u0440\u0430\u043d\u0430",nl:"De eetgids"});
+    CU_T.push({sel:".hosts-list .host:nth-child(4) .host__info p",en:"Oliv helps you find options that suit different dietary needs, shows you where to find the shortest queues, and suggests quiet places where you can sit and eat.",sv:"Oliv hj\u00e4lper dig hitta alternativ som passar olika kostbehov, visar var du hittar de kortaste k\u00f6erna och f\u00f6resl\u00e5r lugna platser att sitta och \u00e4ta p\u00e5.",fi:"Oliv auttaa l\u00f6yt\u00e4m\u00e4\u00e4n vaihtoehtoja, jotka sopivat erilaisiin ruokavalioihin, n\u00e4ytt\u00e4\u00e4 lyhyimm\u00e4t jonot ja ehdottaa rauhallisia paikkoja sy\u00f6d\u00e4.",ro:"Oliv te ajut\u0103 s\u0103 g\u0103se\u015fti op\u021biuni potrivite pentru diverse nevoi alimentare, \u00ee\u021bi arat\u0103 unde sunt cele mai scurte cozi \u015fi \u00ee\u021bi sugereaz\u0103 locuri lini\u015ftite unde po\u021bi sta \u015fi m\u00e2nca.",bg:"\u041e\u043b\u0438\u0432 \u0432\u0438 \u043f\u043e\u043c\u0430\u0433\u0430 \u0434\u0430 \u043d\u0430\u043c\u0435\u0440\u0438\u0442\u0435 \u043e\u043f\u0446\u0438\u0438, \u043f\u043e\u0434\u0445\u043e\u0434\u044f\u0449\u0438 \u0437\u0430 \u0440\u0430\u0437\u043b\u0438\u0447\u043d\u0438 \u0445\u0440\u0430\u043d\u0438\u0442\u0435\u043b\u043d\u0438 \u043d\u0443\u0436\u0434\u0438, \u043f\u043e\u043a\u0430\u0437\u0432\u0430 \u0432\u0438 \u043a\u044a\u0434\u0435 \u0434\u0430 \u043d\u0430\u043c\u0435\u0440\u0438\u0442\u0435 \u043d\u0430\u0439-\u043a\u044a\u0441\u0438\u0442\u0435 \u043e\u043f\u0430\u0448\u043a\u0438 \u0438 \u043f\u0440\u0435\u0434\u043b\u0430\u0433\u0430 \u0442\u0438\u0445\u0438 \u043c\u0435\u0441\u0442\u0430, \u043a\u044a\u0434\u0435\u0442\u043e \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u0441\u0435\u0434\u043d\u0435\u0442\u0435 \u0438 \u0434\u0430 \u044f\u0434\u0435\u0442\u0435.",nl:"Oliv helpt je opties te vinden die passen bij verschillende dieetbehoeften, laat zien waar de kortste rijen zijn en stelt rustige plekken voor om te zitten en te eten."});
+    CU_T.push({sel:".step-into-section h2",en:"Step into AccessCity",sv:"Kliv in i AccessCity",fi:"Astu sis\u00e4\u00e4n AccessCityyn",ro:"P\u0103\u015fe\u015fte \u00een AccessCity",bg:"\u0412\u043b\u0435\u0437\u0442\u0435 \u0432 AccessCity",nl:"Stap in AccessCity"});
+    CU_T.push({sel:".step-into-intro",en:"The prototype streams a city-scale 3D environment directly to your browser \u2014 nothing to install.",sv:"Prototypen str\u00f6mmar en stadsstor 3D-milj\u00f6 direkt till din webbl\u00e4sare \u2014 inget att installera.",fi:"Prototyyppi suoratoistaa kaupungin kokoisen 3D-ymp\u00e4rist\u00f6n suoraan selaimeesi \u2014 ei asennuksia.",ro:"Prototipul transmite un mediu 3D la scara ora\u015fului direct \u00een browserul t\u0103u \u2014 nimic de instalat.",bg:"\u041f\u0440\u043e\u0442\u043e\u0442\u0438\u043f\u044a\u0442 \u0441\u0442\u0440\u0438\u0439\u043c\u0432\u0430 3D \u0441\u0440\u0435\u0434\u0430 \u0432 \u043c\u0430\u0449\u0430\u0431\u0430 \u043d\u0430 \u0433\u0440\u0430\u0434\u0430 \u0434\u0438\u0440\u0435\u043a\u0442\u043d\u043e \u0432\u044a\u0432 \u0432\u0430\u0448\u0438\u044f \u0431\u0440\u0430\u0443\u0437\u044a\u0440 \u2014 \u0431\u0435\u0437 \u043d\u0443\u0436\u0434\u0430 \u043e\u0442 \u0438\u043d\u0441\u0442\u0430\u043b\u0430\u0446\u0438\u044f.",nl:"Het prototype streamt een 3D-omgeving ter grootte van een stad rechtstreeks naar je browser \u2014 niets te installeren."});
+    CU_T.push({sel:".film-about:nth-of-type(1)",en:"AccessCity is developed by the EU-funded project European Citiverses Uniting for Inclusiveness. The project explores how cities can use digital twins and AI to make urban environments more accessible and inclusive.",sv:"AccessCity utvecklas av det EU-finansierade projektet European Citiverses Uniting for Inclusiveness. Projektet unders\u00f6ker hur st\u00e4der kan anv\u00e4nda digitala tvillingar och AI f\u00f6r att g\u00f6ra stadsmilj\u00f6er mer tillg\u00e4ngliga och inkluderande.",fi:"AccessCityn kehitt\u00e4\u00e4 EU-rahoitteinen hanke European Citiverses Uniting for Inclusiveness. Hanke tutkii, miten kaupungit voivat hy\u00f6dynt\u00e4\u00e4 digitaalisia kaksosia ja teko\u00e4ly\u00e4 tehd\u00e4kseen kaupunkiymp\u00e4rist\u00f6ist\u00e4 esteett\u00f6m\u00e4mpi\u00e4 ja osallistavampia.",ro:"AccessCity este dezvoltat de proiectul finan\u021bat de UE European Citiverses Uniting for Inclusiveness. Proiectul exploreaz\u0103 modul \u00een care ora\u015fele pot folosi gemenii digitali \u015fi AI pentru a face mediile urbane mai accesibile \u015fi mai incluzive.",bg:"AccessCity \u0441\u0435 \u0440\u0430\u0437\u0440\u0430\u0431\u043e\u0442\u0432\u0430 \u043e\u0442 \u0444\u0438\u043d\u0430\u043d\u0441\u0438\u0440\u0430\u043d\u0438\u044f \u043e\u0442 \u0415\u0421 \u043f\u0440\u043e\u0435\u043a\u0442 European Citiverses Uniting for Inclusiveness. \u041f\u0440\u043e\u0435\u043a\u0442\u044a\u0442 \u0438\u0437\u0441\u043b\u0435\u0434\u0432\u0430 \u043a\u0430\u043a \u0433\u0440\u0430\u0434\u043e\u0432\u0435\u0442\u0435 \u043c\u043e\u0433\u0430\u0442 \u0434\u0430 \u0438\u0437\u043f\u043e\u043b\u0437\u0432\u0430\u0442 \u0446\u0438\u0444\u0440\u043e\u0432\u0438 \u0431\u043b\u0438\u0437\u043d\u0430\u0446\u0438 \u0438 \u0438\u0437\u043a\u0443\u0441\u0442\u0432\u0435\u043d \u0438\u043d\u0442\u0435\u043b\u0435\u043a\u0442, \u0437\u0430 \u0434\u0430 \u043d\u0430\u043f\u0440\u0430\u0432\u044f\u0442 \u0433\u0440\u0430\u0434\u0441\u043a\u0430\u0442\u0430 \u0441\u0440\u0435\u0434\u0430 \u043f\u043e-\u0434\u043e\u0441\u0442\u044a\u043f\u043d\u0430 \u0438 \u043f\u0440\u0438\u043e\u0431\u0449\u0430\u0432\u0430\u0449\u0430.",nl:"AccessCity wordt ontwikkeld door het door de EU gefinancierde project European Citiverses Uniting for Inclusiveness. Het project onderzoekt hoe steden digitale tweelingen en AI kunnen gebruiken om stedelijke omgevingen toegankelijker en inclusiever te maken."});
+    CU_T.push({sel:".eu-disclaimer",en:"Co-funded by the European Union, under the Digital Europe Programme. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union. Neither the European Union nor the granting authority can be held responsible for them.",sv:"Medfinansierat av Europeiska unionen, inom ramen f\u00f6r programmet f\u00f6r ett digitalt Europa. De \u00e5sikter och synpunkter som uttrycks \u00e4r dock endast upphovsmannens/upphovsm\u00e4nnens och \u00e5terspeglar inte n\u00f6dv\u00e4ndigtvis Europeiska unionens \u00e5sikter. Varken Europeiska unionen eller den beviljande myndigheten kan h\u00e5llas ansvariga f\u00f6r dem.",fi:"Euroopan unionin osarahoittama, Digitaalinen Eurooppa -ohjelmasta. Esitetyt n\u00e4kemykset ja mielipiteet ovat kuitenkin ainoastaan tekij\u00e4n/tekij\u00f6iden omia, eiv\u00e4tk\u00e4 ne v\u00e4ltt\u00e4m\u00e4tt\u00e4 vastaa Euroopan unionin n\u00e4kemyksi\u00e4. Euroopan unioni tai my\u00f6nt\u00e4v\u00e4 viranomainen ei voi olla vastuussa niist\u00e4.",ro:"Cofinan\u021bat de Uniunea European\u0103, \u00een cadrul Programului Europa Digital\u0103. Punctele de vedere \u015fi opiniile exprimate apar\u021bin \u00eens\u0103 exclusiv autorului (autorilor) \u015fi nu reflect\u0103 neap\u0103rat cele ale Uniunii Europene. Nici Uniunea European\u0103, nici autoritatea finan\u021batoare nu pot fi considerate responsabile pentru acestea.",bg:"\u0421\u044a\u0444\u0438\u043d\u0430\u043d\u0441\u0438\u0440\u0430\u043d\u043e \u043e\u0442 \u0415\u0432\u0440\u043e\u043f\u0435\u0439\u0441\u043a\u0438\u044f \u0441\u044a\u044e\u0437 \u043f\u043e \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u0430 \u201e\u0426\u0438\u0444\u0440\u043e\u0432\u0430 \u0415\u0432\u0440\u043e\u043f\u0430\u201c. \u0418\u0437\u0440\u0430\u0437\u0435\u043d\u0438\u0442\u0435 \u0432\u044a\u0437\u0433\u043b\u0435\u0434\u0438 \u0438 \u043c\u043d\u0435\u043d\u0438\u044f \u043e\u0431\u0430\u0447\u0435 \u043f\u0440\u0438\u043d\u0430\u0434\u043b\u0435\u0436\u0430\u0442 \u0435\u0434\u0438\u043d\u0441\u0442\u0432\u0435\u043d\u043e \u043d\u0430 \u0430\u0432\u0442\u043e\u0440\u0430(\u0438\u0442\u0435) \u0438 \u043d\u0435 \u043e\u0442\u0440\u0430\u0437\u044f\u0432\u0430\u0442 \u043d\u0435\u043f\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u0442\u0435\u0437\u0438 \u043d\u0430 \u0415\u0432\u0440\u043e\u043f\u0435\u0439\u0441\u043a\u0438\u044f \u0441\u044a\u044e\u0437. \u041d\u0438\u0442\u043e \u0415\u0432\u0440\u043e\u043f\u0435\u0439\u0441\u043a\u0438\u044f\u0442 \u0441\u044a\u044e\u0437, \u043d\u0438\u0442\u043e \u043f\u0440\u0435\u0434\u043e\u0441\u0442\u0430\u0432\u044f\u0449\u0438\u044f\u0442 \u043e\u0440\u0433\u0430\u043d \u043d\u043e\u0441\u044f\u0442 \u043e\u0442\u0433\u043e\u0432\u043e\u0440\u043d\u043e\u0441\u0442 \u0437\u0430 \u0442\u044f\u0445.",nl:"Medegefinancierd door de Europese Unie, in het kader van het programma Digitaal Europa. De geuite standpunten en meningen zijn echter uitsluitend die van de auteur(s) en komen niet noodzakelijk overeen met die van de Europese Unie. Noch de Europese Unie, noch de verlenende autoriteit kan daarvoor verantwoordelijk worden gehouden."});
+    CU_T.push({sel:".discover-section h4",en:"Discover freely!",sv:"Uppt\u00e4ck fritt!",fi:"Tutki vapaasti!",ro:"Descoper\u0103 liber!",bg:"\u041e\u0442\u043a\u0440\u0438\u0439\u0442\u0435 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e!",nl:"Ontdek vrij!"});
+    CU_T.push({sel:".film-about:nth-of-type(2)",en:"If you want to learn more about the project, you can read more here: https://cu-project.eu/about",sv:"Om du vill veta mer om projektet kan du l\u00e4sa mer h\u00e4r: https://cu-project.eu/about",fi:"Jos haluat tiet\u00e4\u00e4 lis\u00e4\u00e4 hankkeesta, voit lukea lis\u00e4\u00e4 t\u00e4\u00e4lt\u00e4: https://cu-project.eu/about",ro:"Dac\u0103 vrei s\u0103 afli mai multe despre proiect, po\u021bi citi mai multe aici: https://cu-project.eu/about",bg:"\u0410\u043a\u043e \u0438\u0441\u043a\u0430\u0442\u0435 \u0434\u0430 \u043d\u0430\u0443\u0447\u0438\u0442\u0435 \u043f\u043e\u0432\u0435\u0447\u0435 \u0437\u0430 \u043f\u0440\u043e\u0435\u043a\u0442\u0430, \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u043f\u0440\u043e\u0447\u0435\u0442\u0435\u0442\u0435 \u043f\u043e\u0432\u0435\u0447\u0435 \u0442\u0443\u043a: https://cu-project.eu/about",nl:"Als je meer wilt weten over het project, lees dan hier meer: https://cu-project.eu/about"});
+    CU_T.push({sel:".learn-more-link",html:true,en:"<strong>If you want to learn more about the project you can read more here: <a href=\"https://cu-project.eu/about\">cu-project.eu/about</a></strong>",sv:"<strong>Om du vill veta mer om projektet kan du l\u00e4sa mer h\u00e4r: <a href=\"https://cu-project.eu/about\">cu-project.eu/about</a></strong>",fi:"<strong>Jos haluat tiet\u00e4\u00e4 lis\u00e4\u00e4 hankkeesta, voit lukea lis\u00e4\u00e4 t\u00e4\u00e4lt\u00e4: <a href=\"https://cu-project.eu/about\">cu-project.eu/about</a></strong>",ro:"<strong>Dac\u0103 vrei s\u0103 afli mai multe despre proiect, po\u021bi citi mai multe aici: <a href=\"https://cu-project.eu/about\">cu-project.eu/about</a></strong>",bg:"<strong>\u0410\u043a\u043e \u0438\u0441\u043a\u0430\u0442\u0435 \u0434\u0430 \u043d\u0430\u0443\u0447\u0438\u0442\u0435 \u043f\u043e\u0432\u0435\u0447\u0435 \u0437\u0430 \u043f\u0440\u043e\u0435\u043a\u0442\u0430, \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u043f\u0440\u043e\u0447\u0435\u0442\u0435\u0442\u0435 \u043f\u043e\u0432\u0435\u0447\u0435 \u0442\u0443\u043a: <a href=\"https://cu-project.eu/about\">cu-project.eu/about</a></strong>",nl:"<strong>Als je meer wilt weten over het project, lees dan hier meer: <a href=\"https://cu-project.eu/about\">cu-project.eu/about</a></strong>"});
+    CU_T.push({sel:".feature-item:nth-child(1) p",html:true,en:"<strong>Wayfinding.</strong> Get help finding your seat, toilets, kiosks and more.",sv:"<strong>V\u00e4gledning.</strong> F\u00e5 hj\u00e4lp att hitta din plats, toaletter, kiosker och mer.",fi:"<strong>Opastus.</strong> Saat apua istumapaikan, wc:iden, kioskien ja muiden l\u00f6yt\u00e4miseen.",ro:"<strong>Orientare.</strong> Prime\u015fti ajutor pentru a-\u021bi g\u0103si locul, toaletele, chio\u015fcurile \u015fi altele.",bg:"<strong>\u041e\u0440\u0438\u0435\u043d\u0442\u0438\u0440\u0430\u043d\u0435.</strong> \u041f\u043e\u043b\u0443\u0447\u0435\u0442\u0435 \u043f\u043e\u043c\u043e\u0449 \u0437\u0430 \u043d\u0430\u043c\u0438\u0440\u0430\u043d\u0435 \u043d\u0430 \u043c\u044f\u0441\u0442\u043e\u0442\u043e \u0441\u0438, \u0442\u043e\u0430\u043b\u0435\u0442\u043d\u0438\u0442\u0435, \u0431\u0443\u0434\u043a\u0438\u0442\u0435 \u0438 \u0434\u0440.",nl:"<strong>Wegwijzer.</strong> Krijg hulp bij het vinden van je stoel, toiletten, kiosken en meer."});
+    CU_T.push({sel:".feature-item:nth-child(2) p",html:true,en:"<strong>Impression map.</strong> See where there may be large crowds, loud sounds, flashing lights and other things that affect the senses.",sv:"<strong>Intryckskarta.</strong> Se var det kan vara stora folkmassor, h\u00f6ga ljud, blinkande ljus och annat som p\u00e5verkar sinnena.",fi:"<strong>Aistikartta.</strong> N\u00e4e, miss\u00e4 voi olla suuria v\u00e4kijoukkoja, kovia \u00e4\u00e4ni\u00e4, vilkkuvia valoja ja muita aisteihin vaikuttavia asioita.",ro:"<strong>Hart\u0103 senzorial\u0103.</strong> Vezi unde ar putea fi aglomera\u021bii mari, sunete puternice, lumini intermitente \u015fi alte lucruri care afecteaz\u0103 sim\u021burile.",bg:"<strong>\u0421\u0435\u043d\u0437\u043e\u0440\u043d\u0430 \u043a\u0430\u0440\u0442\u0430.</strong> \u0412\u0438\u0436\u0442\u0435 \u043a\u044a\u0434\u0435 \u043c\u043e\u0436\u0435 \u0434\u0430 \u0438\u043c\u0430 \u0433\u043e\u043b\u0435\u043c\u0438 \u0442\u044a\u043b\u043f\u0438, \u0441\u0438\u043b\u043d\u0438 \u0437\u0432\u0443\u0446\u0438, \u043c\u0438\u0433\u0430\u0449\u0438 \u0441\u0432\u0435\u0442\u043b\u0438\u043d\u0438 \u0438 \u0434\u0440\u0443\u0433\u0438 \u043d\u0435\u0449\u0430, \u043a\u043e\u0438\u0442\u043e \u0432\u043b\u0438\u044f\u044f\u0442 \u043d\u0430 \u0441\u0435\u0442\u0438\u0432\u0430\u0442\u0430.",nl:"<strong>Impressiekaart.</strong> Bekijk waar drukte, harde geluiden, knipperende lichten en andere prikkelende zaken kunnen voorkomen."});
+    CU_T.push({sel:".feature-item:nth-child(3) p",html:true,en:"<strong>Discover through film.</strong> AccessCity includes several 360\u00b0 films. Through them you can see what it might be like at the Gothenburg Horse Show.",sv:"<strong>Uppt\u00e4ck genom film.</strong> AccessCity inneh\u00e5ller flera 360\u00b0-filmer. Genom dem kan du se hur det kan vara p\u00e5 Gothenburg Horse Show.",fi:"<strong>Tutustu videoiden avulla.</strong> AccessCity sis\u00e4lt\u00e4\u00e4 useita 360\u00b0-videoita. Niiden avulla n\u00e4et, millaista Gothenburg Horse Show\u2019ssa voi olla.",ro:"<strong>Descoper\u0103 prin film.</strong> AccessCity include mai multe filme 360\u00b0. Prin ele po\u021bi vedea cum ar putea fi la Gothenburg Horse Show.",bg:"<strong>\u041e\u0442\u043a\u0440\u0438\u0439\u0442\u0435 \u0447\u0440\u0435\u0437 \u0444\u0438\u043b\u043c.</strong> AccessCity \u0432\u043a\u043b\u044e\u0447\u0432\u0430 \u043d\u044f\u043a\u043e\u043b\u043a\u043e 360\u00b0 \u0444\u0438\u043b\u043c\u0430. \u0427\u0440\u0435\u0437 \u0442\u044f\u0445 \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u0432\u0438\u0434\u0438\u0442\u0435 \u043a\u0430\u043a\u0432\u043e \u043c\u043e\u0436\u0435 \u0434\u0430 \u0431\u044a\u0434\u0435 \u043d\u0430 Gothenburg Horse Show.",nl:"<strong>Ontdek via film.</strong> AccessCity bevat verschillende 360\u00b0-films. Daarmee zie je hoe het eraan toe kan gaan tijdens de Gothenburg Horse Show."});
+    CU_T.push({sel:".feature-item:nth-child(4) p",html:true,en:"<strong>Information films.</strong> See how things such as the security check at the entrance work at the Gothenburg Horse Show.",sv:"<strong>Informationsfilmer.</strong> Se hur saker som s\u00e4kerhetskontrollen vid entr\u00e9n fungerar p\u00e5 Gothenburg Horse Show.",fi:"<strong>Infovideot.</strong> Katso, miten esimerkiksi sis\u00e4\u00e4nk\u00e4ynnin turvatarkastus toimii Gothenburg Horse Show\u2019ssa.",ro:"<strong>Filme informative.</strong> Vezi cum func\u021bioneaz\u0103 lucruri precum controlul de securitate de la intrare la Gothenburg Horse Show.",bg:"<strong>\u0418\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u043e\u043d\u043d\u0438 \u0444\u0438\u043b\u043c\u0438.</strong> \u0412\u0438\u0436\u0442\u0435 \u043a\u0430\u043a \u0440\u0430\u0431\u043e\u0442\u044f\u0442 \u043d\u0435\u0449\u0430 \u043a\u0430\u0442\u043e \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430\u0442\u0430 \u0437\u0430 \u0441\u0438\u0433\u0443\u0440\u043d\u043e\u0441\u0442 \u043d\u0430 \u0432\u0445\u043e\u0434\u0430 \u043d\u0430 Gothenburg Horse Show.",nl:"<strong>Informatiefilms.</strong> Bekijk hoe zaken zoals de veiligheidscontrole bij de ingang werken tijdens de Gothenburg Horse Show."});
+    CU_T.push({sel:".feature-item:nth-child(5) p",html:true,en:"<strong>Plan.</strong> Using features such as \"pin a specific spot\" you can plan your visit in advance.",sv:"<strong>Planera.</strong> Med funktioner som att \"n\u00e5la fast en specifik plats\" kan du planera ditt bes\u00f6k i f\u00f6rv\u00e4g.",fi:"<strong>Suunnittele.</strong> Ominaisuuksien, kuten \"merkitse tietty paikka\", avulla voit suunnitella vierailusi etuk\u00e4teen.",ro:"<strong>Planific\u0103.</strong> Cu func\u021bii precum \u201emarcheaz\u0103 un anumit loc\u201d \u00ee\u021bi po\u021bi planifica vizita din timp.",bg:"<strong>\u041f\u043b\u0430\u043d\u0438\u0440\u0430\u0439\u0442\u0435.</strong> \u0421 \u0444\u0443\u043d\u043a\u0446\u0438\u0438 \u043a\u0430\u0442\u043e \u201e\u043c\u0430\u0440\u043a\u0438\u0440\u0430\u043d\u0435 \u043d\u0430 \u043a\u043e\u043d\u043a\u0440\u0435\u0442\u043d\u043e \u043c\u044f\u0441\u0442\u043e\u201c \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u043f\u043b\u0430\u043d\u0438\u0440\u0430\u0442\u0435 \u043f\u043e\u0441\u0435\u0449\u0435\u043d\u0438\u0435\u0442\u043e \u0441\u0438 \u043f\u0440\u0435\u0434\u0432\u0430\u0440\u0438\u0442\u0435\u043b\u043d\u043e.",nl:"<strong>Plan.</strong> Met functies zoals \"markeer een specifieke plek\" kun je je bezoek van tevoren plannen."});
+    CU_T.push({sel:".feature-item:nth-child(6) p",html:true,en:"<strong>Listen to the sound environment.</strong> There are 360\u00b0 audio clips you can listen to, to hear what the sound environment might be like at the Gothenburg Horse Show.",sv:"<strong>Lyssna p\u00e5 ljudmilj\u00f6n.</strong> Det finns 360\u00b0-ljudklipp du kan lyssna p\u00e5 f\u00f6r att h\u00f6ra hur ljudmilj\u00f6n kan vara p\u00e5 Gothenburg Horse Show.",fi:"<strong>Kuuntele \u00e4\u00e4nimaailmaa.</strong> Voit kuunnella 360\u00b0-\u00e4\u00e4nileikkeit\u00e4 kuullaksesi, millainen \u00e4\u00e4nimaailma Gothenburg Horse Show\u2019ssa voi olla.",ro:"<strong>Ascult\u0103 mediul sonor.</strong> Exist\u0103 clipuri audio 360\u00b0 pe care le po\u021bi asculta pentru a auzi cum ar putea fi mediul sonor la Gothenburg Horse Show.",bg:"<strong>\u0421\u043b\u0443\u0448\u0430\u0439\u0442\u0435 \u0437\u0432\u0443\u043a\u043e\u0432\u0430\u0442\u0430 \u0441\u0440\u0435\u0434\u0430.</strong> \u0418\u043c\u0430 360\u00b0 \u0430\u0443\u0434\u0438\u043e \u043a\u043b\u0438\u043f\u043e\u0432\u0435, \u043a\u043e\u0438\u0442\u043e \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u0441\u043b\u0443\u0448\u0430\u0442\u0435, \u0437\u0430 \u0434\u0430 \u0447\u0443\u0435\u0442\u0435 \u043a\u0430\u043a\u0432\u0430 \u043c\u043e\u0436\u0435 \u0434\u0430 \u0431\u044a\u0434\u0435 \u0437\u0432\u0443\u043a\u043e\u0432\u0430\u0442\u0430 \u0441\u0440\u0435\u0434\u0430 \u043d\u0430 Gothenburg Horse Show.",nl:"<strong>Luister naar de geluidsomgeving.</strong> Er zijn 360\u00b0-audiofragmenten die je kunt beluisteren om te horen hoe de geluidsomgeving tijdens de Gothenburg Horse Show kan zijn."});
+    CU_T.push({sel:".feature-item:nth-child(7) p",html:true,en:"<strong>Games.</strong> Different games help you get familiar with the area.",sv:"<strong>Spel.</strong> Olika spel hj\u00e4lper dig att bekanta dig med omr\u00e5det.",fi:"<strong>Pelit.</strong> Erilaiset pelit auttavat sinua tutustumaan alueeseen.",ro:"<strong>Jocuri.</strong> Diferite jocuri te ajut\u0103 s\u0103 te familiarizezi cu zona.",bg:"<strong>\u0418\u0433\u0440\u0438.</strong> \u0420\u0430\u0437\u043b\u0438\u0447\u043d\u0438 \u0438\u0433\u0440\u0438 \u0432\u0438 \u043f\u043e\u043c\u0430\u0433\u0430\u0442 \u0434\u0430 \u0441\u0435 \u0437\u0430\u043f\u043e\u0437\u043d\u0430\u0435\u0442\u0435 \u0441 \u0440\u0430\u0439\u043e\u043d\u0430.",nl:"<strong>Spellen.</strong> Verschillende spellen helpen je vertrouwd te raken met het gebied."});
+    CU_T.push({sel:".feature-item:nth-child(8) p",html:true,en:"<strong>Digital hosts.</strong> AccessCity includes digital hosts to talk to, for help and information.",sv:"<strong>Digitala v\u00e4rdar.</strong> AccessCity inneh\u00e5ller digitala v\u00e4rdar att prata med, f\u00f6r hj\u00e4lp och information.",fi:"<strong>Digitaaliset is\u00e4nn\u00e4t.</strong> AccessCity sis\u00e4lt\u00e4\u00e4 digitaalisia is\u00e4nti\u00e4, joiden kanssa voi keskustella avun ja tiedon saamiseksi.",ro:"<strong>Gazde digitale.</strong> AccessCity include gazde digitale cu care po\u021bi vorbi pentru ajutor \u015fi informa\u021bii.",bg:"<strong>\u0414\u0438\u0433\u0438\u0442\u0430\u043b\u043d\u0438 \u0434\u043e\u043c\u0430\u043a\u0438\u043d\u0438.</strong> AccessCity \u0432\u043a\u043b\u044e\u0447\u0432\u0430 \u0434\u0438\u0433\u0438\u0442\u0430\u043b\u043d\u0438 \u0434\u043e\u043c\u0430\u043a\u0438\u043d\u0438, \u0441 \u043a\u043e\u0438\u0442\u043e \u043c\u043e\u0436\u0435\u0442\u0435 \u0434\u0430 \u0433\u043e\u0432\u043e\u0440\u0438\u0442\u0435 \u0437\u0430 \u043f\u043e\u043c\u043e\u0449 \u0438 \u0438\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u044f.",nl:"<strong>Digitale gastheren.</strong> AccessCity bevat digitale gastheren om mee te praten voor hulp en informatie."});
+    CU_T.push({sel:".feature-item:nth-child(9) p",html:true,en:"<strong>Talk and listen.</strong> You can both speak text and have text read aloud in AccessCity.",sv:"<strong>Tala och lyssna.</strong> Du kan b\u00e5de tala text och f\u00e5 text uppl\u00e4st i AccessCity.",fi:"<strong>Puhu ja kuuntele.</strong> Voit sek\u00e4 puhua tekstia\u0308 ett\u00e4 kuunnella tekstin \u00e4\u00e4neen luettuna AccessCityss\u00e4.",ro:"<strong>Vorbe\u015fte \u015fi ascult\u0103.</strong> \u00cen AccessCity po\u021bi at\u00e2t rosti text, c\u00e2t \u015fi asculta text citit cu voce tare.",bg:"<strong>\u0413\u043e\u0432\u043e\u0440\u0435\u0442\u0435 \u0438 \u0441\u043b\u0443\u0448\u0430\u0439\u0442\u0435.</strong> \u0412 AccessCity \u043c\u043e\u0436\u0435\u0442\u0435 \u043a\u0430\u043a\u0442\u043e \u0434\u0430 \u0438\u0437\u0433\u043e\u0432\u0430\u0440\u044f\u0442\u0435 \u0442\u0435\u043a\u0441\u0442, \u0442\u0430\u043a\u0430 \u0438 \u0434\u0430 \u0447\u0443\u0435\u0442\u0435 \u0442\u0435\u043a\u0441\u0442, \u043f\u0440\u043e\u0447\u0435\u0442\u0435\u043d \u043d\u0430 \u0433\u043b\u0430\u0441.",nl:"<strong>Spreek en luister.</strong> In AccessCity kun je zowel tekst inspreken als tekst laten voorlezen."});
+    CU_T.push({sel:".hero-chat__bubble--small",en:"Hi!",sv:"Hej!",fi:"Hei!",ro:"Salut!",bg:"\u0417\u0434\u0440\u0430\u0432\u0435\u0439!",nl:"Hoi!"});
+    CU_T.push({sel:".hero-chat__bubble--main",en:"Welcome to AccessCity!",sv:"V\u00e4lkommen till AccessCity!",fi:"Tervetuloa AccessCityyn!",ro:"Bun venit la AccessCity!",bg:"\u0414\u043e\u0431\u0440\u0435 \u0434\u043e\u0448\u043b\u0438 \u0432 AccessCity!",nl:"Welkom bij AccessCity!"});
+    function cuApplyLang(code){
+    CU_T.forEach(function(t){
+    var els=document.querySelectorAll(t.sel);
+    var val=t[code]||t.en;
+    els.forEach(function(el){
+    if(t.html){el.innerHTML=val;}else{el.textContent=val;}
+    });
+    });
+    var opts=document.querySelectorAll(".lang-switch__option");
+    opts.forEach(function(o){o.classList.toggle("is-active",o.getAttribute("data-code")===code);});
+    try{localStorage.setItem("cu_lang",code);}catch(e){}
+    try{document.dispatchEvent(new CustomEvent("cu-lang-change",{detail:{code:code}}));}catch(e){}
+    }
+    window.cuApplyLang=cuApplyLang;
+    window.cuGetLang=function(){try{return localStorage.getItem("cu_lang")||"en";}catch(e){return "en";}};
+    function cuInitLangSwitch(){
+    var hero=document.querySelector(".hero-media");
+    if(!hero)return;
+    var wrap=document.createElement("div");
+    wrap.className="lang-switch";
+    var btn=document.createElement("button");
+    btn.className="lang-switch__btn";
+    btn.setAttribute("aria-label","Change language");
+    btn.innerHTML="<svg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'><circle cx='12' cy='12' r='9' stroke='currentColor' stroke-width='1.6'/><path d='M3 12h18M12 3c2.5 2.7 3.8 6 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-6-3.8-9s1.3-6.3 3.8-9z' stroke='currentColor' stroke-width='1.6'/></svg>";
+    var menu=document.createElement("div");
+    menu.className="lang-switch__menu";
+    CU_LANGS.forEach(function(l){
+    var opt=document.createElement("button");
+    opt.className="lang-switch__option";
+    opt.setAttribute("data-code",l.code);
+    opt.textContent=l.label;
+    opt.addEventListener("click",function(e){
+    e.stopPropagation();
+    cuApplyLang(l.code);
+    menu.classList.remove("is-open");
+    });
+    menu.appendChild(opt);
+    });
+    btn.addEventListener("click",function(e){
+    e.stopPropagation();
+    menu.classList.toggle("is-open");
+    });
+    document.addEventListener("click",function(){menu.classList.remove("is-open");});
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+    hero.appendChild(wrap);
+    var saved=null;
+    try{saved=localStorage.getItem("cu_lang");}catch(e){}
+    if(saved){cuApplyLang(saved);}else{
+    var opts2=document.querySelectorAll(".lang-switch__option");
+    opts2.forEach(function(o){o.classList.toggle("is-active",o.getAttribute("data-code")==="en");});
+    }
+    }
+    if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",cuInitLangSwitch);}else{cuInitLangSwitch();}
+    })();
+    </script>
+    <style>
+    @import url("https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&display=swap");
+    .cu-saga-chat-root{--Dark-Purple:#351a84;--Lighter-Purple:#d8cfff;--Off-white:#f6f6f6;--Lemon:#dcff7d;--page-edge-right:24px;--page-max-width-gutter:min(390px, calc(100vw - 32px));position:fixed;inset:0;z-index:100000;font-family:Lexend,system-ui,sans-serif;}
+    .cu-saga-chat-root *{box-sizing:border-box;}
+    .cu-saga-chat-root .avatar-chat-backdrop{position:fixed;inset:0;z-index:0;background:rgba(255,255,255,.24);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+    .cu-saga-chat-root .avatar-chat-character-bg{position:fixed;inset:0;z-index:1;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.6) 3%,#000 7%);mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.6) 3%,#000 7%);}
+    .cu-saga-chat-root .avatar-chat-character-bg__img{width:100%;height:91%;object-fit:contain;object-position:bottom center;user-select:none;filter:drop-shadow(0 8px 32px rgba(0,0,0,.3));}
+    .cu-saga-chat-root .cu-panel-close-btn{position:fixed;top:24px;right:var(--page-edge-right);z-index:4;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:2px solid transparent;border-radius:80px;background:var(--Off-white);box-shadow:0 1px 6px rgba(0,0,0,.3);color:var(--Dark-Purple);cursor:pointer;}
+    .cu-saga-chat-root .cu-panel-close-btn:hover{background:var(--Lighter-Purple);transform:scale(1.03);}
+    .cu-saga-chat-root .cu-panel-close-btn:focus{outline:none;}
+    .cu-saga-chat-root .cu-panel-close-btn:focus-visible{border:2px solid var(--Dark-Purple);}
+    .cu-saga-chat-root .cu-panel-close-btn svg{width:24px;height:24px;display:block;}
+    .cu-saga-chat-root .avatar-chat-container{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;pointer-events:none;}
+    .cu-saga-chat-root .avatar-chat-sheet{display:flex;flex-direction:column;align-items:stretch;width:100%;flex:1 1 0;min-height:0;pointer-events:auto;}
+    .cu-saga-chat-root .avatar-chat-panel{align-self:center;width:100%;max-width:min(390px,var(--page-max-width-gutter));margin:0 auto;display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;padding-top:max(180px,25vh);}
+    @media (max-height:600px){.cu-saga-chat-root .avatar-chat-panel{padding-top:max(80px,12vh);}}
+    .cu-saga-chat-root .avatar-chat-messages{display:flex;flex-direction:column;padding:12px 0 0;min-height:0;flex:1 1 0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 24px,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 24px,#000 100%);}
+    .cu-saga-chat-root .avatar-chat-messages>.avatar-chat-msg:first-child,.cu-saga-chat-root .avatar-chat-messages>.sr-only+.avatar-chat-msg{margin-top:auto;}
+    .cu-saga-chat-root .avatar-chat-messages>.avatar-chat-msg+.avatar-chat-msg{margin-top:24px;}
+    .cu-saga-chat-root .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+    .cu-saga-chat-root .avatar-chat-msg{display:flex;align-items:flex-end;gap:8px;min-width:0;}
+    .cu-saga-chat-root .avatar-chat-msg.assistant{flex-direction:row;gap:6px;}
+    .cu-saga-chat-root .avatar-chat-msg.user{flex-direction:row;justify-content:flex-end;}
+    .cu-saga-chat-root .avatar-chat-msg.assistant .avatar-chat-msg-body{flex:1 1 auto;min-width:0;margin-right:40px;}
+    .cu-saga-chat-root .avatar-chat-msg.user .avatar-chat-msg-body{width:100%;min-width:0;display:flex;justify-content:flex-end;}
+    .cu-saga-chat-root .avatar-chat-portrait{display:block;width:32px;height:32px;min-width:32px;min-height:32px;flex-shrink:0;border-radius:50%;overflow:hidden;background:var(--Lighter-Purple);color:var(--Dark-Purple);font-weight:700;font-size:14px;line-height:32px;text-align:center;}
+    .cu-saga-chat-root .avatar-chat-portrait img{display:block;width:32px;height:32px;object-fit:cover;}
+    .cu-saga-chat-root .avatar-chat-portrait-spacer{width:32px;min-width:32px;flex-shrink:0;}
+    .cu-saga-chat-root .avatar-chat-msg.assistant .avatar-chat-bubble{display:flex;padding:10px;flex-direction:column;align-items:flex-start;gap:12px;flex:1 1 0;min-width:0;border-radius:12px 12px 12px 0;border:1px solid rgba(33,23,64,.3);background:var(--Off-white);color:var(--Dark-Purple);width:100%;max-width:min(340px,var(--page-max-width-gutter));box-shadow:0 2px 4px rgba(0,0,0,.2);}
+    .cu-saga-chat-root .avatar-chat-msg.user .avatar-chat-bubble{display:block;width:fit-content;min-width:0;max-width:calc(min(390px,var(--page-max-width-gutter)) - 44px);padding:8px 12px;border-radius:8px 8px 0 8px;background:var(--Lighter-Purple);color:#1e1b4b;margin-left:auto;margin-right:6px;font-size:14px;font-weight:500;line-height:150%;white-space:pre-line;overflow-wrap:anywhere;box-shadow:0 2px 4px rgba(0,0,0,.2);}
+    .cu-saga-chat-root .avatar-chat-bubble-head{position:relative;display:block;width:100%;min-height:44px;}
+    .cu-saga-chat-root p.avatar-chat-bubble-text{margin:0;padding:8px 52px 0 0;width:100%;color:var(--Dark-Purple);font-size:14px;font-weight:500;line-height:150%;white-space:pre-line;overflow-wrap:anywhere;}
+    .cu-saga-chat-root .avatar-chat-speaker{position:absolute;top:0;right:0;display:flex;width:44px;height:44px;align-items:center;justify-content:center;margin:0;padding:0;border-radius:80px;border:1px solid var(--Dark-Purple);background:transparent;color:var(--Dark-Purple);cursor:pointer;}
+    .cu-saga-chat-root .avatar-chat-speaker:hover,.cu-saga-chat-root .avatar-chat-speaker--playing{background:var(--Dark-Purple);color:var(--Off-white);}
+    .cu-saga-chat-root .avatar-chat-speaker:focus{outline:none;}
+    .cu-saga-chat-root .avatar-chat-speaker:focus-visible{border:2px solid var(--Dark-Purple);}
+    .cu-saga-chat-root .avatar-chat-speaker svg{width:18px;height:18px;display:block;}
+    .cu-saga-chat-root .avatar-chat-actions{display:flex;flex-wrap:wrap;gap:12px;margin:0;padding:0;width:100%;}
+    .cu-saga-chat-root .avatar-chat-action-btn,.cu-saga-chat-root .avatar-chat-lang-confirm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:12px 14px;border-radius:32px;border:1.5px solid #312e81;background:#fff;color:#312e81;font-family:Lexend,system-ui,sans-serif;font-size:13px;font-weight:600;line-height:130%;cursor:pointer;}
+    .cu-saga-chat-root .avatar-chat-action-btn:hover{background:var(--Lighter-Purple);}
+    .cu-saga-chat-root .avatar-chat-action-btn:focus-visible,.cu-saga-chat-root .avatar-chat-lang-confirm-btn:focus-visible{outline:2px solid #312e81;outline-offset:2px;}
+    .cu-saga-chat-root .avatar-chat-action-btn--long{width:100%;white-space:normal;text-align:left;}
+    .cu-saga-chat-root .avatar-chat-lang-confirm-btn{border-color:var(--Dark-Purple);background:var(--Dark-Purple);color:#fff;}
+    .cu-saga-chat-root .avatar-chat-lang-confirm-btn--chosen,.cu-saga-chat-root .avatar-chat-lang-confirm-btn[aria-pressed="true"]{box-shadow:0 0 0 2px var(--Lemon);}
+    .cu-saga-chat-root .avatar-chat-language-picker select{min-height:44px;width:100%;border:1.5px solid var(--Dark-Purple);border-radius:12px;background:#fff;color:var(--Dark-Purple);font-family:Lexend,system-ui,sans-serif;font-size:14px;font-weight:600;padding:8px 12px;}
+    .cu-saga-chat-root .avatar-chat-msg.assistant .avatar-chat-bubble.avatar-chat-bubble--error{border-color:rgba(180,60,60,.35);background:#fef2f2;}
+    .cu-saga-chat-root .avatar-chat-bubble--error .avatar-chat-bubble-text{color:#991b1b;}
+    .cu-saga-chat-root .avatar-chat-msg.assistant .avatar-chat-bubble.avatar-chat-bubble--typing{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;padding:12px 18px;width:auto;max-width:none;flex:0 0 auto;}
+    .cu-saga-chat-root .avatar-chat-typing-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--Dark-Purple);opacity:.25;animation:cu-saga-typing 1.2s ease-in-out infinite;}
+    .cu-saga-chat-root .avatar-chat-typing-dot:nth-child(2){animation-delay:.2s;}
+    .cu-saga-chat-root .avatar-chat-typing-dot:nth-child(3){animation-delay:.4s;}
+    @keyframes cu-saga-typing{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+    @media (prefers-reduced-motion:reduce){.cu-saga-chat-root .avatar-chat-typing-dot{animation:none;opacity:1;}}
+    .cu-saga-chat-root .avatar-chat-input-dock{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%;margin-top:24px;padding:16px 16px 40px;border-radius:16px 16px 0 0;background:rgba(234,231,229,.9);box-shadow:0 -2px 8px rgba(33,23,64,.1);flex-shrink:0;}
+    .cu-saga-chat-root .avatar-chat-input-row{display:flex;flex-direction:row;align-items:center;gap:10px;width:100%;min-width:0;}
+    .cu-saga-chat-root .avatar-chat-input-bar{display:flex;flex-direction:row;flex:1 1 auto;min-width:0;align-items:center;gap:10px;margin:0;}
+    .cu-saga-chat-root .avatar-chat-input-wrapper{position:relative;display:flex;flex:1 0 0;min-width:0;align-items:center;padding:16px 12px;border-radius:12px;background:var(--Off-white);box-shadow:inset 0 4px 2px rgba(0,0,0,.2);}
+    .cu-saga-chat-root .avatar-chat-input{flex:1 1 auto;min-width:0;border:none;outline:none;background:transparent;font-family:Lexend,sans-serif;font-size:14px;font-weight:500;color:var(--Dark-Purple);padding:0;}
+    .cu-saga-chat-root .avatar-chat-input::placeholder{color:rgba(53,26,132,.7);}
+    .cu-saga-chat-root .avatar-chat-send-btn{flex-shrink:0;width:44px;height:44px;min-width:44px;margin:0;padding:0;border:none;border-radius:50%;background:var(--Dark-Purple);color:var(--Lemon);display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(33,23,64,.28);}
+    .cu-saga-chat-root .avatar-chat-send-btn.is-visible{display:flex;}
+    .cu-saga-chat-root .avatar-chat-send-btn:hover{transform:scale(1.05);}
+    .cu-saga-chat-root .avatar-chat-send-btn:focus-visible{outline:2px solid var(--Dark-Purple);outline-offset:2px;}
+    .cu-saga-chat-root .avatar-chat-send-btn svg{width:17px;height:17px;display:block;}
+    .cu-saga-chat-root .avatar-chat-mic{flex-shrink:0;width:44px;height:44px;min-width:44px;border:1px solid rgba(53,26,132,.45);border-radius:80px;background:var(--Off-white);color:var(--Dark-Purple);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.2);}
+    .cu-saga-chat-root .avatar-chat-mic[aria-pressed="true"]{background:var(--Lemon);}
+    .cu-saga-chat-root .avatar-chat-mic:focus-visible{outline:2px solid var(--Dark-Purple);outline-offset:2px;}
+    .cu-saga-chat-root .avatar-chat-mic svg{width:20px;height:20px;display:block;}
+    .cu-saga-chat-root .avatar-chat-tts-status,.cu-saga-chat-root .avatar-chat-voice-status{font-size:12px;font-weight:500;color:rgba(53,26,132,.78);}
+    .cu-saga-chat-root .avatar-chat-tts-status--error,.cu-saga-chat-root .avatar-chat-voice-status--error{color:#991b1b;}
+    body.cu-saga-chat-open{overflow:hidden;}
+    .cu-saga-fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:99990;box-sizing:border-box;width:64px;height:64px;min-width:64px;min-height:64px;padding:0;border:0;border-radius:50%;overflow:hidden;background:#dcff7d;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.22),0 2px 8px rgba(0,0,0,.12);line-height:0;-webkit-tap-highlight-color:transparent;}
+    .cu-saga-fab[hidden]{display:none !important;}
+    .cu-saga-fab img{display:block;width:64px;height:64px;object-fit:cover;}
+    .cu-saga-fab:hover{transform:scale(1.04);}
+    .cu-saga-fab:focus{outline:none;}
+    .cu-saga-fab:focus-visible{outline:3px solid #351a84;outline-offset:3px;}
+    @media (prefers-reduced-motion:reduce){.cu-saga-fab,.cu-saga-fab:hover{transform:none;}}
+    </style>
+    <script>
+    (function(){
+    var LANGS=[{code:"en",label:"English"},{code:"sv",label:"Swedish (Sweden)"},{code:"fi",label:"Finnish (Finland)"},{code:"ro",label:"Romanian (Romania)"},{code:"bg",label:"Bulgarian (Bulgaria)"},{code:"nl",label:"Dutch (Netherlands)"}];
+    var I={
+    open:{en:"Chat with Saga",sv:"Chatta med Saga",fi:"Keskustele Sagan kanssa",ro:"Discut\u0103 cu Saga",bg:"\u0427\u0430\u0442 \u0441\u044a\u0441 Saga",nl:"Chat met Saga"},
+    close:{en:"Close chat",sv:"St\u00e4ng chatten",fi:"Sulje keskustelu",ro:"\u00cenchide conversa\u021bia",bg:"\u0417\u0430\u0442\u0432\u043e\u0440\u0438 \u0447\u0430\u0442\u0430",nl:"Sluit chat"},
+    listen:{en:"Listen",sv:"Lyssna",fi:"Kuuntele",ro:"Ascult\u0103",bg:"\u0421\u043b\u0443\u0448\u0430\u0439",nl:"Luister"},
+    ask:{en:"Ask me your question",sv:"St\u00e4ll din fr\u00e5ga",fi:"Kysy kysymyksesi",ro:"Pune-\u021bi \u00eentrebarea",bg:"\u0417\u0430\u0434\u0430\u0439 \u0432\u044a\u043f\u0440\u043e\u0441\u0430 \u0441\u0438",nl:"Stel je vraag"},
+    send:{en:"Send message",sv:"Skicka meddelande",fi:"L\u00e4het\u00e4 viesti",ro:"Trimite mesajul",bg:"\u0418\u0437\u043f\u0440\u0430\u0442\u0438 \u0441\u044a\u043e\u0431\u0449\u0435\u043d\u0438\u0435",nl:"Verstuur bericht"},
+    voice:{en:"Voice input",sv:"R\u00f6stinmatning",fi:"Puheensy\u00f6tt\u00f6",ro:"Introducere vocal\u0103",bg:"\u0413\u043b\u0430\u0441\u043e\u0432\u043e \u0432\u044a\u0432\u0435\u0436\u0434\u0430\u043d\u0435",nl:"Spraakinvoer"},
+    listening:{en:"Listening\u2026 tap again to stop",sv:"Lyssnar\u2026 tryck igen f\u00f6r att stoppa",fi:"Kuunnellaan\u2026 napauta uudelleen lopettaaksesi",ro:"Ascult\u2026 apas\u0103 din nou pentru a opri",bg:"\u0421\u043b\u0443\u0448\u0430\u043c\u2026 \u0434\u043e\u043a\u043e\u0441\u043d\u0438 \u043e\u0442\u043d\u043e\u0432\u043e \u0437\u0430 \u0441\u0442\u043e\u043f",nl:"Luisteren\u2026 tik opnieuw om te stoppen"},
+    greeting:{en:"Welcome to AccessCity\nHow can I help?",sv:"V\u00e4lkommen till AccessCity\nHur kan jag hj\u00e4lpa?",fi:"Tervetuloa AccessCityyn\nMiten voin auttaa?",ro:"Bun venit la AccessCity\nCu ce te pot ajuta?",bg:"\u0414\u043e\u0431\u0440\u0435 \u0434\u043e\u0448\u043b\u0438 \u0432 AccessCity\n\u041a\u0430\u043a \u043c\u043e\u0433\u0430 \u0434\u0430 \u043f\u043e\u043c\u043e\u0433\u043d\u0430?",nl:"Welkom bij AccessCity\nHoe kan ik helpen?"},
+    qaNext:{en:"What happens in Scandinavium next month?",sv:"Vad h\u00e4nder i Scandinavium n\u00e4sta m\u00e5nad?",fi:"Mit\u00e4 Scandinaviumissa tapahtuu ensi kuussa?",ro:"Ce se \u00eent\u00e2mpl\u0103 \u00een Scandinavium luna viitoare?",bg:"\u041a\u0430\u043a\u0432\u043e \u0441\u0435 \u0441\u043b\u0443\u0447\u0432\u0430 \u0432 Scandinavium \u0441\u043b\u0435\u0434\u0432\u0430\u0449\u0438\u044f \u043c\u0435\u0441\u0435\u0446?",nl:"Wat gebeurt er volgende maand in Scandinavium?"},
+    qaHorse:{en:"Tell me about Gothenburg Horse Show",sv:"Ber\u00e4tta om Gothenburg Horse Show",fi:"Kerro Gothenburg Horse Show\u2019sta",ro:"Spune-mi despre Gothenburg Horse Show",bg:"\u0420\u0430\u0437\u043a\u0430\u0436\u0438 \u043c\u0438 \u0437\u0430 Gothenburg Horse Show",nl:"Vertel me over de Gothenburg Horse Show"},
+    typing:{en:"Saga is typing",sv:"Saga skriver",fi:"Saga kirjoittaa",ro:"Saga scrie",bg:"Saga \u043f\u0438\u0448\u0435",nl:"Saga typt"},
+    yes:{en:"Yes",sv:"Ja",fi:"Kyll\u00e4",ro:"Da",bg:"\u0414\u0430",nl:"Ja"},
+    no:{en:"No",sv:"Nej",fi:"Ei",ro:"Nu",bg:"\u041d\u0435",nl:"Nee"},
+    fromSaga:{en:"Saga said: ",sv:"Saga sa: ",fi:"Saga sanoi: ",ro:"Saga a spus: ",bg:"Saga \u043a\u0430\u0437\u0430: ",nl:"Saga zei: "}
+    };
+    function lang(){return (window.cuGetLang&&window.cuGetLang())||"en";}
+    function t(key,code){var row=I[key];if(!row)return key;code=code||lang();return row[code]||row.en;}
+    function aiLang(code){code=(code||lang()).split("-")[0].toLowerCase();return (code==="sv")?"sv":"en";}
+    function uuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==="x"?r:(r&0x3|0x8)).toString(16);});}
+    function sessionId(){try{var id=sessionStorage.getItem("cu_saga_session_id");if(!id){id=uuid();sessionStorage.setItem("cu_saga_session_id",id);}return id;}catch(e){return uuid();}}
+    function setSessionId(id){if(!id)return;try{sessionStorage.setItem("cu_saga_session_id",id);}catch(e){}}
+    var rootEl=document.querySelector(".cu-proto");
+    var apiUrl=((rootEl&&rootEl.getAttribute("data-chat-api"))||"https://8zejta5u5l.execute-api.eu-north-1.amazonaws.com/chat").replace(/\/+$/,"");
+    if(apiUrl&&apiUrl.indexOf("/chat")===-1) apiUrl+="/chat";
+    var DEFAULT_SAGA_PORTRAIT="data:image/png;base64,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";
+    var portraitUrl=(rootEl&&rootEl.getAttribute("data-saga-portrait"))||DEFAULT_SAGA_PORTRAIT;
+    var bgUrl=(rootEl&&rootEl.getAttribute("data-saga-bg"))||"";
+    var messages=[];
+    var typing=false;
+    var overlay=null;
+    var opener=null;
+    var ttsUtter=null;
+    var ttsIndex=-1;
+    var rec=null;
+    var recActive=false;
+    var SEND_ICON='<svg viewBox="0 0 23 23" fill="none" aria-hidden="true"><path d="M21.563 11.4905C21.5636 11.7466 21.4958 11.9983 21.3666 12.2194C21.2374 12.4406 21.0515 12.6232 20.828 12.7483L5.74112 21.3744C5.52462 21.4972 5.2802 21.5621 5.03134 21.5631C4.80204 21.5619 4.57637 21.5058 4.37316 21.3996C4.16994 21.2934 3.99509 21.1401 3.86319 20.9525C3.73128 20.765 3.64616 20.5486 3.61493 20.3214C3.5837 20.0942 3.60726 19.8629 3.68365 19.6467L6.10949 12.4635C6.1332 12.3933 6.17804 12.3321 6.23787 12.2884C6.29771 12.2446 6.3696 12.2204 6.44371 12.2191H12.9378C13.0363 12.2194 13.1338 12.1993 13.2243 12.1603C13.3148 12.1212 13.3962 12.0639 13.4636 11.9921C13.531 11.9202 13.5829 11.8352 13.6161 11.7425C13.6493 11.6497 13.6631 11.5511 13.6565 11.4528C13.6402 11.2679 13.5547 11.0961 13.4171 10.9716C13.2795 10.8472 13.0999 10.7793 12.9144 10.7816H6.44551C6.37032 10.7816 6.29703 10.758 6.23594 10.7142C6.17485 10.6704 6.12906 10.6085 6.105 10.5372L3.67916 3.35495C3.5826 3.07966 3.5721 2.7815 3.64903 2.5001C3.72596 2.21869 3.88669 1.96735 4.10987 1.77946C4.33305 1.59158 4.60812 1.47604 4.89852 1.44821C5.18892 1.42037 5.48092 1.48156 5.73573 1.62363L20.8298 10.2389C21.052 10.3638 21.237 10.5455 21.3658 10.7655C21.4946 10.9854 21.5627 11.2356 21.563 11.4905Z" fill="currentColor"/></svg>';
+    var CLOSE_ICON='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    var SPEAKER_ICON='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h3l4 3V7L7 10H4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15 9.5c1.2 1 1.8 2.2 1.8 3.5s-.6 2.5-1.8 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    var MIC_ICON='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="4" width="6" height="10" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="M7 11a5 5 0 0 0 10 0M12 16v3M9 19h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    function greetingMessage(){
+    return {role:"assistant",text:t("greeting"),quickActions:[{id:"scandinavium_next_month",label:t("qaNext")},{id:"horseshow_info",label:t("qaHorse")}]};
+    }
+    function ensureGreeting(){
+    if(!messages.length){messages=[greetingMessage()];return;}
+    if(messages[0].role==="assistant"){messages[0]=Object.assign({},messages[0],{text:t("greeting"),quickActions:greetingMessage().quickActions});}
+    }
+    function portraitHtml(){
+    if(portraitUrl) return '<span class="avatar-chat-portrait" role="img" aria-label="Saga"><img src="'+portraitUrl.replace(/"/g,"")+'" alt="" width="32" height="32"></span>';
+    return '<span class="avatar-chat-portrait" role="img" aria-label="Saga">S</span>';
+    }
+    function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
+    function showPortrait(i){
+    if(i===0) return true;
+    return messages[i-1]&&messages[i-1].role!=="assistant";
+    }
+    function renderMessages(){
+    if(!overlay) return;
+    var box=overlay.querySelector(".avatar-chat-messages");
+    var live=overlay.querySelector(".sr-only");
+    var html=live?live.outerHTML:"";
+    messages.forEach(function(m,i){
+    var body="";
+    if(m.role==="assistant"){
+    body+='<div class="avatar-chat-bubble-head"><p class="avatar-chat-bubble-text" id="cu-saga-msg-'+i+'">'+esc(m.text)+'</p>';
+    if(!m.isError) body+='<button type="button" class="avatar-chat-speaker'+(ttsIndex===i?" avatar-chat-speaker--playing":"")+'" data-listen="'+i+'" title="'+esc(t("listen"))+'" aria-label="'+esc(t("listen"))+'" aria-pressed="'+(ttsIndex===i?"true":"false")+'">'+SPEAKER_ICON+"</button>";
+    body+="</div>";
+    if(m.showLanguagePicker&&m.languageSwitchMode==="confirm"){
+    body+='<div role="group" aria-labelledby="cu-saga-msg-'+i+'" class="avatar-chat-actions"><button type="button" class="avatar-chat-lang-confirm-btn" data-lang-yes="'+i+'" aria-pressed="'+(m.languageSwitchConfirmed==="yes"?"true":"false")+'"'+(m.languageSwitchConfirmed==="yes"?" disabled":"")+">"+esc(t("yes",m.languageSwitchConfirmLang))+'</button><button type="button" class="avatar-chat-lang-confirm-btn" data-lang-no="'+i+'"'+(m.languageSwitchConfirmed==="yes"?" disabled":"")+">"+esc(t("no",m.languageSwitchConfirmLang))+"</button></div>";
+    }else if(m.showLanguagePicker&&m.languageSwitchMode==="picker"){
+    body+='<div class="avatar-chat-actions avatar-chat-language-picker"><label class="sr-only" for="cu-saga-lang-'+i+'">'+esc(t("open"))+'</label><select id="cu-saga-lang-'+i+'" data-lang-pick="'+i+'">';
+    LANGS.forEach(function(l){body+='<option value="'+l.code+'"'+(l.code===lang()?" selected":"")+">"+esc(l.label)+"</option>";});
+    body+="</select></div>";
+    }
+    if(m.quickActions&&m.quickActions.length){
+    body+='<div class="avatar-chat-actions">';
+    m.quickActions.forEach(function(qa){body+='<button type="button" class="avatar-chat-action-btn'+(qa.label.length>22?" avatar-chat-action-btn--long":"")+'" data-qa="'+esc(qa.id)+'">'+esc(qa.label)+"</button>";});
+    body+="</div>";
+    }
+    }else{
+    body=esc(m.text);
+    }
+    html+='<div class="avatar-chat-msg '+m.role+'">';
+    if(m.role==="assistant") html+=(showPortrait(i)?portraitHtml():'<div class="avatar-chat-portrait-spacer"></div>');
+    html+='<div class="avatar-chat-msg-body"><div class="avatar-chat-bubble'+(m.isError?" avatar-chat-bubble--error":"")+'">'+body+"</div></div></div>";
+    });
+    if(typing){
+    html+='<div class="avatar-chat-msg assistant">'+portraitHtml()+'<div class="avatar-chat-msg-body"><div class="avatar-chat-bubble avatar-chat-bubble--typing" aria-label="'+esc(t("typing"))+'"><span class="avatar-chat-typing-dot"></span><span class="avatar-chat-typing-dot"></span><span class="avatar-chat-typing-dot"></span></div></div></div>';
+    }
+    box.innerHTML=html;
+    box.scrollTop=box.scrollHeight;
+    bindMessageEvents();
+    }
+    function bindMessageEvents(){
+    overlay.querySelectorAll("[data-listen]").forEach(function(btn){btn.addEventListener("click",function(){listen(Number(btn.getAttribute("data-listen")));});});
+    overlay.querySelectorAll("[data-qa]").forEach(function(btn){btn.addEventListener("click",function(){sendText(btn.textContent,btn.getAttribute("data-qa"));});});
+    overlay.querySelectorAll("[data-lang-yes]").forEach(function(btn){btn.addEventListener("click",function(){confirmLang(Number(btn.getAttribute("data-lang-yes")),true);});});
+    overlay.querySelectorAll("[data-lang-no]").forEach(function(btn){btn.addEventListener("click",function(){confirmLang(Number(btn.getAttribute("data-lang-no")),false);});});
+    overlay.querySelectorAll("[data-lang-pick]").forEach(function(sel){sel.addEventListener("change",function(){pickLang(Number(sel.getAttribute("data-lang-pick")),sel.value);});});
+    }
+    function stopTts(){
+    if(window.speechSynthesis) speechSynthesis.cancel();
+    ttsUtter=null;ttsIndex=-1;
+    }
+    function listen(i){
+    var m=messages[i];if(!m||!window.speechSynthesis)return;
+    if(ttsIndex===i){stopTts();renderMessages();return;}
+    stopTts();
+    var code=m.lang||(m.languageSwitchConfirmLang)||aiLang();
+    var u=new SpeechSynthesisUtterance(m.text);
+    u.lang=code==="sv"?"sv-SE":code==="fi"?"fi-FI":code==="nl"?"nl-NL":code==="ro"?"ro-RO":code==="bg"?"bg-BG":"en-GB";
+    var voices=speechSynthesis.getVoices();
+    var pref=voices.filter(function(v){return v.lang.toLowerCase().indexOf(code)===0;});
+    var female=pref.filter(function(v){return /female|samantha|karen|zira|hedda|alva|elsa|anna/i.test(v.name);});
+    u.voice=female[0]||pref[0]||null;
+    ttsUtter=u;ttsIndex=i;
+    u.onend=function(){if(ttsUtter===u){ttsIndex=-1;renderMessages();}};
+    speechSynthesis.speak(u);
+    renderMessages();
+    }
+    function pickLang(i,code){
+    if(code===lang())return;
+    if(window.cuApplyLang) window.cuApplyLang(code);
+    messages[i].showLanguagePicker=false;
+    ensureGreeting();
+    renderMessages();
+    refreshChrome();
+    }
+    function confirmLang(i,yes){
+    var m=messages[i];
+    if(!m||m.languageSwitchConfirmed==="yes")return;
+    if(yes&&m.languageSwitchPendingId&&window.cuApplyLang){
+    window.cuApplyLang(m.languageSwitchPendingId);
+    m.languageSwitchConfirmed="yes";
+    ensureGreeting();
+    }else{
+    m.showLanguagePicker=false;
+    }
+    renderMessages();
+    refreshChrome();
+    }
+    function parseSwitch(payload){
+    if(!payload||typeof payload!=="object")return null;
+    var from=String(payload.from||"").trim();
+    var to=String(payload.to||"").trim();
+    if(!from||!to)return null;
+    return {from:from,to:to};
+    }
+    function sendText(text){
+    text=String(text||"").trim();
+    if(!text||typing)return;
+    stopTts();
+    messages.push({role:"user",text:text});
+    typing=true;
+    var input=overlay&&overlay.querySelector(".avatar-chat-input");
+    if(input) input.value="";
+    updateSendVisible();
+    renderMessages();
+    fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:text,session_id:sessionId(),app_language:aiLang(),avatarId:"saga"})})
+    .then(function(res){return res.json().then(function(data){return {ok:res.ok,data:data};});})
+    .then(function(out){
+    typing=false;
+    var data=out.data||{};
+    if(data.sessionId) setSessionId(data.sessionId);
+    var msg={role:"assistant",text:data.text||"",isError:!out.ok||!!data.errorType,lang:data.language||aiLang()};
+    if(data.proposedAction==="switch_language"){
+    var parsed=parseSwitch(data.actionPayload);
+    msg.showLanguagePicker=true;
+    if(parsed){
+    msg.languageSwitchMode="confirm";
+    msg.languageSwitchConfirmLang=parsed.from;
+    msg.languageSwitchPendingId=parsed.to;
+    }else{
+    msg.languageSwitchMode="picker";
+    }
+    }
+    messages.push(msg);
+    var live=overlay&&overlay.querySelector("[aria-live]");
+    if(live) live.textContent=t("fromSaga")+msg.text;
+    renderMessages();
+    })
+    .catch(function(){
+    typing=false;
+    messages.push({role:"assistant",text:"I'm having trouble connecting right now. Please try again in a moment.",isError:true});
+    renderMessages();
+    });
+    }
+    function updateSendVisible(){
+    if(!overlay)return;
+    var input=overlay.querySelector(".avatar-chat-input");
+    var send=overlay.querySelector(".avatar-chat-send-btn");
+    if(send) send.classList.toggle("is-visible",!!(input&&input.value.trim()));
+    }
+    function refreshChrome(){
+    if(!overlay)return;
+    overlay.querySelector(".cu-panel-close-btn").setAttribute("aria-label",t("close"));
+    overlay.querySelector(".cu-panel-close-btn").setAttribute("title",t("close"));
+    var input=overlay.querySelector(".avatar-chat-input");
+    input.setAttribute("placeholder",t("ask"));
+    input.setAttribute("aria-label",t("ask"));
+    overlay.querySelector(".avatar-chat-send-btn").setAttribute("aria-label",t("send"));
+    var mic=overlay.querySelector(".avatar-chat-mic");
+    if(mic){mic.setAttribute("aria-label",recActive?t("listening"):t("voice"));mic.setAttribute("title",recActive?t("listening"):t("voice"));}
+    var openBtn=document.getElementById("cu-open-saga-chat");
+    if(openBtn) openBtn.setAttribute("aria-label",t("open"));
+    }
+    function focusables(){
+    return overlay?Array.prototype.slice.call(overlay.querySelectorAll('button:not([hidden]), [href], input, select')).filter(function(el){if(el.disabled||!el.getClientRects().length)return false;if(el.classList.contains("avatar-chat-send-btn")&&!el.classList.contains("is-visible"))return false;return true;}):[];
+    }
+    function onKey(e){
+    if(e.key==="Escape"){e.preventDefault();closeChat();return;}
+    if(e.key!=="Tab")return;
+    var list=focusables();if(!list.length)return;
+    var first=list[0],last=list[list.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
+    function toggleMic(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR)return;
+    if(recActive&&rec){rec.stop();return;}
+    rec=new SR();
+    rec.lang=aiLang()==="sv"?"sv-SE":"en-GB";
+    rec.interimResults=false;
+    rec.onstart=function(){recActive=true;refreshChrome();if(overlay) overlay.querySelector(".avatar-chat-mic").setAttribute("aria-pressed","true");};
+    rec.onend=function(){recActive=false;refreshChrome();if(overlay) overlay.querySelector(".avatar-chat-mic").setAttribute("aria-pressed","false");};
+    rec.onerror=function(){recActive=false;refreshChrome();};
+    rec.onresult=function(ev){
+    var text=ev.results[0]&&ev.results[0][0]&&ev.results[0][0].transcript;
+    if(!text)return;
+    var input=overlay.querySelector(".avatar-chat-input");
+    input.value=text;updateSendVisible();input.focus();
+    };
+    rec.start();
+    }
+    function openChat(){
+    if(overlay) return;
+    opener=document.activeElement;
+    ensureGreeting();
+    overlay=document.createElement("div");
+    overlay.className="cu-saga-chat-root";
+    overlay.id="cu-saga-chat";
+    overlay.setAttribute("role","dialog");
+    overlay.setAttribute("aria-modal","true");
+    overlay.setAttribute("aria-label","Saga");
+    var bg=bgUrl?'<div class="avatar-chat-character-bg" aria-hidden="true"><img class="avatar-chat-character-bg__img" src="'+bgUrl.replace(/"/g,"")+'" alt=""></div>':"";
+    var micBtn=(window.SpeechRecognition||window.webkitSpeechRecognition)?'<button type="button" class="avatar-chat-mic" aria-pressed="false">'+MIC_ICON+"</button>":"";
+    overlay.innerHTML='<div class="avatar-chat-backdrop"></div>'+bg+'<button type="button" class="cu-panel-close-btn">'+CLOSE_ICON+'</button><div class="avatar-chat-container"><div class="avatar-chat-sheet" tabindex="-1"><div class="avatar-chat-panel"><div class="avatar-chat-messages"><div class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div></div></div><div class="avatar-chat-input-dock"><div class="avatar-chat-tts-status" hidden></div><div class="avatar-chat-input-row"><form class="avatar-chat-input-bar"><div class="avatar-chat-input-wrapper"><input class="avatar-chat-input" type="text" maxlength="2000" autocomplete="off"></div><button type="submit" class="avatar-chat-send-btn">'+SEND_ICON+"</button></form>"+micBtn+"</div></div></div></div>";
+    document.body.appendChild(overlay);
+    document.body.classList.add("cu-saga-chat-open");
+    setLauncherOpen(true);
+    if(rootEl) rootEl.setAttribute("aria-hidden","true");
+    refreshChrome();
+    renderMessages();
+    overlay.querySelector(".cu-panel-close-btn").addEventListener("click",closeChat);
+    overlay.querySelector(".avatar-chat-backdrop").addEventListener("click",closeChat);
+    overlay.querySelector(".avatar-chat-input-bar").addEventListener("submit",function(e){e.preventDefault();sendText(overlay.querySelector(".avatar-chat-input").value);});
+    overlay.querySelector(".avatar-chat-input").addEventListener("input",updateSendVisible);
+    var mic=overlay.querySelector(".avatar-chat-mic");
+    if(mic) mic.addEventListener("click",toggleMic);
+    document.addEventListener("keydown",onKey);
+    setTimeout(function(){overlay.querySelector(".cu-panel-close-btn").focus();},20);
+    }
+    function closeChat(){
+    if(!overlay)return;
+    stopTts();
+    if(recActive&&rec){try{rec.stop();}catch(e){}}
+    document.removeEventListener("keydown",onKey);
+    overlay.remove();
+    overlay=null;
+    document.body.classList.remove("cu-saga-chat-open");
+    setLauncherOpen(false);
+    if(rootEl) rootEl.removeAttribute("aria-hidden");
+    if(opener&&opener.focus) opener.focus();
+    }
+    var launcher=null;
+    function setLauncherOpen(open){
+    if(launcher) launcher.hidden=!!open;
+    }
+    function refreshLauncher(){
+    if(launcher){
+    launcher.setAttribute("aria-label",t("open"));
+    launcher.setAttribute("title",t("open"));
+    }
+    var hero=document.getElementById("cu-open-saga-chat");
+    if(hero) hero.setAttribute("aria-label",t("open"));
+    }
+    function mountLauncher(){
+    if(launcher) return launcher;
+    launcher=document.createElement("button");
+    launcher.type="button";
+    launcher.className="cu-saga-fab";
+    launcher.setAttribute("aria-haspopup","dialog");
+    launcher.setAttribute("aria-controls","cu-saga-chat");
+    launcher.innerHTML='<img src="'+portraitUrl.replace(/"/g,"")+'" alt="" width="64" height="64">';
+    document.body.appendChild(launcher);
+    launcher.addEventListener("click",openChat);
+    refreshLauncher();
+    return launcher;
+    }
+    function init(){
+    mountLauncher();
+    var btn=document.getElementById("cu-open-saga-chat");
+    if(btn){
+    btn.addEventListener("click",openChat);
+    btn.setAttribute("aria-label",t("open"));
+    }
+    document.addEventListener("cu-lang-change",function(){
+    ensureGreeting();
+    refreshChrome();
+    refreshLauncher();
+    if(overlay) renderMessages();
+    });
+    }
+    if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init);
+    else init();
+    })();
+    </script>
+
+    </div>

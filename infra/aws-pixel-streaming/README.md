@@ -85,6 +85,8 @@ terraform output session_table_name
 
 `terraform apply` also publishes the standalone landing page from `../../landing-page` to a private S3 bucket served through CloudFront. The generated `config.js` contains the broker API endpoint, so the deployed landing page does not require users to enter the API URL manually.
 
+The same CloudFront distribution serves AccessCity Web Twin at **`/web-twin`**. Build `web-twin/` first (`npm run build` there) so `web-twin/dist` exists; Terraform can then upload it to the `web-twin/` S3 prefix. Output: `terraform output web_twin_url`. Do not apply this as part of ordinary Web Twin development — only on an explicit deploy request.
+
 ## Custom Domain Cutover
 
 CloudFront custom domains need ACM certificates in `us-east-1`, even when the rest of the PoC runs in `eu-north-1`.
@@ -98,6 +100,9 @@ The safe cutover flow is:
 5. Send `landing_page_dns_target` for the final `accesscity.cu-project.eu` DNS record.
 
 See `docs/dns-cutover.md` for the current Peter email draft and DNS values.
+
+Manual Kit + speech co-location on one existing AMI, without the broker:
+`docs/manual-colocated-speech-test.md`.
 
 ## Worker AMI Checklist
 
@@ -140,6 +145,27 @@ Expected startup lines include `API client targeting ...` and `AgentService read
 
 Once verified, create a new AMI from the patched instance, update `worker_ami_id` in `terraform.tfvars`, run `terraform apply`, and start a fresh session. Existing sessions and already-running workers will not pick up the new AMI.
 
+## Anonymous chat proxy (WordPress / CU)
+
+The same HTTP API exposes `POST /chat` so public pages (the cu-project.eu WordPress prototype) can talk to Saga without embedding city-agent credentials in HTML. The Lambda reads `AI_AGENT_API_URL` / `AI_AGENT_USERNAME` / `AI_AGENT_PASSWORD` from Terraform variables and forwards only `{prompt, session_id, app_language}`.
+
+Set the secrets in `terraform.tfvars` (gitignored), then apply:
+
+```hcl
+ai_agent_api_url  = "https://accesscity.goteborg.se/api/chat"
+ai_agent_username = "..."
+ai_agent_password = "..."
+```
+
+```bash
+API_ENDPOINT="$(terraform output -raw api_endpoint)"
+curl -X POST "$API_ENDPOINT/chat" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"Hello","app_language":"en"}'
+```
+
+The WordPress page **and Web Twin** call `{api_endpoint}/chat`. Do not put `AI_AGENT_USERNAME` / `AI_AGENT_PASSWORD` in `prototype.html` or the Twin SPA. API Gateway HTTP APIs time out at 30s; the proxy uses a 28s upstream timeout. Twin session log: `web-twin/docs/AI_CHAT.md`.
+
 ## Session API
 
 After apply:
@@ -156,7 +182,7 @@ curl -X DELETE "$API_ENDPOINT/sessions/<session-id>"
 
 `GET /sessions/<session-id>` returns the DynamoDB record. Once the worker has bootstrapped successfully, the record should include `publicIp`, `signalingPort`, and `mediaPort`.
 
-When `warm_pool_enabled = true`, cleanup reconciles the warm pool every 5 minutes. During the configured weekday local-hours window it keeps `warm_pool_target_ready` spare workers warming or ready, capped by `max_concurrent_sessions - active user sessions`. `POST /sessions` first claims a ready warm worker atomically, falls back to a warming spare if one is already booting, and then triggers reconciliation so the next spare starts in the background when capacity allows. Claimed user workers are not recycled into the warm pool; cleanup terminates them after `worker_idle_timeout_minutes` unless the session is explicitly deleted earlier.
+When `warm_pool_enabled = true`, cleanup reconciles the warm pool on each run. During the configured weekday local-hours window it keeps `warm_pool_target_ready` spare workers warming or ready, capped by `max_concurrent_sessions - active user sessions`. `POST /sessions` first claims a ready warm worker atomically, falls back to a warming spare if one is already booting, and then triggers reconciliation so the next spare starts in the background when capacity allows. Claimed user workers are not recycled into the warm pool; cleanup terminates them after `worker_idle_timeout_minutes` unless the session is explicitly deleted earlier.
 
 ## First End-to-End Test
 
@@ -170,9 +196,15 @@ When `warm_pool_enabled = true`, cleanup reconciles the warm pool every 5 minute
 
 ## Cost Controls
 
+GPU workers are `g6e.xlarge`. Two previous leaks left tagged instances running for days after DynamoDB session rows disappeared (1-hour TTL, region move, or `terminating` never retried) and produced four-figure bills. Cleanup must not trust DynamoDB as the only source of truth.
+
 - GPU instances are only launched by the broker and are tagged with `Project`, `Environment`, `Workload`, and `SessionId`.
-- Cleanup runs every 5 minutes and terminates stale starting sessions, idle user workers, and warm workers outside the configured weekday schedule.
+- Cleanup runs every minute. It still terminates stale starting sessions, idle user workers, and warm workers outside the weekday schedule.
+- The same run then **describes EC2 by tag** in `aws_region`, worker fallbacks, and `worker_sweep_regions` (defaults include historical `eu-central-1` and `eu-north-1`). Any tagged worker without a live session, older than `worker_max_lifetime_minutes` (default 8 hours), or above `max_concurrent_sessions` is terminated.
+- New launches get a 3-minute grace so `RunInstances` → DynamoDB `PutItem` is not a race. After that, no live row means terminate.
+- DynamoDB session TTL is 24 hours and worker heartbeats refresh `expiresAt`. Do not rely on TTL to stop GPUs; TTL only garbage-collects rows.
 - Scheduled warm capacity is controlled by `warm_pool_enabled`, `warm_pool_target_ready`, `warm_pool_start_hour`, `warm_pool_end_hour`, and `warm_pool_timezone`.
+- CloudWatch metric `AccessCity/PixelStreaming/RunningWorkerCount` is published every run. Alarms fire when the count stays above `max_concurrent_sessions`, when cleanup errors, or when cleanup stops running. `budget_alert_emails` also subscribe to the worker-guard SNS topic (confirm the subscription email).
 - AWS Budgets is created only when `budget_alert_emails` is non-empty.
 - EBS snapshots, CloudWatch logs, public IPv4 addresses, and data transfer can still create costs even when GPU capacity is zero.
 

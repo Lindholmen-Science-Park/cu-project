@@ -281,3 +281,4 @@ web-viewer-sample-main/src/features/
 - `seat-navigation.mdc` / `seats_lookup.json` — seat SWEREF targets
 - `streaming-profiles.mdc` — dev-only extension registration
 - `osm-route-overlay.mdc` — other dev-only route drawing (OSM, not Gate)
+- `web-twin.mdc` — Twin uses the same HTTP API (not `navigation_graph.json`). Street-walk + GATE Q&A: `web-twin/docs/MAPBOX_WALK_CHROME.md`. First `/route` stitch: `web-twin/docs/WAYFINDING_LITE.md`. Indoor Helmert: `web-twin/docs/GATE_WAYFINDING_ALIGNMENT.md`.

@@ -1,7 +1,7 @@
 #usda 1.0
 (
     customLayerData = {
-        string description = "Camera layer for main_scene — VIP/main entrance cameras."
+        string description = "Camera layer for main_scene — VIP/main entrance + CCTV presets."
     }
 )
 
@@ -9,6 +9,9 @@ over "World"
 {
     def Camera "camera_vip_entrance" (
         prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV -2881.2, 2481.7, -4694.5 · WGS84 57.697886, 11.992392"
+        }
     )
     {
         float2 clippingRange = (1, 10000000)
@@ -25,6 +28,9 @@ over "World"
 
     def Camera "camera_main_entrance_exit" (
         prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV -1706.1, 2485.6, -5046.9 · WGS84 57.697917, 11.992589"
+        }
     )
     {
         float2 clippingRange = (1, 10000000)
@@ -42,6 +48,9 @@ over "World"
 
     def Camera "camera_main_entrance_entry" (
         prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV -219.0, 2484.9, -5246.4 · WGS84 57.697935, 11.992838"
+        }
     )
     {
         float2 clippingRange = (1, 10000000)
@@ -53,6 +62,160 @@ over "World"
         double3 xformOp:rotateYXZ = (-12.51417662787182, 8.3068245797119, 1.8120463322098033)
         double3 xformOp:scale = (1, 1, 1)
         double3 xformOp:translate = (-218.9878207348338, 2484.9022305772223, -5246.428058981538)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Camera "camera_cctv_01" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV -3363.6, 2877.1, -3222.9 · WGS84 57.699534, 11.987102 · yaw 274.2 pitch -22.1"
+            string deviceSerial = "E8272521A2E5"
+            string publicCameraId = "cctv-01"
+            string sourceReference = "axis-e8272521a2e5"
+        }
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 16
+        float focusDistance = 400
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+        double3 xformOp:rotateYXZ = (-22.1, 274.2, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-3363.6, 2877.1, -3222.9)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Camera "camera_cctv_02" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV 1975.3, 2773.6, 5733.2 · WGS84 57.698729, 11.987998 · yaw 68.3 pitch -30.7"
+            string deviceSerial = "E8272521AB46"
+            string publicCameraId = "cctv-02"
+            string sourceReference = "axis-e8272521ab46"
+        }
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 12
+        float focusDistance = 400
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+        double3 xformOp:rotateYXZ = (-30.7, 68.3, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (1975.3, 2773.6, 5733.2)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Camera "camera_cctv_03" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV -4084.1, 2663.5, 872.7 · WGS84 57.699166, 11.986982 · yaw -13.1 pitch -22.0"
+            string deviceSerial = "E8272521BCA7"
+            string publicCameraId = "cctv-03"
+            string sourceReference = "axis-e8272521bca7"
+        }
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 8
+        float focusDistance = 400
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+        double3 xformOp:rotateYXZ = (-22, -13.1, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-4084.1, 2663.5, 872.7)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Camera "camera_cctv_04" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV -2707.0, 2932.7, 5027.7 · WGS84 57.698793, 11.987213 · yaw 10.9 pitch -24.1"
+            string deviceSerial = "E8272521C306"
+            string publicCameraId = "cctv-04"
+            string sourceReference = "axis-e8272521c306"
+        }
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 10
+        float focusDistance = 400
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+        double3 xformOp:rotateYXZ = (-24.1, 10.9, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (-2707, 2932.7, 5027.7)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Camera "camera_cctv_05" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV 4801.6, 2816.6, 3256.1 · WGS84 57.698952, 11.988472 · yaw -239.9 pitch -31.1"
+            string deviceSerial = "E8272521FEA2"
+            string publicCameraId = "cctv-05"
+            string sourceReference = "axis-e8272521fea2"
+        }
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 12
+        float focusDistance = 400
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+        double3 xformOp:rotateYXZ = (-31.1, -239.9, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4801.6, 2816.6, 3256.1)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Camera "camera_cctv_06" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV 2953.8, 2978.1, -3867.3 · WGS84 57.699591, 11.988162 · yaw -269.0 pitch -35.2"
+            string deviceSerial = "E82725219BB4"
+            string publicCameraId = "cctv-06"
+            string sourceReference = "axis-e82725219bb4"
+        }
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 12
+        float focusDistance = 400
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+        double3 xformOp:rotateYXZ = (-35.2, -269, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (2953.8, 2978.1, -3867.3)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
+    }
+
+    def Camera "camera_cctv_07" (
+        prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
+        customData = {
+            string description = "OV 4150.5, 2747.7, -1544.0 · WGS84 57.699383, 11.988363 · yaw -202.8 pitch -12.5"
+            string deviceSerial = "E82725219E6A"
+            string publicCameraId = "cctv-07"
+            string sourceReference = "axis-e82725219e6a"
+        }
+    )
+    {
+        float2 clippingRange = (1, 10000000)
+        float exposure:responsivity = 1.1026709
+        float exposure:time = 0.02
+        float focalLength = 10
+        float focusDistance = 400
+        custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -400)
+        double3 xformOp:rotateYXZ = (-12.5, -202.8, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (4150.5, 2747.7, -1544)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
     }
 }

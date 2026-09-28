@@ -56,6 +56,7 @@ data "aws_iam_policy_document" "broker_lambda" {
       "dynamodb:Query",
       "dynamodb:Scan",
       "dynamodb:UpdateItem",
+      "dynamodb:DeleteItem",
     ]
     resources = [
       aws_dynamodb_table.sessions.arn,
@@ -105,6 +106,8 @@ data "aws_iam_policy_document" "cleanup_lambda" {
 
   statement {
     actions = [
+      "dynamodb:DeleteItem",
+      "dynamodb:GetItem",
       "dynamodb:PutItem",
       "dynamodb:Scan",
       "dynamodb:UpdateItem",
@@ -126,6 +129,16 @@ data "aws_iam_policy_document" "cleanup_lambda" {
   statement {
     actions   = ["iam:PassRole"]
     resources = [aws_iam_role.worker.arn]
+  }
+
+  statement {
+    actions   = ["cloudwatch:PutMetricData"]
+    resources = ["*"]
+  }
+
+  statement {
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.worker_guard.arn]
   }
 }
 

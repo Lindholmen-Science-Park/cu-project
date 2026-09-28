@@ -1,27 +1,51 @@
 import seatsLookupJson from '../data/seats_lookup.json';
+import seatOrientJson from './data/seat_orient.json';
 
 import { parseSeatId, seatIdFromQuery, type SeatQuery } from './seatHierarchy';
 
 const CM_TO_M = 0.01;
 
+/** `/World/Skandinavium` `xformOp:rotateXYZ` Y in `main_scene.usda`. */
+export const SKANDINAVIUM_YAW_DEG = -82.43871;
+/** `generate_instancer.py` `ROTATION_OFFSET` — chair local +Z faces the aisle after this. */
+const CHAIR_YAW_OFFSET_DEG = 180;
+
 export type SeatWorldM = { x: number; y: number; z: number };
+
+export type SeatFamily = 'orange' | 'white';
 
 export type SeatRecord = SeatWorldM & {
   id: string;
   section: string;
+  yawDeg: number;
+  family: SeatFamily;
 };
 
 const LOOKUP = seatsLookupJson as unknown as Record<string, [number, number, number]>;
+const ORIENT = seatOrientJson as unknown as Record<string, [number, SeatFamily]>;
 
 function toMeters(xyz: [number, number, number]): SeatWorldM {
   return { x: xyz[0] * CM_TO_M, y: xyz[1] * CM_TO_M, z: xyz[2] * CM_TO_M };
+}
+
+/** World Y-up yaw for InstancedMesh (baked Rx -90 chair + Skandinavium yaw). */
+export function chairWorldYawRad(cadYawDeg: number): number {
+  return ((SKANDINAVIUM_YAW_DEG + cadYawDeg + CHAIR_YAW_OFFSET_DEG) * Math.PI) / 180;
 }
 
 export const SEAT_RECORDS: readonly SeatRecord[] = Object.freeze(
   Object.entries(LOOKUP).map(([id, xyz]) => {
     const query = parseSeatId(id);
     const m = toMeters(xyz);
-    return { id, section: query?.section ?? id, ...m };
+    const orient = ORIENT[id];
+    const family: SeatFamily = orient?.[1] === 'white' ? 'white' : 'orange';
+    return {
+      id,
+      section: query?.section ?? id,
+      yawDeg: orient?.[0] ?? 0,
+      family,
+      ...m,
+    };
   }),
 );
 

@@ -68,6 +68,8 @@ Do **not** measure success by Omniverse visual fidelity.
 | Indoor default | **Venue schematic** (SVG + pins + path) | Stadium without NavMesh runtime |
 | Immersive media | Three.js equirect **360** + Omnitone **FOA** spatial audio + videobook | Already browser-native in research viewer |
 | Immersive 3D rooms (stretch) | Gaussian splat / glTF / later Cesium 3D Tiles | Opt-in per CMS placement — not continuous stadium render |
+
+**Shipped indoor (2026-09, `DEV-LIGHTWEIGHT`):** Venue mode default is a Three.js **CU chair InstancedMesh + extracted arena shell**, not SVG. Schematic remains **Venue map**. Gaussian splat was tried (Kit RTX stills) and rejected as the wow path. Session log: `web-twin/docs/ARENA_MESH_EXTRACT.md`. The table above is the original brief — do not treat “indoor = SVG only” or “splat rooms” as current Venue behaviour.
 | Navigation | Browser-side outdoor directions + indoor graph / schematic routing (+ optional Gate AI) | Replaces NavMesh “good enough” |
 | App state | Web Twin SSOT (`WebTwinState`); **optional** sync of event id / bookmarks / prefs with OV via share links | No Kit `WorldStateSyncService` |
 | Hosting | AWS S3 prefix `web-twin/` on the landing-page bucket; CloudFront path **`/web-twin*`** | Same origin as the landing page; Vite `base` `/web-twin/` in production builds |
@@ -161,7 +163,7 @@ Use the **same services** as research where possible. Exact URLs/tokens live in 
 | **Nominatim** | Reverse geocode (optional) | `https://nominatim.openstreetmap.org/reverse` |
 | **Overpass** | OSM POIs | `https://overpass-api.de/api/interpreter` |
 | **Media** | Signed https media from CMS | No Nucleus; browser plays https only |
-| **TTS** | Browser `speechSynthesis` | No cloud key |
+| **CCTV MQTT** | Live Axis tracker feed (read) | `GET https://2rnjtxuvhj.execute-api.eu-central-1.amazonaws.com/events` — no auth. Query/payload contract: [`infra/cctv-mqtt-bridge/docs/EVENTS_API.md`](infra/cctv-mqtt-bridge/docs/EVENTS_API.md). Ingest stays token-gated. |
 
 **CMS contract (important):**
 
@@ -219,6 +221,8 @@ Keep these as **plugins of the same SPA**, not separate apps:
 
 ## 8. Implementation phases
 
+Open work (checkboxes, lift sources, order): `web-twin/docs/TODO.md`.
+
 ### Phase 0 — Product spine
 
 - Vite + React + TS SPA in `web-twin/`
@@ -229,7 +233,9 @@ Keep these as **plugins of the same SPA**, not separate apps:
 
 **Exit criteria:** empty map loads; prefs persist; env documented in `.env.example`; `/web-twin/` is wired in `infra/aws-pixel-streaming`.
 
-### Phase 1 — CMS + venue parity *(current)*
+Session log (10 Sep bootstrap): `web-twin/docs/FOUNDING_PHASE1.md`.
+
+### Phase 1 — CMS + venue parity *(shipped 10 Sep)*
 
 - `GET /events` + `GET /events/{id}`; event picker; persist selection
 - Normalize/merge CMS rows for UI (toilet, quiet, exit, kiosk, ticket, elevator, rich media)
@@ -239,22 +245,24 @@ Keep these as **plugins of the same SPA**, not separate apps:
 **Exit criteria (first demo path):**  
 **Select CMS event → see toilet/quiet pins on venue + map → open one spatial or 360 media → share prefs link** — zero Kit.
 
-Local loop notes: Vite proxies CMS (`/cms-api`) and media (`/media-proxy`) because execute-api / CloudFront media lack localhost CORS. Share uses the same AWS broker as CU (`VITE_SHARE_API_ENDPOINT`).
+Local loop notes: Vite proxies CMS (`/cms-api`) and media (`/media-proxy`) because execute-api / CloudFront media lack localhost CORS. Share uses the same AWS broker as CU (`VITE_SHARE_API_ENDPOINT`). Session log (filters, toilet titles, map QoL, handshake U-turns): `web-twin/docs/FOUNDING_PHASE1.md`.
 
-### Phase 2 — Wayfinding lite
+### Phase 2 — Wayfinding lite *(started 2026-09-10)*
 
-- Outdoor: Mapbox Directions / OSRM / Gate AI
-- Indoor: authored or exported venue graph + floor picker + SVG path
-- Seat find: section/row/seat → highlight + path (no 3D auto-walk)
-- Bookmarks + share merge (ignore OV-only world keys)
+- Outdoor: Mapbox Directions walking to the Scandinavium door (not through the bowl)
+- Indoor: GATE node map over HTTP (first `/route` stitch; later `/shortest-path` + Helmert on the 3D bowl — `web-twin-venue-bowl.mdc`)
+- Seat find: section/row/seat → highlight + path (3D follow is bowl, not SVG auto-walk)
+- Bookmarks + share merge (ignore OV-only world keys) — **still a gap** (`web-twin/docs/TODO.md` §1)
 
 **Exit criteria:** outdoor A→B and indoor seat path both explainable in UI (distance/time optional).
 
-### Phase 3 — Immersion + open data
+Session logs: `web-twin/docs/WAYFINDING_LITE.md` (map Get directions), `web-twin/docs/GATE_WAYFINDING_ALIGNMENT.md` (bowl alignment).
+
+### Phase 3 — Immersion + open data *(AI shipped 12–13 Sep; layers/globe/FOA still open)*
 
 - Globe mode (Cesium) enter/exit
 - Live layers: WAQI, GBFS, Västtrafik lists/markers, Göteborg events
-- AI guide panel + TTS
+- AI guide panel + TTS — **started 2026-09-12, AWS path 13 Sep**: hamburger guide card; `{prompt, session_id, app_language}` on broker `POST /chat` (same execute-api as shares / WordPress). First cut wrongly defaulted local to Vite `/ai-chat`. Session log: `web-twin/docs/AI_CHAT.md`
 - Optional: one foyer Gaussian splat spike
 
 **Exit criteria:** at least two live open-data layers + AI chat usable on Map mode.
@@ -326,6 +334,7 @@ web-twin/
     styles/
   docs/
     LIGHTWEIGHT_WEB_TWIN.md   # pointer to repo-root brief
+    TODO.md                   # remaining implementation backlog
 ```
 
 The canonical brief stays at repo-root `LIGHTWEIGHT_WEB_TWIN.md`.
@@ -351,7 +360,7 @@ The canonical brief stays at repo-root `LIGHTWEIGHT_WEB_TWIN.md`.
 1. Web Twin is a **separate product**, not only a stream fallback.  
 2. It lives in **this repository** (`web-twin/`), not a second Git repo.  
 3. Omniverse CU and Web Twin **handshake**: overlapping prefs, share bundles, CMS ids, and deep-links must work on both sides. They may be used together (second tab, PiP).  
-4. Default outdoor = **Mapbox**; globe = **Cesium**; indoor default = **schematic**; splat/3D = **opt-in rooms**.  
+4. Default outdoor = **Mapbox**; globe = **Cesium**; indoor default = **schematic**; splat/3D = **opt-in rooms**. *(Shipped 2026-09: Venue default is CU chair+shell Three.js; schematic stays Venue map. Splat is not the wow path — `web-twin/docs/ARENA_MESH_EXTRACT.md`.)*  
 5. Success = **task parity**, not pixel twin parity.  
 6. Shared **CMS / Share / AI / open data**; no Kit/Nucleus runtime.  
 7. Public hosting = **same AWS landing-page CloudFront**, route **`/web-twin`**.  
@@ -368,4 +377,4 @@ The canonical brief stays at repo-root `LIGHTWEIGHT_WEB_TWIN.md`.
 
 ---
 
-Handshake invariants: `.cursor/rules/topics/web-twin.mdc`. This file remains the product brief.
+Handshake invariants: `.cursor/rules/topics/web-twin.mdc`. Remaining implementation: `web-twin/docs/TODO.md`. This file remains the product brief.

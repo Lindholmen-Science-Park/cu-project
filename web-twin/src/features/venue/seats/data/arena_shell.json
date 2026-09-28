@@ -1,0 +1,189 @@
+{
+  "source": "kit-app-template-main/source/data/nucleus/skandinavium",
+  "frame": "Y-up metres (/World/Skandinavium translate + yaw)",
+  "bin": "public/venue/arena_shell.bin",
+  "groups": [
+    {
+      "id": "railing",
+      "vertexCount": 231735,
+      "triangleCount": 437887,
+      "bounds": {
+        "min": [
+          -51.634,
+          21.286,
+          -69.896
+        ],
+        "max": [
+          56.721,
+          43.118,
+          54.103
+        ]
+      }
+    },
+    {
+      "id": "linoleum",
+      "vertexCount": 25866,
+      "triangleCount": 29857,
+      "bounds": {
+        "min": [
+          -51.691,
+          21.267,
+          -69.68
+        ],
+        "max": [
+          59.543,
+          42.018,
+          63.269
+        ]
+      }
+    },
+    {
+      "id": "concrete",
+      "vertexCount": 182122,
+      "triangleCount": 254977,
+      "bounds": {
+        "min": [
+          -55.298,
+          19.118,
+          -81.071
+        ],
+        "max": [
+          60.023,
+          48.795,
+          105.31
+        ]
+      }
+    },
+    {
+      "id": "corridor",
+      "vertexCount": 24768,
+      "triangleCount": 33906,
+      "bounds": {
+        "min": [
+          -51.706,
+          17.318,
+          -73.53
+        ],
+        "max": [
+          60.288,
+          39.297,
+          104.636
+        ]
+      }
+    },
+    {
+      "id": "wall",
+      "vertexCount": 377542,
+      "triangleCount": 718516,
+      "bounds": {
+        "min": [
+          -52.006,
+          17.218,
+          -73.688
+        ],
+        "max": [
+          62.167,
+          48.528,
+          71.368
+        ]
+      }
+    },
+    {
+      "id": "floor",
+      "vertexCount": 490,
+      "triangleCount": 699,
+      "bounds": {
+        "min": [
+          -31.567,
+          20.268,
+          -44.26
+        ],
+        "max": [
+          29.521,
+          35.402,
+          49.394
+        ]
+      }
+    },
+    {
+      "id": "mat",
+      "vertexCount": 3154,
+      "triangleCount": 5938,
+      "bounds": {
+        "min": [
+          -33.336,
+          28.768,
+          -49.51
+        ],
+        "max": [
+          25.857,
+          35.702,
+          -32.129
+        ]
+      }
+    },
+    {
+      "id": "ceiling",
+      "vertexCount": 10259,
+      "triangleCount": 15228,
+      "bounds": {
+        "min": [
+          -51.386,
+          18.918,
+          -69.919
+        ],
+        "max": [
+          59.888,
+          41.708,
+          57.896
+        ]
+      }
+    },
+    {
+      "id": "carpet",
+      "vertexCount": 1399,
+      "triangleCount": 2068,
+      "bounds": {
+        "min": [
+          -46.955,
+          22.318,
+          -67.932
+        ],
+        "max": [
+          56.285,
+          31.718,
+          6.216
+        ]
+      }
+    },
+    {
+      "id": "metal",
+      "vertexCount": 312,
+      "triangleCount": 458,
+      "bounds": {
+        "min": [
+          -23.909,
+          19.218,
+          -37.112
+        ],
+        "max": [
+          55.59,
+          23.378,
+          54.009
+        ]
+      }
+    }
+  ],
+  "bounds": {
+    "min": [
+      -55.298,
+      17.218,
+      -81.071
+    ],
+    "max": [
+      62.167,
+      48.795,
+      105.31
+    ]
+  }
+}

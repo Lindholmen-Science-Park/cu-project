@@ -18,8 +18,8 @@ import {
   POI_SOURCE_ID,
   syncPoiMarkers,
 } from './poiMapSource';
-import { clearRouteLine, fitMapToRoute } from '../navigation/routeMapSource';
-import { attachRouteTrail } from '../navigation/routeTrail';
+import { clearRouteLine, fitMapToRoute, setRouteLine } from '../navigation/routeMapSource';
+import { attachRouteEnd } from '../navigation/routeTrail';
 import type { PlayerPose, WalkingRoute } from '../navigation/routeTypes';
 
 type MapViewProps = {
@@ -118,7 +118,7 @@ export function MapView({
   const fittedRouteIdRef = useRef<string | null>(null);
   const routeRef = useRef(route);
   routeRef.current = route;
-  const trailDetachRef = useRef<(() => void) | null>(null);
+  const destDetachRef = useRef<(() => void) | null>(null);
   const [mapEpoch, setMapEpoch] = useState(0);
 
   if (!walkActiveRef.current) {
@@ -427,23 +427,6 @@ export function MapView({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return undefined;
-
-    const paint = () => {
-      if (!map.isStyleLoaded()) return;
-      clearRouteLine(map);
-    };
-
-    const cancelReady = whenMapReady(map, paint);
-    map.on('style.load', paint);
-    return () => {
-      cancelReady();
-      map.off('style.load', paint);
-    };
-  }, [env.mapboxToken, prefs.theme, mapEpoch]);
-
-  useEffect(() => {
-    const map = mapRef.current;
     if (!map || !route || camera !== 'city' || !interactive) {
       if (!route || camera !== 'city') fittedRouteIdRef.current = null;
       return undefined;
@@ -464,22 +447,29 @@ export function MapView({
 
   useEffect(() => {
     const map = mapRef.current;
-    const dropTrail = () => {
-      trailDetachRef.current?.();
-      trailDetachRef.current = null;
+    const dropDest = () => {
+      destDetachRef.current?.();
+      destDetachRef.current = null;
     };
     if (!map || !showRoute || !route || route.coordinates.length < 2) {
-      dropTrail();
+      if (map) clearRouteLine(map);
+      dropDest();
       return undefined;
     }
-    const attach = () => {
-      dropTrail();
-      trailDetachRef.current = attachRouteTrail(map, route.coordinates);
+    dropDest();
+    const paint = () => {
+      setRouteLine(map, route.coordinates);
+      if (!destDetachRef.current) destDetachRef.current = attachRouteEnd(map, route.coordinates);
     };
-    const cancelReady = whenMapReady(map, attach);
+    const cancelReady = whenMapReady(map, paint);
+    map.on('style.load', paint);
+    map.on('idle', paint);
     return () => {
       cancelReady();
-      dropTrail();
+      map.off('style.load', paint);
+      map.off('idle', paint);
+      clearRouteLine(map);
+      dropDest();
     };
   }, [route, showRoute, env.mapboxToken, prefs.theme, mapEpoch]);
 

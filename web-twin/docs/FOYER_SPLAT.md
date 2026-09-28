@@ -2,6 +2,8 @@
 
 Visual layer only. Seat IDs stay in `seats_lookup.json`. No WASD. No NuRec in Composer (`platform-restrictions.mdc`). Capture is Kit **RTX screenshots + known camera poses**; train in the CUDA splat lab (no graphics interop).
 
+**Outcome (2026-09-11).** RTX stills from this pipeline did not read as Scandinavium. Splat is **not** the indoor wow path — instanced CU chairs + extracted arena shell are. Keep this overlay optional. Log: [`ARENA_MESH_EXTRACT.md`](./ARENA_MESH_EXTRACT.md). First capture landed in streaming `.kit` / `startstream.bat`; that was rolled back. Use this separate overlay only.
+
 **CU is not modified.** Do not add this overlay to `younite.usd_viewer_streaming_*.kit`, Composer `.kit`, `startstream.bat`, or `web-viewer-sample-main`. Handshake is CU → Web Twin. This capture is a **separate setup** under `web-twin/kit-capture/`.
 
 ## 1. Capture (separate Kit overlay)

@@ -13,6 +13,11 @@ output "landing_page_url" {
   value       = local.landing_page_public_url
 }
 
+output "web_twin_url" {
+  description = "CloudFront URL for AccessCity Web Twin on the landing-page distribution (/web-twin)."
+  value       = "${local.landing_page_public_url}/web-twin/"
+}
+
 output "viewer_url" {
   description = "CloudFront URL for the hosted Omniverse WebRTC viewer."
   value       = local.viewer_public_url

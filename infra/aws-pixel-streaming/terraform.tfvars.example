@@ -30,3 +30,12 @@ allowed_ssh_cidrs    = []
 
 monthly_budget_limit_usd = "500"
 budget_alert_emails      = ["aki.kossi@younite.ai"]
+
+# Hard GPU cost guard. Cleanup sweeps tagged EC2 workers even if DynamoDB rows are gone.
+# worker_max_lifetime_minutes = 480
+# worker_sweep_regions        = ["eu-central-1", "eu-north-1"]
+
+# Anonymous WordPress/CU chat proxy (POST /chat). Secrets stay in Lambda, not in HTML.
+# ai_agent_api_url  = "https://accesscity.goteborg.se/api/chat"
+# ai_agent_username = ""
+# ai_agent_password = ""

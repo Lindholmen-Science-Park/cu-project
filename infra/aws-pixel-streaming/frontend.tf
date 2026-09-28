@@ -35,6 +35,14 @@ resource "aws_cloudfront_origin_access_control" "landing_page" {
   signing_protocol                  = "sigv4"
 }
 
+resource "aws_cloudfront_function" "web_twin_spa" {
+  name    = "${local.name_prefix}-web-twin-spa"
+  runtime = "cloudfront-js-2.0"
+  comment = "Rewrite /web-twin and /web-twin/ to the Web Twin SPA index"
+  publish = true
+  code    = file("${path.module}/cloudfront/web-twin-spa.js")
+}
+
 resource "aws_cloudfront_distribution" "landing_page" {
   enabled             = true
   comment             = "${local.name_prefix} landing page"
@@ -65,6 +73,32 @@ resource "aws_cloudfront_distribution" "landing_page" {
       cookies {
         forward = "none"
       }
+    }
+  }
+
+  ordered_cache_behavior {
+    path_pattern     = "/web-twin*"
+    allowed_methods  = ["GET", "HEAD", "OPTIONS"]
+    cached_methods   = ["GET", "HEAD"]
+    target_origin_id = "landing-page-s3"
+
+    viewer_protocol_policy = "redirect-to-https"
+    compress               = true
+    min_ttl                = 0
+    default_ttl            = 0
+    max_ttl                = 0
+
+    forwarded_values {
+      query_string = true
+
+      cookies {
+        forward = "none"
+      }
+    }
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.web_twin_spa.arn
     }
   }
 
@@ -186,6 +220,36 @@ resource "aws_s3_object" "landing_page_assets" {
   etag         = filemd5(each.value.source)
 }
 
+locals {
+  web_twin_dist_dir   = "${path.module}/../../web-twin/dist"
+  web_twin_dist_files = try(fileset(local.web_twin_dist_dir, "**/*"), toset([]))
+}
+
+resource "aws_s3_object" "web_twin" {
+  for_each = local.web_twin_dist_files
+
+  bucket = aws_s3_bucket.landing_page.id
+  key    = "web-twin/${each.value}"
+  source = "${local.web_twin_dist_dir}/${each.value}"
+  etag   = filemd5("${local.web_twin_dist_dir}/${each.value}")
+  content_type = lookup({
+    css   = "text/css; charset=utf-8"
+    gif   = "image/gif"
+    html  = "text/html; charset=utf-8"
+    jpeg  = "image/jpeg"
+    jpg   = "image/jpeg"
+    js    = "text/javascript; charset=utf-8"
+    json  = "application/json"
+    map   = "application/json"
+    png   = "image/png"
+    svg   = "image/svg+xml"
+    wasm  = "application/wasm"
+    webp  = "image/webp"
+    woff  = "font/woff"
+    woff2 = "font/woff2"
+  }, lower(regex("[^.]+$", each.value)), "application/octet-stream")
+}
+
 resource "aws_s3_bucket" "viewer" {
   bucket_prefix = local.s3_viewer_bucket_prefix
 
@@ -241,10 +305,12 @@ resource "aws_cloudfront_distribution" "viewer" {
     origin_id   = "signaling-placeholder"
 
     custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "http-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
+      http_port                = 80
+      https_port               = 443
+      origin_protocol_policy   = "http-only"
+      origin_ssl_protocols     = ["TLSv1.2"]
+      origin_read_timeout      = 60
+      origin_keepalive_timeout = 5
     }
   }
 
@@ -271,6 +337,34 @@ resource "aws_cloudfront_distribution" "viewer" {
   ordered_cache_behavior {
     path_pattern     = "/signaling*"
     allowed_methods  = ["GET", "HEAD", "OPTIONS"]
+    cached_methods   = ["GET", "HEAD"]
+    target_origin_id = "signaling-placeholder"
+
+    viewer_protocol_policy = "https-only"
+    compress               = false
+    min_ttl                = 0
+    default_ttl            = 0
+    max_ttl                = 0
+
+    forwarded_values {
+      query_string = true
+      headers      = ["*"]
+
+      cookies {
+        forward = "none"
+      }
+    }
+
+    lambda_function_association {
+      event_type   = "origin-request"
+      lambda_arn   = aws_lambda_function.signaling_edge.qualified_arn
+      include_body = false
+    }
+  }
+
+  ordered_cache_behavior {
+    path_pattern     = "/speech/v1*"
+    allowed_methods  = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
     cached_methods   = ["GET", "HEAD"]
     target_origin_id = "signaling-placeholder"
 

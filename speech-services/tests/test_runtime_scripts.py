@@ -12,6 +12,8 @@ from tts.chatterbox_models import required_chatterbox_model_files
 
 
 def test_chatterbox_runtime_uses_pinned_github_v3_source() -> None:
+    override = Path("requirements/tts-chatterbox.overrides.txt").read_text(encoding="utf-8")
+    assert "resemble-perth @ git+https://github.com/resemble-ai/Perth.git@ce86c49d029f42272c1902eccb675556b9ed2330" in override
     requirements = Path("requirements/tts-chatterbox.lock.txt")
     text = requirements.read_text(encoding="utf-8")
 
@@ -19,6 +21,16 @@ def test_chatterbox_runtime_uses_pinned_github_v3_source() -> None:
         "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@65b18437192794391a0308a8f705b1e33e633948"
     ) in text
     assert "chatterbox-tts==0.1.7" not in text
+
+
+def test_colocated_env_example_stays_loopback_cuda() -> None:
+    text = Path("config/speech.colocated.env.example").read_text(encoding="utf-8")
+
+    assert "SPEECH_HOST=127.0.0.1" in text
+    assert "SPEECH_PORT=8088" in text
+    assert "SPEECH_ASR_WHISPER_DEVICE=cuda" in text
+    assert "SPEECH_TTS_CHATTERBOX_DEVICE=cuda" in text
+    assert "0.0.0.0" not in text
 
 
 def test_default_local_stack_uses_whisper_chatterbox_and_gateway() -> None:

@@ -10,7 +10,7 @@ Keep the default until fallback worker infrastructure is ready:
 enable_multi_region_workers = false
 ```
 
-When enabled, the primary region is tried first, followed by `worker_region_fallbacks` in order. Launch failures caused by EC2 capacity or account quota are logged and retried in the next configured region.
+When enabled, the primary region is tried first, followed by `worker_region_fallbacks` in order. Launch failures caused by EC2 capacity or account quota are logged and retried in the next configured region. The same ordered list is used for user sessions (broker) and scheduled warm-pool launches (cleanup).
 
 ## Fallback Region Requirements
 

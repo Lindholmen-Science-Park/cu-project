@@ -18,7 +18,7 @@ import {
   type CmsEventListItem,
 } from '../../services/cmsCatalog';
 import { fetchCmsEvent, fetchCmsEventCatalog, resolvePinMediaUrl } from '../../services/cmsClient';
-import { cuSagaEntranceAnchor, parseCmsEntranceAnchor, type EntranceAnchor } from '../../services/cmsEntrance';
+import { cuFirstPersonEntranceAnchor, parseCmsEntranceAnchor, type EntranceAnchor } from '../../services/cmsEntrance';
 import { parseCmsEventRows, type CmsPin } from '../../services/cmsRows';
 import { resolveCmsLocalizedString } from '../../services/cmsLocalized';
 
@@ -43,7 +43,7 @@ export function CmsProvider({ children }: { children: ReactNode }) {
   const { prefs, setSelectedCmsEventId } = usePrefs();
   const [catalog, setCatalog] = useState<CmsEventListItem[]>([]);
   const [pins, setPins] = useState<CmsPin[]>([]);
-  const [entrance, setEntrance] = useState<EntranceAnchor>(cuSagaEntranceAnchor);
+  const [entrance, setEntrance] = useState<EntranceAnchor>(cuFirstPersonEntranceAnchor);
   const [status, setStatus] = useState<CmsStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -54,7 +54,7 @@ export function CmsProvider({ children }: { children: ReactNode }) {
     if (!env.cmsApiBaseUrl) {
       setCatalog([]);
       setPins([]);
-      setEntrance(cuSagaEntranceAnchor());
+      setEntrance(cuFirstPersonEntranceAnchor());
       setStatus('idle');
       return undefined;
     }
@@ -76,7 +76,7 @@ export function CmsProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setCatalog([]);
         setPins([]);
-        setEntrance(cuSagaEntranceAnchor());
+        setEntrance(cuFirstPersonEntranceAnchor());
         setStatus('error');
         setErrorMessage(err instanceof Error ? err.message : 'CMS');
       });
@@ -88,7 +88,7 @@ export function CmsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!env.cmsApiBaseUrl || !selectedEventId) {
       setPins([]);
-      setEntrance(cuSagaEntranceAnchor());
+      setEntrance(cuFirstPersonEntranceAnchor());
       return;
     }
     let cancelled = false;
@@ -112,7 +112,7 @@ export function CmsProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (!cancelled) {
           setPins([]);
-          setEntrance(cuSagaEntranceAnchor());
+          setEntrance(cuFirstPersonEntranceAnchor());
         }
       });
     return () => {

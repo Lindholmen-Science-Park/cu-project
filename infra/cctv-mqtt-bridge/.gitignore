@@ -1,0 +1,15 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+ansible/secrets.yml
+ansible/inventory.ini
+ansible/windows.env
+generated.env
+dist/

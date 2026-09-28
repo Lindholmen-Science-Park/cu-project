@@ -11,10 +11,14 @@
     "modeVenue": "Venue",
     "enterVenue": "Enter venue map",
     "modeThirdPerson": "3rd person",
-    "enterThirdPerson": "Enter 3rd person view"
+    "enterThirdPerson": "Enter 3rd person view",
+    "enterWalk": "Enter walking view"
   },
   "common": {
-    "labelInName": "{{visible}}, {{name}}"
+    "labelInName": "{{visible}}, {{name}}",
+    "listen": "Listen",
+    "stopListening": "Stop listening",
+    "send": "Send"
   },
   "controls": {
     "openControls": "Open controls",
@@ -73,7 +77,24 @@
   "venue": {
     "label": "Venue map",
     "zoomIn": "Zoom in",
-    "zoomOut": "Zoom out"
+    "zoomOut": "Zoom out",
+    "mapContent": "Venue map content",
+    "pois": "Places",
+    "cameras": "Cameras",
+    "cameraLabel": "Camera {{id}}",
+    "closeCamera": "Close camera details",
+    "cameraOnline": "Recent data available",
+    "cameraNoRecentData": "No recent data",
+    "cameraSummary": "{{people}} people · {{vehicles}} vehicles · {{sound}} dB",
+    "sensorMetric": "Sensor metric shown on map",
+    "crowdDensity": "Crowd density",
+    "soundLevel": "Sound level",
+    "low": "Low",
+    "high": "High",
+    "peopleObserved_one": "{{count}} person observed",
+    "peopleObserved_other": "{{count}} people observed",
+    "liveEstimateNote": "Live camera estimates. Areas may overlap; this is not a forecast.",
+    "level": { "none": "No data", "low": "Low", "medium": "Medium", "high": "High" }
   },
   "cms": {
     "event": "Event",
@@ -156,10 +177,80 @@
     "poiRouteUnreachable": "No walking route could be found to this location.",
     "toiletMinAway": "{{count}} min away",
     "toiletSecAway": "{{count}} sec away",
+    "routeDistanceEta": "{{meters}} m · {{eta}}",
     "directionsBack": "Back",
     "directionsCurrentPosition": "Current position",
     "directionsStartNavigation": "Start navigation",
     "arrived": "You have arrived!"
+  },
+  "debug": {
+    "gate": {
+      "title": "GATE pose",
+      "show": "Show",
+      "hide": "Hide",
+      "you": "You now",
+      "expects": "What GATE used",
+      "lonLat": "Lon, lat",
+      "usdXz": "USD X, Z (cm)",
+      "worldY": "USD Y",
+      "wouldSendZ": "Would send z",
+      "requestStart": "Request start",
+      "requestDest": "Request dest",
+      "snapStart": "Snap start",
+      "snapDest": "Snap dest",
+      "drawSource": "Drawn from",
+      "drawShortest": "shortest-path (viewer)",
+      "drawRoute": "/route fallback",
+      "nodes": "GATE nodes",
+      "pathFirst": "Path first z",
+      "pathLast": "Path last z",
+      "pathRange": "Path z range",
+      "startJump": "Y vs GATE start",
+      "startJumpValue": "{{cm}} cm (player − GATE first)",
+      "destGap": "Dest ΔXZ",
+      "heading": "Heading",
+      "headingValue": "twin {{twin}}° · path {{path}}° · Δ {{delta}}°",
+      "calib": "Calibrate path",
+      "calibHint": "Lemon path updates as you twist. Copy the numbers when a heading looks right.",
+      "graphShow": "Show GATE node map",
+      "graphLegend": "GATE edge colours",
+      "graphHint": "Node map draws on top of the arena. Lemon = nearest, cyan = walk start, orange = dest. First person shows nearby nodes.",
+      "nearest": "Nearest node",
+      "legend": {
+        "rows": "Seat rows",
+        "stairs": "Stairs / elevator",
+        "roads": "Roads",
+        "enrichment": "Enrichment links",
+        "entrance": "Entrances"
+      },
+      "model": "GATE graph",
+      "modelEnriched": "Enriched topology (stadium + outside roads)",
+      "modelOriginal": "Original zones / nodes / edges",
+      "pivot": "Rotate around",
+      "pivotStart": "Path start",
+      "pivotVenue": "Venue centre",
+      "pivotOrigin": "Georef origin",
+      "yaw": "Yaw (clockwise)",
+      "east": "East",
+      "north": "North",
+      "liftY": "Lift Y",
+      "reset": "Reset",
+      "copy": "Copy numbers",
+      "copied": "Copied",
+      "copyFailed": "Copy failed",
+      "noRoute": "Plan a venue route to see GATE’s start and dest.",
+      "noSnap": "No snap",
+      "level": "level",
+      "floor": {
+        "basement": "basement",
+        "exterior": "exterior",
+        "foyer": "foyer",
+        "mezzanine": "mezzanine",
+        "parkett": "parkett",
+        "bowl": "upper bowl",
+        "unknown": "unknown"
+      }
+    }
   },
   "seat": {
     "section": "Section",
@@ -172,9 +263,62 @@
     "navViewMode": "Navigation view mode",
     "byFoot": "By foot",
     "wheelchair": "Wheelchair",
+    "routePreferences": "Route preferences",
+    "avoidLoudAreas": "Avoid loud areas",
+    "avoidCrowdedAreas": "Avoid crowded areas",
     "doesNotExist": "Seat {{id}} does not exist",
     "label": "Seat {{id}}",
     "sectionRowSeatLabel": "Section {{section}}, Row {{row}}, Seat {{seat}}",
     "closeSeatRoute": "Close seat directions"
+  },
+  "streaming": {
+    "closeChat": "Close chat",
+    "genericError": "Something went wrong. Please try again."
+  },
+  "interactions": {
+    "avatar_saga": {
+      "greeting": "Welcome to Scandinavium\nHow can I help?",
+      "quickAction_navigate_help": "How do I navigate",
+      "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"
+    }
+  },
+  "avatar": {
+    "listen": "Listen",
+    "askQuestion": "Ask me your question",
+    "sendMessage": "Send message",
+    "openChatWithGuide": "Open chat with guide",
+    "languageSwitchYes": "Yes",
+    "languageSwitchNo": "No",
+    "typing": "{{name}} is typing"
+  },
+  "cctv": {
+    "open": "Live venue status",
+    "live": "Live",
+    "forecast": "Forecast",
+    "forecastTitle": "Match-day forecast",
+    "viewMode": "Venue data view",
+    "forecastReady": "Forecast available",
+    "forecastUnavailable": "No forecast available yet",
+    "forecastNeedsHistory": "A forecast will be shown after enough anonymous 15-minute history has been collected and validated.",
+    "forecastSeparation": "Forecasts are calculated separately from live camera observations.",
+    "title": "Venue activity",
+    "close": "Close venue activity",
+    "loading": "Loading live camera insights…",
+    "error": "Live camera insights are unavailable right now.",
+    "updatedAgo": "Updated {{count}} s ago",
+    "updatedAt": "Updated at {{time}}",
+    "peopleObserved": "people observed",
+    "vehiclesObserved": "vehicles observed",
+    "camerasReporting": "cameras reporting",
+    "observationNote": "Anonymous camera observations from the latest sample. Counts may overlap between cameras.",
+    "gameToday": "Today's {{competition}} home game",
+    "nextGame": "Next Frölunda {{competition}} home game",
+    "camera": "Camera …{{serial}}",
+    "occupancy": "area count",
+    "tracker": "tracker estimate",
+    "people": "People",
+    "vehicles": "Vehicles",
+    "bags": "Bags",
+    "sound": "Sound"
   }
 }
