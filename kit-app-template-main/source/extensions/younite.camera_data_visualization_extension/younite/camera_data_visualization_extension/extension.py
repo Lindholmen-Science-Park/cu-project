@@ -29,6 +29,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._tracker_active = False
         self._map_overlay_active = False
         self._map_overlay_building = False
+        self._map_overlay_ready_at = 0.0
         self._footprint = None
         self._detection_map = None
         self._data_path: Optional[Path] = None
@@ -115,6 +116,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._tracker_active = False
         self._map_overlay_active = False
         self._map_overlay_building = False
+        self._map_overlay_ready_at = 0.0
         self._footprint = None
         self._detection_map = None
 
@@ -254,8 +256,14 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
             self._stop_mode("density_cloud")
 
     def _start_map_overlay(self) -> None:
-        """Recorded test camera, plus live tracker grids for placed CCTV cameras."""
+        """Live tracker grids for placed CCTV cameras. Not the recorded test clip."""
+        import time
+
         if self._map_overlay_building:
+            return
+        # The web retries while this call is still blocking, so the second start
+        # arrives only after the first fetch returns. Do not download the day twice.
+        if self._map_overlay_active and (time.time() - getattr(self, "_map_overlay_ready_at", 0.0)) < 20.0:
             return
         self._map_overlay_building = True
         try:
@@ -264,16 +272,10 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 stop_map_overlay()
                 self._map_overlay_active = False
 
-            footprint = self._ensure_footprint()
-            detection_map = self._ensure_detection_map() if footprint else None
             from .map_overlay_runner import start_venue_map_overlays
-            start_venue_map_overlays(
-                test_camera_id=TARGET_CAMERA_ID,
-                default_data_path=self._get_extension_data_path() / "mqtt_messages.json",
-                test_footprint=footprint,
-                test_detection_map=detection_map,
-            )
+            start_venue_map_overlays()
             self._map_overlay_active = True
+            self._map_overlay_ready_at = time.time()
         except Exception as e:
             print(f"[camera_data_viz] Failed to start map_overlay: {e}")
             import traceback

@@ -139,6 +139,14 @@ MANUAL_KEEP = {
     "lod48935",
     "sm_skandi_arena_sm_orange_wall_glod",
     "sm_skandi_arena_sm_wall_white_bredvid_glod",
+    # Hand-authored so a camera footprint stops at the foyer wall instead of
+    # bleeding through. Orange plate facade 014–017 and the facade posts.
+    "sm_skandi_arena_sm_orange_platfasad_interior_014",
+    "sm_skandi_arena_sm_orange_platfasad_interior_015",
+    "sm_skandi_arena_sm_orange_platfasad_interior_016",
+    "sm_skandi_arena_sm_orange_platfasad_interior_017",
+    "sm_skandi_arena_sm_fasad_stolpar_del2_konstruktion_000",
+    "sm_skandi_arena_sm_fasad_stolpar_del3_konstruktion",
     "sm_karmar_159",
     "sm_skandi_arena_sm_golv_unknown_001",
     "sm_skandi_arena_sm_inside_stadium_stairs_000",

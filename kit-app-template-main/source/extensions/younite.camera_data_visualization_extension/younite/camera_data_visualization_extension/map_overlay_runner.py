@@ -1,9 +1,9 @@
 """
 Venue-map sensory overlay — crowd-density grids for the CU schematic.
 
-The dev test camera still uses the recorded mqtt_messages.json clip.
-Placed CCTV cameras (camera_cctv_* with customData.deviceSerial) add a layer
-each from recent Axis tracker pixels, mapped through that camera's frustum.
+Placed CCTV cameras (camera_cctv_* with customData.deviceSerial) each add a
+layer from recent Axis tracker pixels, mapped through that camera's frustum.
+The recorded test-camera clip is not part of this overlay.
 One cameraDataVisualizationMapOverlay event carries overlays[].
 
 Web Twin reads the same USDA serials on its own. This module does not call it.
@@ -22,10 +22,18 @@ from urllib.request import Request, urlopen
 MAP_OVERLAY_CAMERA_ID = "camera_main_entrance_exit"
 
 # Prototype read API. Same host documented in infra/cctv-mqtt-bridge/docs/EVENTS_API.md.
-# Tracker rows are sampled about once per object per 30s, so a few minutes are needed
-# before a footprint has enough points to resemble the recorded test clip.
+# Tracker rows are stored about once per object per 30s. The venue map piles the last day.
+# Each request returns at most 1000 rows, newest first. Two pages keep the toggle
+# from blocking on a full day of samples; quiet cameras still reach back 24 hours.
 CCTV_EVENTS_URL = "https://2rnjtxuvhj.execute-api.eu-central-1.amazonaws.com/events"
-LIVE_WINDOW_MS = 5 * 60 * 1000
+LIVE_WINDOW_MS = 24 * 60 * 60 * 1000
+_PAGE_LIMIT = 1000
+_MAX_PAGES = 2
+# Axis P3285-LVE max frame. Pixel x,y are in this image, not a crop of whoever was seen.
+_FRAME_W = 1920.0
+_FRAME_H = 1080.0
+_MAX_HIT_M = 48.0
+_MAP_GRID = 32
 CCTV_NAME_PREFIX = "camera_cctv_"
 _FETCH_TIMEOUT_S = 8.0
 
@@ -131,18 +139,41 @@ def fetch_tracker_events(serials: List[str]) -> List[dict]:
     since = int(time.time() * 1000) - LIVE_WINDOW_MS
 
     def one(serial: str) -> List[dict]:
-        query = urlencode({
-            "topic": f"dataq/tracker/{serial}",
-            "since": str(since),
-            "limit": "200",
-        })
-        try:
-            body = _fetch_json(f"{CCTV_EVENTS_URL}?{query}")
-        except Exception as exc:
-            print(f"[camera_data_viz] tracker fetch failed for …{serial[-4:]}: {exc}")
-            return []
-        events = body.get("events")
-        return [event for event in events if isinstance(event, dict)] if isinstance(events, list) else []
+        until = int(time.time() * 1000) + 60_000
+        collected: List[dict] = []
+        for page in range(_MAX_PAGES):
+            query = urlencode({
+                "topic": f"dataq/tracker/{serial}",
+                "since": str(since),
+                "until": str(until),
+                "limit": str(_PAGE_LIMIT),
+            })
+            try:
+                body = _fetch_json(f"{CCTV_EVENTS_URL}?{query}")
+            except Exception as exc:
+                print(f"[camera_data_viz] tracker fetch failed for …{serial[-4:]}: {exc}")
+                break
+            raw = body.get("events")
+            events = [event for event in raw if isinstance(event, dict)] if isinstance(raw, list) else []
+            if not events:
+                break
+            collected.extend(events)
+            if len(events) < _PAGE_LIMIT:
+                break
+            stamps = [
+                int(event["receivedAtMs"])
+                for event in events
+                if isinstance(event.get("receivedAtMs"), (int, float))
+            ]
+            if not stamps:
+                break
+            oldest = min(stamps)
+            if oldest <= since or oldest >= until:
+                break
+            until = oldest - 1
+            if page == _MAX_PAGES - 1:
+                print(f"[camera_data_viz] tracker window truncated for …{serial[-4:]}")
+        return collected
 
     unique = [serial for serial in dict.fromkeys(serials) if serial]
     if not unique:
@@ -282,44 +313,120 @@ def stop_map_overlay() -> None:
     _dispatch_overlay(False)
 
 
-def start_venue_map_overlays(
-    test_camera_id: str = MAP_OVERLAY_CAMERA_ID,
-    default_data_path: Optional[Path] = None,
-    test_footprint: Optional[Dict] = None,
-    test_detection_map: Optional[Dict] = None,
-) -> None:
-    """Dispatch the recorded test camera plus any CCTV camera with recent people."""
-    overlays: List[Dict[str, Any]] = []
-    if test_footprint:
-        timestamps, frames = _load_detection_data(None, default_data_path)
-        fields = build_overlay_fields(
-            timestamps, frames, test_camera_id, test_footprint, test_detection_map,
-        )
-        if fields:
-            overlays.append(fields)
+def _overlay_from_pixels(
+    prim_path: str,
+    camera_id: str,
+    frames: Dict[int, List[Tuple[float, float]]],
+) -> Optional[Dict[str, Any]]:
+    """Place tracker pixels on the ground the camera can see."""
+    import omni.usd
+    from pxr import Gf
 
+    from .camera_footprint import (
+        HUMAN_HEIGHT_M,
+        _find_ground_y,
+        _get_camera_intrinsics,
+        _get_physx_sqi,
+    )
+
+    stage = omni.usd.get_context().get_stage()
+    intrinsics = _get_camera_intrinsics(stage, prim_path) if stage else None
+    sqi = _get_physx_sqi()
+    if not intrinsics or not sqi:
+        return None
+    cam_pos, rot_mtx, half_h, half_v = intrinsics
+    ground_y = _find_ground_y(sqi, cam_pos)
+    if ground_y is None:
+        return None
+    plane_y = float(ground_y) + HUMAN_HEIGHT_M
+    cam_x, cam_y, cam_z = float(cam_pos[0]), float(cam_pos[1]), float(cam_pos[2])
+
+    kept: List[Tuple[float, float]] = []
+    for points in frames.values():
+        for px, py in points:
+            if px < 0 or py < 0 or px > _FRAME_W or py > _FRAME_H:
+                continue
+            u = (px / _FRAME_W - 0.5) * 2.0
+            v = (0.5 - py / _FRAME_H) * 2.0
+            local_dir = Gf.Vec3d(u * half_h, v * half_v, -1.0).GetNormalized()
+            world_dir = rot_mtx.TransformDir(local_dir).GetNormalized()
+            dir_y = float(world_dir[1])
+            if dir_y >= -1e-4:
+                continue
+            travel = (plane_y - cam_y) / dir_y
+            if travel <= 0.0 or travel > _MAX_HIT_M:
+                continue
+            hit_x = cam_x + float(world_dir[0]) * travel
+            hit_z = cam_z + float(world_dir[2]) * travel
+            kept.append((hit_x, hit_z))
+
+    # The ground plane continues across the rink. Keep only hits on the floor
+    # this camera can actually see. One cached footprint, not a ray per person.
+    footprint = _cached_footprint(prim_path)
+    hull = (footprint or {}).get("hull_xz") or []
+    if len(hull) < 3:
+        return None
+    from .camera_footprint import point_in_convex_hull
+    kept = [hit for hit in kept if point_in_convex_hull(hit[0], hit[1], hull)]
+
+    if len(kept) < 1:
+        return None
+
+    min_x = min(x for x, _ in kept)
+    max_x = max(x for x, _ in kept)
+    min_z = min(z for _, z in kept)
+    max_z = max(z for _, z in kept)
+    pad = 1.0
+    min_x -= pad
+    max_x += pad
+    min_z -= pad
+    max_z += pad
+    span_x = max(max_x - min_x, 2.0)
+    span_z = max(max_z - min_z, 2.0)
+    max_x = min_x + span_x
+    max_z = min_z + span_z
+
+    counts = [0] * (_MAP_GRID * _MAP_GRID)
+    for hit_x, hit_z in kept:
+        col = min(_MAP_GRID - 1, max(0, int((hit_x - min_x) / span_x * _MAP_GRID)))
+        row = min(_MAP_GRID - 1, max(0, int((hit_z - min_z) / span_z * _MAP_GRID)))
+        counts[row * _MAP_GRID + col] += 1
+    peak = max(counts)
+    if peak <= 0:
+        return None
+    values = [int(round(count * 255.0 / peak)) for count in counts]
+    return {
+        "cameraId": camera_id,
+        "bbox": [float(min_x), float(max_x), float(min_z), float(max_z)],
+        "hullXz": [[float(x), float(z)] for x, z in hull],
+        "gridW": _MAP_GRID,
+        "gridH": _MAP_GRID,
+        "values": values,
+    }
+
+
+def start_venue_map_overlays() -> None:
+    """Dispatch one layer per CCTV camera that saw people in the live window."""
+    overlays: List[Dict[str, Any]] = []
     cameras = discover_cctv_cameras()
     frames_by_serial = tracker_frames_by_serial(
         fetch_tracker_events([serial for _camera_id, _prim_path, serial in cameras])
     ) if cameras else {}
-
-    from .camera_footprint import build_detection_map
 
     for camera_id, prim_path, serial in cameras:
         packed = frames_by_serial.get(serial)
         if not packed:
             print(f"[camera_data_viz] no recent people for {camera_id}")
             continue
-        timestamps, frames, bounds = packed
-        footprint = _cached_footprint(prim_path)
-        if not footprint:
-            print(f"[camera_data_viz] no footprint for {camera_id}")
-            continue
-        detection_map = build_detection_map(prim_path, bounds, grid_res=64)
-        fields = build_overlay_fields(timestamps, frames, camera_id, footprint, detection_map)
+        _timestamps, frames, _bounds = packed
+        fields = _overlay_from_pixels(prim_path, camera_id, frames)
         if fields:
             overlays.append(fields)
-            print(f"[camera_data_viz] map overlay {camera_id}: {sum(len(points) for points in frames.values())} points")
+            print(
+                f"[camera_data_viz] map overlay {camera_id}: "
+                f"{sum(len(points) for points in frames.values())} samples, "
+                f"{sum(1 for value in fields['values'] if value)} cells"
+            )
 
     if not overlays:
         print("[camera_data_viz] map overlay: no layers")

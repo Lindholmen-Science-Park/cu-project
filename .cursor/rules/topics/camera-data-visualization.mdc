@@ -12,9 +12,8 @@ Visual overlays (heatmap density map, point cloud, sphere tracker) projected ont
 
 ## Invariants
 - Visualization only — independent of camera NavMesh cost areas (`camera-navmesh-areas.mdc`). Heatmap and density cloud are mutually exclusive; sphere tracker can run with either. Those three stay on `camera_main_entrance_exit` and `mqtt_messages.json`.
-- Venue-map overlay streams a density grid over WebRTC — no USD prims (`venue-map.mdc` sensory). The test camera uses the recorded clip. Each `camera_cctv_*` with `deviceSerial` adds a live tracker layer (`dataq/tracker/<serial>`, humans in the last 5 minutes).
-- One flat `cameraDataVisualizationMapOverlay` message per camera. The first has `reset: true`; the web hook merges the rest by `layerId`. A single nested `overlays[]` payload is large enough that the livestream drops it.
-- CCTV footprints use the full frame and 48 m (`camera_footprint.py`). The test camera stays at 15 m. Same outline as Show Areas.
+- Venue-map overlay streams a density grid over WebRTC — no USD prims (`venue-map.mdc` sensory). Only `camera_cctv_*` with `deviceSerial`. The recorded test-camera clip is not on this map. The fetch is the last 24 hours, at most two pages, once when Sensory data turns on.
+- Each tracker pixel is placed in the camera's 1920×1080 frame on the ground, dropped past 48 m, then kept only inside that camera's footprint. A window can still leave a patch just outside the wall. One flat `cameraDataVisualizationMapOverlay` message per camera; the first has `reset: true` and the web hook merges the rest by `layerId`. A nested `overlays[]` payload is large enough that the livestream drops it.
 
 ## Key files
 - `younite.camera_data_visualization_extension/` (`heatmap_runner.py`, `density_cloud_runner.py`, `playback_runner.py`, `map_overlay_runner.py`)
@@ -170,7 +169,7 @@ State in `useEnvironmentHandlers.ts`: `cameraDataVizMode` (`off` | `heatmap` | `
 
 ## Venue map (CU production)
 
-`VenueMapPanel` **Sensory data** toggle starts `map_overlay`. The test camera still merges the recorded clip the way dev **Crowd density** "Show all" does. Each placed CCTV adds a live layer from recent tracker pixels, clipped to that camera's footprint. Kit sends one flat message per layer; the web merges them. See `venue-map.mdc`.
+`VenueMapPanel` **Sensory data** toggle starts `map_overlay` for the placed CCTV cameras only. Each layer places that camera's tracker pixels on the ground (1920×1080 frame, hits past 48 m dropped) and bins them. The fetch is at most two pages of the last 24 hours so the click is not blocked on a full-day download. It is fetched when the toggle turns on, not refreshed while the panel stays open. Kit sends one flat message per layer; the web merges them. See `venue-map.mdc`.
 
 ## Interaction with other camera features
 
