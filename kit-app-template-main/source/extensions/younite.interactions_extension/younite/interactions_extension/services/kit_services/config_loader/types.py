@@ -32,7 +32,7 @@ class LoadedConfig:
     projectable_points: list = field(default_factory=list)
     click_points_by_path: dict = field(default_factory=dict)
 
-    meters_per_unit: float = 0.01
+    meters_per_unit: float = 1.0
     spatial_triggers: List[SpatialTriggerSpec] = field(default_factory=list)
     npc_registry: dict = field(default_factory=dict)
     icon_registry: dict = field(default_factory=dict)

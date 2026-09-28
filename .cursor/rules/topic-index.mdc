@@ -13,11 +13,13 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **seat-navigation*** — `seat-navigation` (runtime), `seat-navigation-arrival`, `seat-navigation-bird-eye`, `seat-navigation-highlight`, `seat-navigation-labels`. Related: `seat-data-pipeline` (offline DXF), `seated-crowd`.
 
-**bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, not the CU schematic).
+**bird-eye*** — `bird-eye-route`, `bird-eye-directions-panel`, `bird-eye-map-controls`, `bird-eye-map-controls-tilt-yaw`, `bird-eye-pin-anywhere`, `bird-eye-pin-anywhere-directions`. Related: `map-markers` (bird-eye 3D pins, avatar clustering, not the CU schematic).
 
 **shortcuts*** — `shortcuts` (hops), `shortcuts-data`, `shortcuts-adding`, `shortcuts-routing-roadmap` *(roadmap)*. Related: `navigation-graph`, `elevator-test-composer` (Composer cab rig, not routing).
 
-**navigation-graph** — unified `navigation_graph.json` A* (corridor, bowl, `transfer:*` elevators). Replaces `waypoint-routing` (deprecated).
+**navigation-graph** — unified `navigation_graph.json` A* (corridor, bowl, `transfer:*` elevators). Replaces `waypoint-routing` (deprecated). Related: `arena-rings` (zone classify + attach).
+
+**arena-rings** — authored `arena_rings.json` XZ zones (outside / corridor / seating / bowl). Tools overlay + nearest-node attach. Related: `navigation-graph`, `navmesh-dev-overlays`.
 
 **route-composer*** — `route-composer`, `route-composer-algorithm`, `route-composer-callers`. Related: `route-measurement`, `route-end-flag`, `navigation-graph`, `navigation-turn-by-turn`.
 
@@ -31,7 +33,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **interactions*** — `interactions`, `interactions-icongroup`, `interactions-approach`, `interactions-markers`, `interactions-avatars`, `proximity-near-cull`. Related: `cms-content-pipeline`, `cms-event-scene-layers`, `cms-toilets`, `cms-quiet-areas`, `cms-kiosks`, `cms-ticket-office`, `cms-elevators`, `cms-rollout-roadmap` *(roadmap)*, `usd-editing`.
 
-**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` *(roadmap)*. Related: `ai-agent`, `text-to-speech`.
+**avatar*** — `avatar-blender-wrapper`, `avatar-saga-asset`, `avatar-oliv-asset` *(reference)*, `avatar-animation` (NPC idle on a local clock; greeting/wave still unshipped), `avatar-fabric-spike` *(dev spike notes)*. Meshes/portraits come from CMS `kind: avatar` HTTPS URLs (`avatar_loader.py`). Related: `ai-agent`, `text-to-speech`.
 
 **people-agents** — `people-agents` (dev Isaac crowd, NavMesh walk, SFM). Not static NPCs (`interactions-avatars`) or maintenance bots.
 
@@ -43,7 +45,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **camera*** — `camera-placement`, `camera-navmesh-areas`, `camera-depth-capture`, `camera-data-visualization`.
 
-**player** — `cct-movement`, `touch-look`, `point-click-position-adjust` (hold swipe continuous nudge when idle + status hint), `cu-camera-height`, `accessible-stream-pointer`.
+**player** — `cct-movement`, `player-fly-mode` (dev Tools noclip WASD XYZ), `world-grab` (hold-and-drag lock), `touch-look` (analog leftovers), `point-click-position-adjust` (hold swipe continuous nudge when idle + status hint), `cu-camera-height`, `accessible-stream-pointer`.
 
 **cu / web** — `frontend-conventions`, `frontend-figma-icons`, `react-contexts`, `localization`, `wcag-accessibility`, `wcag-accessibility-pitfalls`, `cu-ui-prefs`, `cu-settings-share`, `bookmarks`, `onboarding-nav-tour`, `venue-map` (CU schematic, not bird-eye pins), `visual-ui-capture`, `web-twin` (SPA handshake), `web-twin-venue-bowl` (Web Twin 3D seat bowl + click-to-go; not CU venue-map).
 
@@ -51,7 +53,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 ## World, weather, geo, infra
 
-**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights: `lighting-init`, `light-culling`.
+**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow on the offset city), `skandi-lights` (Collect interior UsdLux on `scandinavium.usd` lighting prim), `light-culling`.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`, `collider-layer`.
 
@@ -65,13 +67,20 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 |---|---|
 | Walking into a spatial / 360 / videobook widget does not trap the player (hole in baked mesh) | `cms-content-pipeline.mdc` |
 | CU event dropdown missing / all events disabled | `cms-content-pipeline.mdc` — zero **enabled** catalog events → hidden picker, `selectedCmsEventId` null; use dev **Show disabled events** to test draft rows |
-| Startup always no event despite enabled CMS events | `cms-content-pipeline.mdc` — wait for `cmsCatalogSynced`; restore chain saved pref → `default` → first enabled; do not restore on empty pre-sync catalog |
+| Startup uses CMS default / no event despite saved localStorage | `cms-content-pipeline.mdc` — wait for `cmsCatalogReady` (empty `cmsEvents: []` ≠ ready); saved id wins; CMS `default` only on first visit |
 | Dev toggle picks wrong event / stuck on CMS default | `cms-content-pipeline.mdc` — dev toggle skips restore; must not auto-default when enabling toggle; session-only (no localStorage) |
-| Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/horseshow_event/`, optional runtime payload) |
-| Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — payload `/ComposerSequences` + `EventClipPlayer`; never retarget `omni.timeline` / stage tps |
-| Remove Composer bind / swap Horse Show to streamer-native pack (HorseRun layout) | `cms-event-scene-layers.mdc` — Appendix *Composer bind workaround*; JSON only then delete bind/retry; keep `event_clip_player.py` |
+| Horse show / event 3D props missing or stage crash on pull | `cms-event-scene-layers.mdc` + `nucleus-integration.mdc` (`events/HorseShowEvent_optimized/`). Local skip: `.env` `EVENT_SCENE_LAYERS_ENABLED=0` |
+| Horse Show T-pose / clip restarts / slow-mo / click-to-walk 180° reverse after event select | `cms-event-scene-layers.mdc` — live pack uses `EventClipPlayer` (`localClipPlayback` true, 0–400 @ 24). Never retarget `omni.timeline` / stage tps; `attr.Block()` then session default |
+| Fabric animation spike / SkelJoint / Play Fabric idle / Horse Show via USDRT | `avatar-fabric-spike.mdc` — leftover test notes; live Horse Show is EventClipPlayer on optimized Main01A, not Fabric |
+| Saga idle freezes after ~60s / avatar clip seeks the stadium timeline | `avatar-animation.mdc` — local session-default stamps; do not `omni.timeline.set_current_time` |
+| CMS avatar idle slow / on stadium timeline / only Saga Oliv Vera animate | `avatar-animation.mdc` — local idle for every NPC registry anchor; do not allowlist names or seek `omni.timeline` |
+| CMS avatar static / no idle / missing SkelAnimation | `avatar-animation.mdc` — fail closed (static rest pose); corrupt USDZ is CMS-author / native loader |
+| Camera swipe rubber-bands / two steps back after Horse Show or NPC idle plays | `cms-event-scene-layers.mdc` / `avatar-animation.mdc` — `attr.Block()` then session default; weaker pack keys still evaluate on the playing stadium clock |
+| Horse Show course in the roof / jumbotron / FPS crash after metre move | `cms-event-scene-layers.mdc` — pack course sits ~14.08 m above prim origin (Unreal arena floor) |
 | No foyer/arena environmental beds / silent after refresh | `environmental-sounds.mdc` — selected CMS event must include `environmentalSound` rows; send `environmentalSounds.request` after catalog apply |
 | NPC / Saga mesh invisible after spatial sound or 360°, pyramids OK or partial | `spatial-audio.mdc` — overlay uses `cmsIcons.*` + `NpcImmersiveVisibility`, **not** `avatarPrim.*` (`ai-agent.mdc`, `interactions-avatars.mdc`) |
+| Search chat shows no face / Vera's icon / placeholder when Saga is missing | `ai-agent.mdc` — house chat is always Saga; CMS `iconUrl` or `search_chat_placeholder.svg`; never another avatar's icon |
+| CMS avatar faces away / spawn behind / mesh upside down after modelRotation | `interactions-avatars.mdc` — one Euler on `AvatarModel`; spawn/face-player follow visual ±Z from mesh Y; never `rotateY` after −90 X |
 | Spatial audio landing ~3 m too high | `spatial-audio-overlay-pose.mdc` — authored Y minus eye height; no walkable snap on enter |
 | Icon / NPC / CMS widget still visible when standing on top of it | `proximity-near-cull.mdc` — binary hide at 1.2 m XZ; pills unchanged; check `_coin_cull_armed` and chat/overlay resync |
 | Mesh opacity / translucency in RTX (gray Mixamo, white body, displayOpacity ignored) | `omnipbr-opacity.mdc` — OmniPBR `opacity_constant` + fractional cutout only |
@@ -80,16 +89,25 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Ticket office missing on venue map | `cms-ticket-office.mdc` — CMS `kind: ticketOffice` row with `enabled: true`; venue map Find on map → **Ticket office** (flat filter, not under Food & drinks) |
 | Stream from office PC to mobile / iPad (NAT, H.264, HAProxy) | `office-demo-streaming.mdc` |
 | Click destination rings / ping rings on point-and-click | `navmesh-path-endpoint-ping.mdc` |
-| First-person swipe too sensitive / different speed at top vs bottom | `touch-look.mdc` |
+| First-person swipe too sensitive / different speed at top vs bottom | `world-grab.mdc` — 1:1 lock; old zone sliders removed. Analog leftovers: `touch-look.mdc` |
+| Cursor stays on tree / Google Maps grab / hold-drag slides off the pointer | `world-grab.mdc` |
 | Hold-swipe position adjust / guidance pill / adjust-position hint | `point-click-position-adjust.mdc` |
 | Point-and-click / auto-move walk too fast or slow / human walking speed / Movement Speed slider | `cct-movement.mdc` |
-| Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_CM`); `ignored_click:off_navmesh` |
-| Click stadium aisle / D-section walkway goes through to pitch; NavMesh overlay looks fine | `collider-layer.mdc` — nested `SC_Linoleum_Arena_Bleachers*` PhysX paths; pick hits `SC_Concrete_Arena_Flooring*` |
+| Fly through walls / noclip / fly mode / Tools WASD XYZ / detached from navmesh | `player-fly-mode.mdc` — Dev → Tools; not Navigation WASD (CCT) |
+| Click wall / counter / door — player walks to floor at wall or should not move | `navmesh-path-refinement.mdc` — indoor player clicks require 3D on-mesh (`PATHFIND_CLICK_ON_MESH_M`); `ignored_click:off_navmesh` |
+| Seats missing / wrong place on the metre scene / lookup after Composer move | `seat-data-pipeline.mdc` — `seats_layer.usda` mount + `create_lookup.py`; not `scandinavium_project_overrides` |
+| Sitting people missing / huge / not on chairs after metre remount | `seated-crowd.mdc` — live `seated_people_layer.usda` copies `seats_layer` xform; do not reuse obsolete cm `0.1` stack |
+| Click stadium aisle / D-section walkway goes through to pitch; NavMesh overlay looks fine | `collider-layer.mdc` — nested `Bleacher_rebuilt_*` `_Shape` PhysX paths under `MASTERPARENT_Scandi`; do not copy legacy `SC_Linoleum_*` names |
+| No NavMesh on bleachers / seating rows in streaming (Composer bake looks fine) | `bake-orchestrator.mdc` — GPU Recast needs Hydra `displayPurpose/proxy` for `purpose=proxy` `Bleacher_NavProxy*` during bake; CPU Recast skips them and over-gathers |
 | Rich media icon (3–20 m) doesn't walk after wall-click guard | `interactions-approach.mdc` — `_snap_approach_y_to_navmesh` before `navigation.requestPoint`; also distance bands / `kind_defaults.json` |
 | OSM city crossing slower after indoor walk change | `route-composer.mdc` + `osm-route-overlay.mdc` — retune `OSM_SEGMENT_SPEED`, not the indoor base |
 | Click spatial / 360 / videobook icon far away does nothing or walks without opening | `interactions-approach.mdc` — ≤3 m opens; 3–20 m walk-only (`openOnArrival: false`); >20 m ignored; tune `kind_defaults.json` |
+| Spatial / 360 / videobook no autoplay on phone / built app | `spatial-audio.mdc` / `360-video.mdc` / `video-playback.mdc` — play on intro/splash tap; no `useEffect`/`await`; pill may unlock audio/gyro |
+| Videobook pill shows branded loader, 3D icon skips it / opens differently | `video-playback.mdc` — `openCmsRichMedia.ts`; empty `videoUrl` is not ready |
+| Clicking the 3D coin mesh does nothing / coin details only from the pill | `poi-coins.mdc` — no pick collider; `openCoinPoiFromIconConfig` |
 | FPS overlay / kit fps in the corner / Show FPS | `kit-fps-overlay.mdc` — Dev → Tools toggle; `kitFpsSync`; not CU copy |
 | POI / Find my seat card still open after Explore / first person | `camera-teleport.mdc` — CU Explore + hamburger / people dismiss bird-eye sheets; not teleport / Get directions |
+| Get directions empty map / loading until the route is drawn | `bird-eye-directions-panel.mdc` — `QuickLoadingOverlay` via `beginDirectionsCover` until polyline / `navmeshRouteReady` |
 | People agents walk through each other / crowd overlap / SFM | `people-agents.mdc` — ped–ped + player SFM + NavMesh snap; not PhysX capsules |
 | Simulate crowd walks through the player / Isaac people spawn | `people-agents.mdc` — passer lanes ~0.5–1.8 m; SFM stays on (no polyline bypass); not PhysX |
 | startstream / repo build fails after Kit update: uv-trampoline, Failed to update Windows PE resources, os error -2147024786, charset-normalizer | `kit-sdk-update.mdc` — Windows AV locking uv (repo_man 2.9+); pip preseed in `repoman.py`; retry startstream, do not cleanbuild again |
@@ -117,4 +135,23 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Web Twin AI chat / Saga guide / city-agent credentials in the SPA | `web-twin.mdc` — AWS `POST /chat` on the share broker, not Kit `ai.agent.*`; log `web-twin/docs/AI_CHAT.md` |
 | Web Twin chat hits `/ai-chat` or accesscity.goteborg.se from the browser | `web-twin.mdc` — `{VITE_SHARE_API_ENDPOINT}/chat`; Vite `/ai-chat` is fallback only; log `AI_CHAT.md` |
 | Web Twin remaining work / todo / what to lift next | `web-twin.mdc` + `web-twin/docs/TODO.md` — bookmarks, settings UI, wheelchair, FOA, turn-by-turn, live layers |
+| Black sky after Horse Show / CMS / faster navmesh / after cm→metres / far in the city | `lighting-init.mdc` — metre SkySphere ~100 m on an ~8 km² offset city; snap `/World/Environment` to the camera before overlay, on teleport, and while walking. `office2.hdr` RTX error is months-old noise |
+| Totally black stream until refresh if the browser was not focused at connect | `resolution-streaming.mdc` — `play()` on focus/visible; reconnect if `videoWidth` stays 0; not DomeLight IBL |
+| Avatar / billboard size changes between a tall window and a wide one | `resolution-streaming.mdc` — height-locked vertical FOV (~45.7°); width only adds the sides |
+| iPhone rotate has no resolution overlay / stream stays 1280×720 | `resolution-streaming.mdc` — iOS 18+ fixed connect; `object-fit: cover` crops; do not send the phone aspect |
+| Avatars / CMS assets appear after the loading overlay drops (late browser join) | `stage-init.mdc` — first `ui.ready` holds `scene.loaded` until client `cmsEventSelect` compose; `cms-content-pipeline.mdc` restore always sends select |
+| Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |
+| Stadium lights glow as orbs in the floor / dark disk on the ceiling / tell the modeller how to fix UsdLux | `skandi-lights.mdc` — lights are `/World/Skandinavium/Scandinavium_lighting` inside the `/root` payload; ghostFactor 0.2–0.4 + treatAsPoint |
+| Stadium materials differ from opening scandinavium.usd | `nucleus-integration.mdc` — one payload of `</root>` (Looks included). Do not compose `skandi_ov_materials_layer.usda` |
+| CMS rich-media headphones / VR / iPad icons huge / 100× after metre scene | `cms-content-pipeline.mdc` — `interaction_icons/*.usd` still `metersPerUnit=0.01`; `IconModel` `scale:unitsResolve` = asset/stage MPU; do not force scale 1 |
+| CMS / POI coins huge / ~67 m after metre scene | `poi-coins.mdc` — coin USDs still `metersPerUnit=0.01`; `CoinModel` `scale:unitsResolve` × `modelScale` 0.25; do not change registry 0.25 to 0.0025 |
+| Commented `CMS_API_BASE_URL` in `.env` but CMS events still load | `cms-content-pipeline.mdc` — `.env` is source of truth; launchers + Kit ignore leftover Windows/shell URL; restart Kit |
+| Clear localStorage / onboarding not finished, refresh does not teleport back to spawn | `onboarding-nav-tour.mdc` — re-home on `finalizing_world` **or** `ready`; CMS-off reconnect never re-enters finalize |
+| How do I navigate / tour start hitch, cancel back to Saga is instant | `onboarding-nav-tour.mdc` — send `/World/Saga/tutorial_spawnpoint` (parented like `PlayerSpawnPoint_Saga`); do not PrimRange the city for the leaf name |
+| Cesium too high / skewed left / should Skandinavium be OV 0,0,0 | `cesium-geolocation.mdc` — origin is city-tile `(0,0,0)`, not the arena; tileset Y `−9.32236`; do not slide XZ by `(4263, 2215)` or move `/World` |
+| Inside vs outside Scandinavium / foyer vs corridor / seating vs under stands | `arena-rings.mdc` — `player_zone` / `classify_pos`; attach kinds; 15 m bowl heuristic is fallback only |
+| Yellow restaurant ring cuts through corridor / Show arena rings spheres | `arena-rings.mdc` — foyer mouth follows cylinder arc; Dev → Tools overlay |
+| Directions to entrance / foyer go inside the corridor then walk back | `arena-rings.mdc` + `navigation-graph.mdc` — dest attach is door/ring (not `corridor_U`); same-floor U-turn trim |
+| Behind Scandinavium route goes through the building / plaza start snaps indoor | `arena-rings.mdc` — plaza attach `scandinavium_outside_*` + `outdoor_approach_vias` hull walk |
+| Seat in P (upper) to seat in O (under) uses stands vs concourse ring | `arena-rings.mdc` — seat→seat is direct A*; P/O share row-26 links; two-phase is plaza/concourse → bowl only |
 

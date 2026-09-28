@@ -8,23 +8,30 @@ status: stable
 
 Browser-side equirectangular 360° video player. Triggered from interactions (`video360.open`), fills the screen, plays one `.mp4`/`.webm` 360° clip at a time, and rotates the view with drag + device orientation. The Kit camera does not move while the overlay is open.
 
-Parallel to the spatial-sound overlay: same per-session onboarding, same caption pipeline, same drag/orientation conventions. Placements and copy come from **CMS event rows** (session `/World/CmsPlacements/<id>`), not USD anchor sublayers. Render path is Three.js (vs Web Audio FOA for spatial sound).
+Parallel to the spatial-sound overlay: same teleport-before-mount and caption pipeline. Pointer look is FOV-locked (`lookGrab.ts`); spatial sound uses Kit world-grab plus yaw-only FOV lock for Omnitone. Placements and copy come from **CMS event rows** (session `/World/CmsPlacements/<id>`), not USD anchor sublayers. Render path is Three.js (vs Web Audio FOA for spatial sound).
 
 ## Invariants
 - Kit player **teleports** to the CMS placement pose on open (`playerEnterXformView`); restored on close. Pose: `spatial-audio-overlay-pose.mdc`.
 - One clip at a time (`video360.open`). Sphere host `<div>` mounts only after `load()` resolves (`isReady`).
-- Onboarding is per-session on `Video360Context.hasOnboarded` (not world-state). Captions via WebVTT, same pipeline as spatial audio.
+- Pill tap and in-range 3D `video360.open` both call `openVideo360FromIconConfig` (`openCmsRichMedia.ts`). Kit payloads merge with nearest `iconConfig` when ids match.
+- Branded `QuickLoadingOverlay` (`loading.loadingMedia`) until `isReady`, then cinematic intro. **Play starts on the intro tap** (mobile unmuted autoplay). Pill tap may call `prepareImmersivePlaybackGesture()` (unlock + gyro permission, **do not await**) before `open()`; 3D click is not a web gesture after the Kit round-trip.
+- Captions via WebVTT, same pipeline as spatial audio. Overlay open is not a world-state flag.
 - **Peer hide** — overlay open sends `cmsIcons.hideOthers` + global `npcMarkers.hide`; restore on close. Not `avatarPrim.*` (chat-only).
 
 ## Key files
-- `Video360Overlay.tsx`, `useVideoSphere.ts`, `Video360Context.tsx`
+- `lookGrab.ts`, `Video360Overlay.tsx`, `useVideoSphere.ts`, `Video360Context.tsx`
+- `openCmsRichMedia.ts` — shared pill + Kit `video360.open`
+- `prepareImmersivePlaybackGesture.ts` — pill-tap unlock + gyro permission (no await)
 - `ChatContext.tsx` — overlay side-effects (`cmsIcons.*`, `npcMarkers.*`)
 - CMS `video360` rows → session `/World/CmsPlacements/<id>` (`cms-content-pipeline.mdc`)
 
 ## Do not
 - Mount the Three.js host before `isReady`.
 - Drive the Kit camera or a per-Xform viewport camera for 360 playback.
+- Restore analog °/px (`DRAG_SENSITIVITY`) on this overlay.
 - Duplicate spatial-sound overlay chrome — share onboarding/caption patterns.
+- Duplicate 360 entry construction in `IconBubbleOverlay` vs `ChatContext`.
+- Start unmuted playback from `useEffect` / `setTimeout`, or `await` gyro permission on the play-gesture stack.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -42,7 +49,7 @@ fetch(video file)            ─┐
                                                       (rendered from inside)
 ```
 
-`useVideoSphere` owns the entire Three.js scene. `Video360Overlay` is pure UI + gesture/orientation wiring + phase management. Drag and `useDeviceOrientation` deltas call `sphere.addRotation(dYaw, dPitch)`; the rAF tick converts spherical coords into a `camera.lookAt(target)` and renders.
+`useVideoSphere` owns the entire Three.js scene. `Video360Overlay` is pure UI + gesture/orientation wiring + phase management. Pointer drag FOV-locks a sphere direction under the cursor; device-orientation deltas call `sphere.addRotation(dYaw, dPitch)`. The rAF tick converts spherical coords into a `camera.lookAt(target)` and renders.
 
 ---
 
@@ -50,42 +57,25 @@ fetch(video file)            ─┐
 
 `THREE.VideoTexture` registers a `requestVideoFrameCallback` on its source `<video>` at construction time. If that video has no `src`, the callback chain never starts — setting `src` later does not repair it, and the sphere stays black.
 
-**Rule**: the sphere host `<div>` must only render after `load()` has resolved. The hook exposes `isReady` for this; `Video360Overlay` gates the host on it:
+**Rule**: the sphere host `<div>` must only render after `load()` has resolved. The hook exposes `isReady` for this; `Video360Overlay` shows branded `QuickLoadingOverlay` (`loading.loadingMedia`) until `isReady`, then the cinematic intro. The Three.js host mounts only after `isReady` (not behind the intro).
 
-```tsx
-{isReady ? (
-    <div ref={sphereHostRef} className="v360-sphere" ... />
-) : (
-    <div className="v360-loading"><span className="v360-loading-spinner" /></div>
-)}
-```
-
-On warm reopen the browser HTTP cache makes `load()` resolve in ~1 frame. On cold start the spinner covers the download.
+On warm reopen the browser HTTP cache makes `load()` resolve in ~1 frame. On cold start the branded loader covers the download.
 
 ---
 
 ## Phase machine
 
 ```
-open → onboarding ──"Start"──▶ player ──close──▶ unmount
-        │                                 ▲
-        └─── (skipped if hasOnboarded) ───┘
+open → branded loader (until isReady) → intro ──tap──▶ player ──close──▶ unmount
 ```
 
 | Phase | What renders | Notes |
 |---|---|---|
-| `onboarding` | Frosted card with `Phone360Icon`, title, description, "Start the experience" button | Shown once per `Video360Provider` lifetime. Description text changes when device orientation API is available. |
-| `player` | Sphere host (gated on `isReady`) + transient title overlay (~3 s) + bottom controls | Auto-plays the moment `phase === 'player' && isReady` is true. |
+| loading | `QuickLoadingOverlay` (`loading.loadingMedia`) | Until `isReady`. Close still works. |
+| intro | Cinematic overview | Tap/click starts unmuted `play()` on the user-gesture stack (mobile). |
+| player | Sphere host + transient title overlay + bottom controls | Sphere already loaded; do not start play from `useEffect`. |
 
-Per-session onboarding is tracked on `Video360Context.hasOnboarded` (React state on the provider):
-
-- First open in a streaming session shows the onboarding card.
-- Subsequent opens within the same session land directly in `player`.
-- Survives overlay close → reopen (the provider stays mounted).
-- Resets on a full page reload (the provider re-mounts).
-- Not synced through `worldStateSync`. For cross-reload persistence use `sessionStorage`/`localStorage`.
-
-Same pattern is mirrored in `SpatialSoundContext.hasOnboarded`, independently.
+`open()` with a `primPath` waits for the listen-spot camera (`spatial-audio-overlay-pose.mdc`). The old frosted "Start the experience" card is gone. Not synced through `worldStateSync`.
 
 ---
 
@@ -106,7 +96,7 @@ Authoring template: `backup_data/horse_show_data.json`. Pipeline overview: `cms-
 
 Derive placement from USD Edit **Copy transform JSON** on a reference Xform if needed.
 
-CMS rows must include signed `media.mediaUrl` (and optional per-locale `media.captionUrl`). Local copies under `nucleus/videos/` are asset storage only — the app does not load them by basename.
+CMS rows must include signed `media.mediaUrl` (and optional per-locale `media.captionUrl`). Do not load clips from `nucleus/videos/` (that tree is no longer pulled).
 
 ---
 
@@ -139,14 +129,14 @@ Translated captions: per-locale `media.captionUrl` on the CMS row (signed WebVTT
 
 ## Rotation
 
-Drag (`handleDragMove`) and `useDeviceOrientation` deltas both feed `sphere.addRotation(dYaw, dPitch)`. The hook clamps pitch to `±89°` (no pole flips), accumulates yaw freely, and per rAF tick computes:
+Drag (`beginLookGrab` / `moveLookGrab`) keeps the clicked sphere direction under the pointer (FOV lock, same idea as first-person `world-grab.mdc`). `useDeviceOrientation` still feeds `sphere.addRotation(dYaw, dPitch)`. The hook clamps pitch to `±89°` (no pole flips). Per rAF tick:
 
 ```
 target = (sin(yaw) * cos(pitch),  sin(pitch),  -cos(yaw) * cos(pitch))
 camera.lookAt(target)
 ```
 
-**Drag sign convention**: dragging right pans the world left ("grab and pull"). If a device-orientation axis feels inverted, negate the corresponding delta in the consumer (`Video360Overlay.handleDragMove` or the `useDeviceOrientation` wrapper) — the rotation math in `useVideoSphere` is the canonical convention.
+**Drag sign convention**: grab-and-pull — the image point stays under the finger. Analog `DRAG_SENSITIVITY` °/px was removed (it was ~4× faster than the 75° FOV). Gyro / device-orientation still uses `addRotation`.
 
 **Kit camera lock** (two mechanisms while the overlay is open):
 
@@ -184,21 +174,23 @@ Convention: forward = local **−Z** (USD). Fix facing by adjusting CMS `placeme
 ```
 Kit                              Web
 ────                             ────
-interaction triggered            ChatContext registers `video360.open` handler
-  → video360.open(payload)       → video360.open({ id, videoUrl, videoTitle, ... })
+interaction triggered            ChatContext registers `video360.open`
+  → video360.open(payload)       → openVideo360FromIconConfig (nearest iconConfig merge)
+                                       → video360.open({ id, videoUrl, videoTitle, ... })
                                        │
                                  Video360Context
                                   ├─ entry: Video360Entry            ← payload
                                   ├─ isOpen: boolean                 ← derived (entry !== null)
-                                  ├─ hasOnboarded: boolean           ← per-session flag
-                                  ├─ open(entry) / close()
-                                  └─ markOnboarded()
+                                  └─ open(entry) / close()
                                        │
                                  Video360Overlay (renders when isOpen)
-                                  ├─ phase = hasOnboarded ? player : onboarding
-                                  ├─ load() → isReady
-                                  └─ on phase===player && isReady → mount sphere + play
+                                  ├─ branded loader until isReady
+                                  ├─ intro tap starts play (mobile gesture)
+                                  ├─ sphere host gated on isReady
+                                  └─ player chrome after intro
 ```
+
+Pill tap uses the same `openVideo360FromIconConfig` (`IconBubbleOverlay`). Do not build `Video360Entry` in two places.
 
 `Video360Context` lives in `web-viewer-sample-main/src/features/streaming/contexts/Video360Context.tsx`, provided in `StreamOnlyWindow.tsx` between `ControlProvider` and `ChatProvider`. See `react-contexts.mdc` for the full provider hierarchy.
 
@@ -251,11 +243,11 @@ See "Authoring a new 360° video" above. No code changes.
 ### Title overlay dwell time
 `TITLE_OVERLAY_HOLD_MS` constant in `Video360Overlay.tsx`.
 
-### Drag sensitivity
-`DRAG_SENSITIVITY` constant (degrees per CSS pixel) in `Video360Overlay.tsx`.
+### Drag look
+`LookGrabSession` (`LOOK_GRAB_SPHERE`) via `useVideoSphere.beginLookGrab` / `moveLookGrab`. Do not put analog °/px back on this overlay.
 
-### Persist `hasOnboarded` across page reloads
-Add `sessionStorage.getItem/setItem` in `Video360Context`'s `useState` initialiser and `markOnboarded`. Don't route through `worldStateSync`.
+### Do not restore overlay onboarding state
+The cinematic intro replaced the onboarding card. `hasOnboarded` and `markOnboarded` are removed. Do not persist a skip flag through `worldStateSync`.
 
 ### Render captions in a different position
 Use `.v360-captions` in `Video360Overlay.css` for position and `bottom` / `--with-controls` offsets. The short-viewport media query tweaks padding and spacing only; **font sizes** follow the same caption tokens as the videobook in all viewports (see `video-playback.mdc` § Caption size).
@@ -269,12 +261,14 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 
 | File | Purpose |
 |---|---|
-| `web-viewer-sample-main/src/features/streaming/overlays/video360/useVideoSphere.ts` | Three.js scene + `<video>` ownership; exposes `isReady`, `mount`, `load`, `play`, `pause`, `seek`, `addRotation`, caption fields. Header comment documents the mount-ordering rule. |
+| `web-viewer-sample-main/src/features/streaming/overlays/lookGrab.ts` | `LookGrabSession` FOV lock (NDC ↔ yaw/pitch); `LOOK_GRAB_SPHERE` |
+| `web-viewer-sample-main/src/features/streaming/overlays/video360/useVideoSphere.ts` | Three.js scene + `<video>` ownership; exposes `isReady`, `mount`, `load`, `play`, `pause`, `seek`, `addRotation`, `beginLookGrab` / `moveLookGrab`, caption fields. Header comment documents the mount-ordering rule. |
 | `web-viewer-sample-main/src/features/streaming/overlays/video360/Video360Overlay.tsx` | Phase machine, gesture/orientation wiring, transient title overlay, bottom controls, sphere host gated on `isReady`. |
-| `web-viewer-sample-main/src/features/streaming/overlays/video360/Video360Overlay.css` | `.v360-sphere`, `.v360-loading`, `.v360-title-overlay`, `.v360-captions`, onboarding card. |
-| `web-viewer-sample-main/src/features/streaming/contexts/Video360Context.tsx` | Provider + hook; owns `entry`, `isOpen`, `hasOnboarded`. |
+| `web-viewer-sample-main/src/features/streaming/overlays/video360/Video360Overlay.css` | `.v360-sphere`, `.v360-overlay--loading`, `.v360-title-overlay`, `.v360-captions`. |
+| `web-viewer-sample-main/src/features/streaming/contexts/Video360Context.tsx` | Provider + hook; owns `entry` and `isOpen`. |
 | `web-viewer-sample-main/src/features/streaming/contexts/index.ts` | Barrel export. |
-| `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | Registers `video360.open` interaction action; hides icon prim + map markers while overlay is open. |
+| `web-viewer-sample-main/src/features/streaming/contexts/ChatContext.tsx` | Registers `video360.open` → `openVideo360FromIconConfig`; hides icon prim + map markers while overlay is open. |
+| `web-viewer-sample-main/src/features/streaming/utils/openCmsRichMedia.ts` | Shared pill + Kit open for 360 / spatial / videobook / coin. |
 | `web-viewer-sample-main/src/features/streaming/overlays/iconBubble/IconBubbleOverlay.tsx` | Renders the "Watch 360° video: …" bubble for `mediaType === 'video360'`; suppresses itself when `video360.isOpen`. |
 | `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/parseVtt.ts` | Shared with spatial sound — minimal WebVTT parser + binary-search active-cue lookup. |
 | `web-viewer-sample-main/src/features/streaming/SharedOverlayLayer.tsx` | Mounts `<Video360Overlay />` alongside the other shared overlays. |
@@ -285,7 +279,7 @@ Replace the `SphereGeometry` + `MeshBasicMaterial` block in `useVideoSphere.moun
 | `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_normalize.py` | CMS `video360` row → interaction point. |
 | `kit-app-template-main/source/extensions/younite.usd_viewer_stage_core_extension/.../services/kit_services/camera_service.py` | `enter_xform_view()` / `exit_xform_view()` (shared with spatial sound). See `spatial-audio-overlay-pose.mdc`. |
 | `web-viewer-sample-main/src/features/streaming/overlays/xformViewCameraChannel.ts` | Kit→web ack for `xformViewCameraReady`. |
-| `kit-app-template-main/source/data/nucleus/videos/` | Optional asset storage (not loaded by basename at runtime). |
+| `kit-app-template-main/source/data/nucleus/videos/` | Unused leftover (not pulled; CMS signed `mediaUrl` only). Safe to delete locally. |
 
 ---
 

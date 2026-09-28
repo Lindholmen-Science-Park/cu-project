@@ -39,15 +39,25 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         nav.routeErrorByRouteId['bird_eye']
         ?? (previewRouteId ? nav.routeErrorByRouteId[previewRouteId] : undefined);
 
-    // Bird-eye cinematic tilt + pin hide (same begin/end helper as POI sheet).
+    // Bird-eye: pan to the preview destination, then cinematic tilt + pin hide.
     useEffect(() => {
-        if (!visible) return;
+        if (!visible || !preview) return;
         if (env.currentCamera !== 'bird_eye') return;
-        const session = beginBirdEyeCinematicFraming();
+        const session = beginBirdEyeCinematicFraming(
+            preview.kind === 'pin'
+                ? { worldPos: preview.worldPos }
+                : preview.kind === 'poi'
+                    ? {
+                        worldPos: preview.worldPos,
+                        primPath: preview.primPath,
+                        spawnPoint: preview.spawnPoint || undefined,
+                    }
+                    : { seatQuery: preview.seatQuery },
+        );
         return () => {
             endBirdEyeCinematicFraming(session);
         };
-    }, [visible, env.currentCamera]);
+            }, [visible, env.currentCamera, preview?.kind, preview?.routeKey]);
 
     const destinationLabel = preview?.displayLabel || nav.poiRouteDisplayLabel || t('search.findToilet');
     const travelMode: 'foot' | 'wheelchair' =
@@ -123,6 +133,10 @@ const MapMarkerDirectionsPanel: React.FC = () => {
         onSheetAnimationEnd,
         dragBind,
     } = useSheetDismissSwipe({ onClose: dismiss, enabled: visible });
+
+    const stopDragPointer = useCallback((e: React.PointerEvent) => {
+        e.stopPropagation();
+    }, []);
 
     useModalAccessibility(sheetRef, { enabled: visible && !sheetExiting });
 
@@ -415,6 +429,7 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                         <button
                             type="button"
                             className="cu-round-icon-btn map-marker-directions__back-btn"
+                            onPointerDown={stopDragPointer}
                             onClick={requestClose}
                             aria-label={t('search.directionsBack')}
                         >
@@ -423,10 +438,12 @@ const MapMarkerDirectionsPanel: React.FC = () => {
                         <h2 id="map-marker-directions-title" className="map-marker-directions__title">
                             {t('search.directionsTitle')}
                         </h2>
-                        <PanelCloseButton
-                            onClick={requestClose}
-                            ariaLabel={t('people.closePanel')}
-                        />
+                        <span className="map-marker-directions__close-wrap" onPointerDown={stopDragPointer}>
+                            <PanelCloseButton
+                                onClick={requestClose}
+                                ariaLabel={t('people.closePanel')}
+                            />
+                        </span>
                     </div>
                 </div>
 

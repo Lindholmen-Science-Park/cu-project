@@ -15,6 +15,10 @@ import {
     dispatchNavTourAutoMoveStatus,
     dispatchNavTourRouteArrival,
 } from '../../../cu/overlays/onboarding/navTour/navTourNavigationBridge';
+import {
+    clearOsmTravelHint,
+    setOsmTravelFromPathClass,
+} from '../../overlays/osmTravelHint/osmTravelHintStore';
 
 function parseNavigationGuideSteps(raw: unknown): NavigationGuideStep[] | undefined {
     if (!Array.isArray(raw)) return undefined;
@@ -47,19 +51,16 @@ function syncNavigationAutoMoveOff(): void {
 
 export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     const et = event.event_type;
-    if (et === 'bowlConnectivityNodeIdentified') {
+    if (et === 'playerFlyModeStatus') {
         const p = event.payload || {};
-        const shortId = p.shortId || p.id || '';
-        console.log(
-            `[bowl node] ${shortId}`,
-            p.id,
-            `dist=${p.distanceCm}cm`,
-            `pos=${JSON.stringify(p.pos)}`
-        );
+        if (p.enabled == null) return;
+        try {
+            s.setPlayerFlyMode?.(!!p.enabled);
+        } catch { /* noop */ }
         return;
     }
 
-    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'bowlConnectivityStatus' || et === 'navigationGraphStatus') {
+    if (et === 'accessibilityDiffStatus' || et === 'navmeshDebugStatus' || et === 'navmeshEdgeGuardianStatus' || et === 'navigationGraphStatus' || et === 'colliderDebugStatus' || et === 'arenaRingsOverlayStatus') {
         const p = event.payload || {};
         if (p.visible == null) return;
         const vis = !!p.visible;
@@ -68,12 +69,14 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
                 s.setAccessibilityDiffVisible?.(vis);
             } else if (et === 'navmeshDebugStatus') {
                 s.setNavmeshDebugOverlayVisible?.(vis);
-            } else if (et === 'bowlConnectivityStatus') {
-                s.setBowlConnectivityOverlayVisible?.(vis);
             } else if (et === 'navigationGraphStatus') {
                 s.setNavigationGraphOverlayVisible?.(vis);
             } else if (et === 'navmeshEdgeGuardianStatus') {
                 s.setNavmeshEdgeGuardianVisible?.(vis);
+            } else if (et === 'colliderDebugStatus') {
+                s.setColliderDebugOverlayVisible?.(vis);
+            } else if (et === 'arenaRingsOverlayStatus') {
+                s.setArenaRingsOverlayVisible?.(vis);
             }
         } catch { /* noop */ }
         return;
@@ -278,16 +281,12 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
             s.lastSeatPositionRef.current = null;
         }
         if (routeId === 'poi_nav') {
-            s.setActivePoiRouteId(null);
-            s.lastPoiPrimPathRef.current = null;
-            s.lastPoiDisplayNameRef.current = null;
             s.setRestroomTrackingScreen(false);
+            try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch {}
         }
         if (routeId === 'quiet_zone_nav') {
-            s.setActiveQuietZoneRouteId(null);
-            s.lastQuietZonePrimPathRef.current = null;
-            s.lastQuietZoneDisplayNameRef.current = null;
             s.setQuietZoneTrackingScreen(false);
+            try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch {}
         }
         console.warn(`[navmeshRouteError] Route "${routeId}" failed: ${error}`);
         return;
@@ -335,8 +334,15 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
         return;
     }
 
+    if (event.event_type === 'playerPathClassChange') {
+        const next = String((event.payload || {}).next || '');
+        setOsmTravelFromPathClass(next);
+        return;
+    }
+
     if (event.event_type === 'autoMoveStatus') {
         const p = event.payload || {};
+        if (!p.active) clearOsmTravelHint();
         if (dispatchNavTourAutoMoveStatus(p)) return;
         handleAutoMoveStatus(event, s);
         return;

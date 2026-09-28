@@ -306,12 +306,12 @@ class SeatDirectionsHandler:
             via_list = list(reversed(forward)) if start_is_seat else list(forward)
             try:
                 from younite.navmesh_route_extension.events.helpers import (
-                    enrich_route_vias_with_bowl,
+                    enrich_guided_route_vias,
                 )
 
                 player_ref = fp_ref if not start_is_seat else seat_ref
                 dest_ref = seat_ref if not start_is_seat else fp_ref
-                via_list = enrich_route_vias_with_bowl(
+                via_list = enrich_guided_route_vias(
                     player_ref,
                     dest_ref,
                     via_list,
@@ -321,7 +321,7 @@ class SeatDirectionsHandler:
                     has_shortcut=False,
                 )
             except Exception as exc:
-                print(f"[feature_commands] seat directions bowl enrich failed: {exc}")
+                print(f"[feature_commands] seat directions guided enrich failed: {exc}")
             print(
                 f"[feature_commands] seat directions waypoints: "
                 f"{len(via_list)} via-points "

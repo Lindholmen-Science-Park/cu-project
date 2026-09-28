@@ -8,7 +8,7 @@ from .geometry import is_segment_on_navmesh, xz_dist2
 from .types import (
     DEFAULT_ISLAND,
     ENTRANCE_PREFIX,
-    NAVMESH_TOLERANCE_CM,
+    NAVMESH_TOLERANCE_M,
     ComposedLeg,
     ComposedRoute,
     Vec3,
@@ -16,10 +16,16 @@ from .types import (
 from .finalize import finalize_route
 
 # Skip redundant anchor when already at a graph node / destination.
-_GRAPH_ENDPOINT_EPS_CM = 80.0
+_GRAPH_ENDPOINT_EPS_M = 0.80
+# Ramp / stair legs. NavMesh string-pull hugs a polygon edge, so a clear
+# slope walks the side of the ramp. A chord is used only when it stays on
+# the mesh in 3D (a blocked chord keeps the NavMesh detour).
+_SLOPE_LEG_DY_M = 0.40
+_SLOPE_LEG_SAMPLE_M = 0.80
+_SLOPE_LEG_ON_MESH_M = 0.60
 
 
-def _xz_dist_cm(a: Vec3, b: Vec3) -> float:
+def _xz_dist_m(a: Vec3, b: Vec3) -> float:
     return float(xz_dist2(a, b)) ** 0.5
 
 
@@ -64,7 +70,7 @@ class NavmeshMixin:
             dx = float(cp.x) - pos[0]
             dz = float(cp.z) - pos[2]
             d2 = dx * dx + dz * dz
-            return d2 <= (NAVMESH_TOLERANCE_CM * NAVMESH_TOLERANCE_CM)
+            return d2 <= (NAVMESH_TOLERANCE_M * NAVMESH_TOLERANCE_M)
         except Exception:
             return False
 
@@ -101,6 +107,34 @@ class NavmeshMixin:
             return (float(cp.x), float(cp.y), float(cp.z))
         except Exception:
             return None
+
+    def _probe_navmesh_point(self, pos: Vec3) -> str:
+        """3D on/off-mesh label for Kit logs (XZ-only checks miss seats above aisles)."""
+        snap = self._nearest_navmesh_point(pos)
+        if snap is None:
+            return "OFF-MESH (no closest point)"
+        dx = float(snap[0]) - float(pos[0])
+        dy = float(snap[1]) - float(pos[1])
+        dz = float(snap[2]) - float(pos[2])
+        d3 = (dx * dx + dy * dy + dz * dz) ** 0.5
+        dxz = (dx * dx + dz * dz) ** 0.5
+        if d3 <= NAVMESH_TOLERANCE_M:
+            return f"on-mesh (3D {d3:.2f} m)"
+        return (
+            f"OFF-MESH 3D={d3:.2f} m XZ={dxz:.2f} m dY={dy:+.2f} m "
+            f"snap=({snap[0]:.1f},{snap[1]:.1f},{snap[2]:.1f})"
+        )
+
+    def _log_off_mesh_if_needed(self, label: str, pos: Vec3) -> bool:
+        """Log when ``pos`` is off the walking mesh. Return True if off-mesh."""
+        probe = self._probe_navmesh_point(pos)
+        if not probe.startswith("OFF-MESH"):
+            return False
+        print(
+            f"[route_composer] {label} is {probe} "
+            f"at ({pos[0]:.1f},{pos[1]:.1f},{pos[2]:.1f})"
+        )
+        return True
 
     def _scan_entrances(self) -> List[Tuple[str, str, Vec3]]:
         """Return ``[(island, name, pos), ...]`` for every main entrance."""
@@ -154,12 +188,7 @@ class NavmeshMixin:
             print(f"[route_composer] navmesh import failed: {exc}")
             return None
 
-        override = None
-        if self._mode_cache is not None:
-            try:
-                override = self._mode_cache.get_active_navmesh()
-            except Exception:
-                override = None
+        override = self._active_navmesh()
 
         try:
             success, pts, _err = calculate_path_points(
@@ -179,22 +208,152 @@ class NavmeshMixin:
 
         poly = [(float(p[0]), float(p[1]), float(p[2])) for p in pts]
 
-        if len(poly) == 2:
+        if len(poly) == 2 and override is not None:
             try:
-                navmesh_for_validate = override
-                if navmesh_for_validate is None:
-                    import omni.anim.navigation.core as nav_mod
-
-                    inav = nav_mod.acquire_interface()
-                    navmesh_for_validate = inav.get_navmesh() if inav else None
-                if navmesh_for_validate is not None and not is_segment_on_navmesh(
-                    navmesh_for_validate, poly[0], poly[1],
-                ):
+                if not is_segment_on_navmesh(override, poly[0], poly[1]):
                     return None
             except Exception:
                 pass
 
         return poly
+
+    def _active_navmesh(self):
+        if self._mode_cache is not None:
+            try:
+                mesh = self._mode_cache.get_active_navmesh()
+                if mesh is not None:
+                    return mesh
+            except Exception:
+                pass
+        try:
+            import omni.anim.navigation.core as nav_mod
+
+            inav = nav_mod.acquire_interface()
+            return inav.get_navmesh() if inav else None
+        except Exception:
+            return None
+
+    def _slope_chord_on_navmesh(self, navmesh, a: Vec3, b: Vec3) -> bool:
+        """True when the straight climb stays on the walkable surface."""
+        import carb
+
+        dx = float(b[0]) - float(a[0])
+        dy = float(b[1]) - float(a[1])
+        dz = float(b[2]) - float(a[2])
+        length = (dx * dx + dy * dy + dz * dz) ** 0.5
+        if length < 0.05:
+            return False
+        steps = max(2, int(length / _SLOPE_LEG_SAMPLE_M))
+        tol2 = _SLOPE_LEG_ON_MESH_M * _SLOPE_LEG_ON_MESH_M
+        for i in range(1, steps):
+            t = i / float(steps)
+            sx = float(a[0]) + dx * t
+            sy = float(a[1]) + dy * t
+            sz = float(a[2]) + dz * t
+            try:
+                result = navmesh.query_closest_point(
+                    target=carb.Float3(sx, sy, sz),
+                )
+            except Exception:
+                return False
+            if result is None:
+                return False
+            cp, _ = result
+            ex = float(cp.x) - sx
+            ey = float(cp.y) - sy
+            ez = float(cp.z) - sz
+            if (ex * ex + ey * ey + ez * ez) > tol2:
+                return False
+        return True
+
+    def _straight_slope_leg(self, a: Vec3, b: Vec3) -> Optional[List[Vec3]]:
+        """Straight node-to-node climb when the chord is on the NavMesh."""
+        dy = float(b[1]) - float(a[1])
+        if abs(dy) < _SLOPE_LEG_DY_M:
+            return None
+        navmesh = self._active_navmesh()
+        if navmesh is None or not self._slope_chord_on_navmesh(navmesh, a, b):
+            return None
+        dx = float(b[0]) - float(a[0])
+        dz = float(b[2]) - float(a[2])
+        length = (dx * dx + dy * dy + dz * dz) ** 0.5
+        steps = max(1, int(length / _SLOPE_LEG_SAMPLE_M))
+        pts: List[Vec3] = []
+        for i in range(steps + 1):
+            t = i / float(steps)
+            pts.append((
+                float(a[0]) + dx * t,
+                float(a[1]) + dy * t,
+                float(a[2]) + dz * t,
+            ))
+        return pts
+
+    def _navmesh_approach(
+        self,
+        start: Vec3,
+        end: Vec3,
+        ctx: ComposeContext,
+        *,
+        follow_nodemap: bool,
+    ) -> Optional[List[Vec3]]:
+        """NavMesh polyline from ``start`` to ``end``.
+
+        Overview routes (``enable_corridor_routing``) walk the nodemap
+        to an outside node so the path leaves through the plaza graph
+        instead of a raw mesh chord. A failed stitch falls back to one
+        direct NavMesh query.
+        """
+        if follow_nodemap and ctx.enable_corridor_routing:
+            vias = self._plan_intra_island_via(start, end)
+            if vias:
+                stitched = self._stitch_navmesh_via_polyline(start, vias, end, ctx)
+                if stitched is not None:
+                    return stitched
+        return self._navmesh_leg(start, end, ctx)
+
+    def _stitch_navmesh_via_polyline(
+        self,
+        start: Vec3,
+        via: List[Vec3],
+        end: Vec3,
+        ctx: ComposeContext,
+    ) -> Optional[List[Vec3]]:
+        """Concatenate NavMesh legs along graph vias. ``None`` if a leg fails."""
+        seg_ctx = self._seg_ctx_for_stitch(ctx)
+        anchors: List[Vec3] = [
+            (float(start[0]), float(start[1]), float(start[2])),
+        ]
+        for p in via:
+            pt = (float(p[0]), float(p[1]), float(p[2]))
+            if _xz_dist_m(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_M:
+                anchors.append(pt)
+        end_pt = (float(end[0]), float(end[1]), float(end[2]))
+        if _xz_dist_m(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
+            anchors.append(end_pt)
+        if len(anchors) < 2:
+            return None
+
+        out: List[Vec3] = []
+        n_legs = len(anchors) - 1
+        for i in range(n_legs):
+            a = anchors[i]
+            b = anchors[i + 1]
+            seg = self._straight_slope_leg(a, b)
+            if seg is None:
+                seg = self._navmesh_leg(a, b, seg_ctx)
+            if seg is None:
+                print(
+                    "[route_composer] graph→osm bridge leg failed "
+                    f"{i + 1}/{n_legs}: "
+                    f"({a[0]:.0f},{a[1]:.0f},{a[2]:.0f}) -> "
+                    f"({b[0]:.0f},{b[1]:.0f},{b[2]:.0f})"
+                )
+                return None
+            if out:
+                out.extend(seg[1:])
+            else:
+                out.extend(seg)
+        return out if len(out) >= 2 else None
 
     def _plan_intra_island_via(
         self, start: Vec3, end: Vec3,
@@ -229,19 +388,6 @@ class NavmeshMixin:
             debug_log=ctx.debug_log,
         )
 
-    def _stitch_via_cap(self, via_count: int) -> int:
-        try:
-            from ..navigation_graph.via_utils import (
-                MAX_SEAT_STITCH_VIA_POINTS,
-                MAX_STITCH_VIA_POINTS,
-            )
-
-            if via_count > MAX_STITCH_VIA_POINTS:
-                return MAX_SEAT_STITCH_VIA_POINTS
-            return MAX_STITCH_VIA_POINTS
-        except Exception:
-            return 16
-
     def _build_multi_segment_navmesh_route(
         self,
         start: Vec3,
@@ -254,12 +400,7 @@ class NavmeshMixin:
     ) -> Optional[ComposedRoute]:
         """NavMesh stitch along graph node coordinates: player → vias → destination."""
         _ = corridor_end
-        from ..navigation_graph.via_utils import compact_stitch_vias
-
-        via = compact_stitch_vias(
-            list(via),
-            max_points=self._stitch_via_cap(len(via)),
-        )
+        via = list(via)
         seg_ctx = self._seg_ctx_for_stitch(ctx)
 
         anchors: List[Vec3] = [
@@ -267,12 +408,14 @@ class NavmeshMixin:
         ]
         for p in via:
             pt = (float(p[0]), float(p[1]), float(p[2]))
-            if _xz_dist_cm(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_CM:
+            if _xz_dist_m(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_M:
                 anchors.append(pt)
 
         end_pt = (float(end[0]), float(end[1]), float(end[2]))
-        if _xz_dist_cm(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_CM:
+        if _xz_dist_m(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
             anchors.append(end_pt)
+
+        self._log_off_mesh_if_needed("dest endpoint", end_pt)
 
         if len(anchors) < 2:
             return None
@@ -282,14 +425,37 @@ class NavmeshMixin:
         for i in range(n_legs):
             a = anchors[i]
             b = anchors[i + 1]
-            seg = self._navmesh_leg(a, b, seg_ctx)
+            seg = self._straight_slope_leg(a, b)
+            if seg is not None:
+                print(
+                    "[nodemap] slope leg straight "
+                    f"{i + 1}/{n_legs} dy={float(b[1]) - float(a[1]):.2f} m"
+                )
+            else:
+                seg = self._navmesh_leg(a, b, seg_ctx)
             if seg is None:
+                dest_tail = i == n_legs - 1
                 print(
                     "[route_composer] graph→navmesh leg failed "
                     f"{i + 1}/{n_legs}: "
                     f"({a[0]:.0f},{a[1]:.0f},{a[2]:.0f}) -> "
                     f"({b[0]:.0f},{b[1]:.0f},{b[2]:.0f})"
+                    + (" (dest tail)" if dest_tail else "")
                 )
+                print(f"[route_composer]   start {self._probe_navmesh_point(a)}")
+                end_probe = self._probe_navmesh_point(b)
+                print(f"[route_composer]   end   {end_probe}")
+                if dest_tail:
+                    if end_probe.startswith("OFF-MESH"):
+                        print(
+                            "[route_composer] dest endpoint is off NavMesh "
+                            f"at ({b[0]:.1f},{b[1]:.1f},{b[2]:.1f})"
+                        )
+                    else:
+                        print(
+                            "[route_composer] dest endpoint is on NavMesh; "
+                            "no walkable connection from last via (mesh hole)"
+                        )
                 return None
             leg_points.append(seg)
 
@@ -318,6 +484,14 @@ class NavmeshMixin:
             return None
         pts = self._navmesh_leg(route_end, end, ctx)
         if pts is None:
+            print(
+                "[route_composer] NavMesh tail failed "
+                f"({route_end[0]:.0f},{route_end[1]:.0f},{route_end[2]:.0f}) -> "
+                f"({end[0]:.0f},{end[1]:.0f},{end[2]:.0f})"
+            )
+            print(f"[route_composer]   start {self._probe_navmesh_point(route_end)}")
+            print(f"[route_composer]   end   {self._probe_navmesh_point(end)}")
+            self._log_off_mesh_if_needed("dest endpoint", end)
             return None
         return ComposedLeg("navmesh", island, pts)
 

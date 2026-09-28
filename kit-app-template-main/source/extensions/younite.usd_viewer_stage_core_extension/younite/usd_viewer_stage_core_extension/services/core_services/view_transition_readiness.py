@@ -18,12 +18,34 @@ from typing import Optional
 _LOD_SETTING = "/younite/stadium/currentLod"
 
 
+def _stadium_has_lod_variants() -> bool:
+    try:
+        import omni.usd
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return False
+        prim = stage.GetPrimAtPath("/World/Skandinavium")
+        if not prim or not prim.IsValid():
+            return False
+        vsets = prim.GetVariantSets()
+        if not vsets or not vsets.HasVariantSet("lod"):
+            return False
+        names = set(prim.GetVariantSet("lod").GetVariantNames() or [])
+        return "full" in names and "light" in names
+    except Exception:
+        return False
+
+
 def _expected_stadium_lod_for_view_type(view_type: str) -> Optional[str]:
+    if view_type not in ("birdEye", "firstPerson"):
+        return None
+    # New stadium has no light variant — both views keep the full model.
+    if not _stadium_has_lod_variants():
+        return "full"
     if view_type == "birdEye":
         return "light"
-    if view_type == "firstPerson":
-        return "full"
-    return None
+    return "full"
 
 
 def _read_stadium_lod() -> Optional[str]:

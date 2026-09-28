@@ -22,14 +22,15 @@ Single A → B walkable pathfinder used by **every** route in the engine — `pl
 - `allow_osm_bridge=False` runs only `_same_navmesh`. Threaded `player` clicks pass `True` only when view is `birdEye` or the OSM route overlay is visible.
 - OSM mode is `NavMeshModeCache.get_active_mode()` (fallback `"walking"`). No per-compose `mode=` kwarg; dev `osmNavigateSetMode` does not go through the composer.
 - `FeatureCommandsService` and `navmesh_route_extension` share `get_route_composer()` so the mode cache stays consistent.
-- OSM legs use `OSM_SEGMENT_SPEED = 1500 / 140` (~15 m/s). Indoor NavMesh legs stay `1.0` × the 140 cm/s auto-mover base (`cct-movement.mdc`). Overlay walk speed aliases this constant (`osm-route-overlay.mdc`).
+- OSM street legs use `OSM_SEGMENT_SPEED = 7.5 / 1.4` (~7.5 m/s). On a hybrid route the NavMesh approach *out* to the street uses that same pace. Nodemap legs *after* the OSM bridge (city → seat / toilet / quiet zone) stay `1.0` × the 1.4 m/s auto-mover base (`cct-movement.mdc`). Overlay walk speed aliases this constant (`osm-route-overlay.mdc`).
+- Player start (`start_use_ground`) is a **short** downward PhysX ray from the prim (0.50 m / 5 m). Do not leave leftover centimetre `50` / `500` — the ray starts above indoor roofs and Recast cannot connect roof→floor.
 
 ## Key files
 - `route_composer/composer.py` — `RouteComposer.compose()` orchestration
 - `route_composer/cases.py` — `_same_navmesh` / `_navmesh_to_osm` / `_osm_to_navmesh` / `_cross_navmesh` / `_osm_to_osm`
 - `route_composer/measure.py` — `compose_with_measure()` (base / actual / crowd+sound deltas)
 - `route_composer/registry.py` — `get_route_composer()` / `set_route_composer()` / `set_route_service()`
-- `route_composer/types.py` — `OSM_SEGMENT_SPEED` (`1500 / 140`) and other tunables
+- `route_composer/types.py` — `OSM_SEGMENT_SPEED` (`7.5 / 1.4`) and other tunables
 - `route_engine/compute.py` / `player_route.py` — `_compute_path` and threaded player compose
 - `feature_commands_service/map_marker_directions.py` — directions commit (`useComposer: True`)
 
@@ -46,7 +47,7 @@ Single A → B walkable pathfinder used by **every** route in the engine — `pl
 - Pass `allow_osm_bridge=True` for first-person gap-clicks (misclassified off-mesh → OSM polyline).
 - Run `smooth_path_xz` on polylines that have OSM legs or via-points.
 - Expect `osmNavigateSetMode` to change composer OSM legs — CU `NavMeshModeCache` is the source of truth.
-- Raise the indoor auto-mover base to keep OSM at 15 m/s — change `OSM_SEGMENT_SPEED` and keep the overlay alias.
+- Raise the indoor auto-mover base to change OSM pace — change `OSM_SEGMENT_SPEED` and keep the overlay alias. The NavMesh walk that happens before the OSM leg follows that constant. Nodemap legs after the bridge stay at indoor 1×.
 
 The route engine no longer has separate "raw NavMesh", "multi-segment via-points", or "measure breakdown" branches — those behaviours are now selected by passing the right keyword arguments to `compose()`:
 
@@ -73,7 +74,7 @@ There is no `_compute_via_composer` / `_compute_multi_segment` / `compute_route_
 | `cases.py` | Per-terrain case handlers (`_same_navmesh`, `_navmesh_to_osm`, `_osm_to_navmesh`, `_cross_navmesh`, `_osm_to_osm`) |
 | `shortcuts.py` | Shortcut pre-pass, guided-plan stitch, shortcut-chain leg assembly |
 | `finalize.py` | `finalize_route()` — stitch legs into flat polyline + segment speeds/classes |
-| `osm_classes.py` | OSM edge-class recovery after trim/stitch (`osm_leg_classes`) |
+| `osm_classes.py` | OSM connector stitch (`stitch_osm_leg`) and edge-class recovery (`osm_leg_classes`) |
 | `osm.py` | `OsmLegPlanner` — `OsmGraphService` wrapper + cached `/World/OSM_Roads` offset + Dijkstra leg + forward-bias probe |
 | `measure.py` | `compose_with_measure()` — runs `compose()` 1-3 times to build the base / actual / crowd-delta / sound-delta breakdown the seat / find-toilets / quiet-zone UI consumes |
 | `types.py` | `ComposedLeg` / `ComposedRoute` dataclasses + tunable constants |
@@ -137,7 +138,7 @@ Parallel to `segment_speeds`, one class string per segment. Possible values:
 | Class | Meaning |
 |---|---|
 | `navmesh` | NavMesh leg segment |
-| `bridge` | Synthetic segment connecting a NavMesh leg to an adjacent OSM leg (the entrance → first-OSM-node handover) |
+| `bridge` | Synthetic segment connecting a NavMesh leg to an adjacent OSM leg (outside nodemap node → first OSM walkway node) |
 | `pedestrian` / `steps` / `residential` / `arterial` / `highway` | OSM edge class — matches `OsmGraphService.path_to_edge_classes()` |
 
 `PointClickAutoMover` consumes this channel to detect path-class transitions at runtime (e.g. `navmesh → bridge → pedestrian → residential`) and dispatches `playerPathClassChange { prev, next, segIdx, routeId }`. See `osm-navigation.mdc` for the event contract.
@@ -214,13 +215,13 @@ Island cases / OSM Dijkstra / stitch: **`route-composer-algorithm.mdc`**. Engine
 
 | Constant | Value | Purpose |
 |---|---|---|
-| `NAVMESH_TOLERANCE_CM` | 50.0 | XZ tolerance for "is this position on a NavMesh?" inside the composer (bird-eye pins use magnet distance separately) |
-| `OSM_SEGMENT_SPEED` | `1500 / 140` (~10.71) | Per-segment speed multiplier for OSM crossings (≈15 m/s on top of the 1.4 m/s indoor base) |
+| `NAVMESH_TOLERANCE_M` | 0.50 | XZ tolerance (metres) for "is this position on a NavMesh?" inside the composer (bird-eye pins use magnet distance separately) |
+| `OSM_SEGMENT_SPEED` | `7.5 / 1.4` (~5.36) | Street pace (≈7.5 m/s). Also the NavMesh approach that happens before the OSM leg. Indoor nodemap after the bridge stays `1.0` |
 | `NAVMESH_SEGMENT_SPEED` | 1.0 | Per-segment speed multiplier for NavMesh segments (base speed) |
 | `DEFAULT_WALK_SPEED_M_PER_S` | 1.3 | Base walking speed for the ETA estimate; matches `route_measure.constants.DEFAULT_WALK_SPEED_M_PER_S` |
 | `DEFAULT_ISLAND` | `"scandinavium"` | Legacy fallback for entrance waypoints without an island prefix |
 | `ENTRANCE_PREFIX` | `"nav_waypoint_entrance_"` | Entrance prim name prefix |
-| `RouteComposer._OSM_ENTRY_FORWARD_BIAS_CM` | 500.0 | Forward-bias distance for the OSM `nearest_node` probe (avoids 180° hooks at the bridge) |
+| `RouteComposer._OSM_ENTRY_FORWARD_BIAS_M` | 5.0 | Forward-bias distance for the OSM `nearest_node` probe (avoids 180° hooks at the bridge) |
 
 ---
 
@@ -284,7 +285,7 @@ If the feature wires into the route engine via `set_route_for_id`, just pass the
 - Bird-eye pin anywhere (the main consumer today): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`
 - NavMesh path refinement (validated straightening, smoothing): `.cursor/rules/topics/navmesh-path-refinement.mdc`
 - Dual-mode NavMesh cache (walking vs wheelchair): `.cursor/rules/topics/navmesh-dual-mode.mdc`
-- Waypoint routing (corridor graph, `plan_route`, post-elevator kwargs): `.cursor/rules/topics/waypoint-routing.mdc`
+- Corridor graph (`navigation_graph.json` A*, `plan_nodemap_route`): `.cursor/rules/topics/navigation-graph.mdc` (`waypoint-routing.mdc` is the retired `plan_route` planner)
 - Navigation shortcuts (elevator legs, `corridor_section`): `.cursor/rules/topics/shortcuts.mdc`
 - Route measurement (distance / ETA contract): `.cursor/rules/topics/route-measurement.mdc`
 - Algorithm / callers: `route-composer-algorithm.mdc`, `route-composer-callers.mdc`

@@ -74,3 +74,11 @@ echo.
 echo ========================================
 echo SUCCESS: Nucleus pull complete
 echo ========================================
+echo.
+echo Generating city-tile Roadmarkings RTX overlay...
+python "%~dp0scripts\generate_city_tile_roadmark_shadow_edits.py"
+if %ERRORLEVEL% neq 0 (
+    echo WARNING: Roadmarkings overlay failed — run: python scripts\generate_city_tile_roadmark_shadow_edits.py
+) else (
+    echo OK: Roadmarkings overlay generated.
+)

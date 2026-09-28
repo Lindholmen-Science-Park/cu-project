@@ -1,7 +1,7 @@
 """Hide CMS rich-media icons, POI coins, and NPC avatars during immersive overlays.
 
 CMS/coins use the Payload Orchestrator via :class:`CmsIconVisibility`.
-Engine.json NPC avatars (Saga/Oliv/Vera) use :class:`NpcImmersiveVisibility` —
+CMS NPC avatars use :class:`NpcImmersiveVisibility` —
 **not** ``avatarPrim.hide`` / ``avatarPrim.show`` (those are chat-only in
 ``ai_agent_extension``).
 """
@@ -34,7 +34,7 @@ class CmsIconVisibility:
         *,
         icon_registry: Optional[Dict[str, Any]] = None,
     ) -> None:
-        """Hide CMS placement icons and engine/POI coins (not NPC avatars)."""
+        """Hide peer CMS placements, including POI coins (not NPC avatars)."""
         try:
             import omni.usd
             from younite.payload_orchestrator_core_extension import Priority, hide
@@ -73,12 +73,6 @@ class CmsIconVisibility:
             prim_path = str(entry.get("prim_path") or "").strip()
             if prim_path:
                 coin_paths.add(prim_path)
-
-        world = stage.GetPrimAtPath("/World")
-        if world and world.IsValid():
-            for child in world.GetChildren():
-                if child.GetName().startswith("coin_"):
-                    coin_paths.add(str(child.GetPath()))
 
         for path in sorted(coin_paths):
             if except_path and path.rstrip("/") == except_path:
@@ -232,7 +226,7 @@ def restore_npc_avatar_subtree(
 
 
 class NpcImmersiveVisibility:
-    """Hide/show engine.json NPCs during spatial sound / 360° (not chat)."""
+    """Hide/show CMS NPC avatars during spatial sound / 360° (not chat)."""
 
     def __init__(self) -> None:
         self._hidden_entries: list[NpcEntry] = []

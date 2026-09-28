@@ -137,6 +137,153 @@ def _ssl_context() -> ssl.SSLContext:
     return ctx
 
 
+_DISPLAYED_CAMERA_HEIGHTS = (1.0, 1.2, 1.4, 1.7, 1.95)
+_TIME_OF_DAY_MINUTES = frozenset({
+    0, 480, 540, 600, 660, 720, 780, 840, 900, 960,
+    1020, 1080, 1140, 1200, 1260, 1320, 1380,
+})
+_MAX_EVENTS = 50
+
+
+def _as_int(value: Any) -> Optional[int]:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value == int(value):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            number = float(value.strip())
+        except ValueError:
+            return None
+        if number == int(number):
+            return int(number)
+    return None
+
+
+def _as_bool(value: Any) -> Optional[bool]:
+    """Transport may stringify booleans. The HTTP body must be a real bool."""
+    if isinstance(value, bool):
+        return value
+    if value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in ("true", "1"):
+            return True
+        if low in ("false", "0"):
+            return False
+    return None
+
+
+def _camera_height(value: Any) -> Optional[float]:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    best = min(_DISPLAYED_CAMERA_HEIGHTS, key=lambda height: abs(height - number))
+    if abs(best - number) > 0.02:
+        return None
+    return best
+
+
+def _time_of_day_minutes(value: Any) -> Optional[int]:
+    minutes = _as_int(value)
+    if minutes is None:
+        return None
+    if minutes == 1440:
+        minutes = 0
+    return minutes if minutes in _TIME_OF_DAY_MINUTES else None
+
+
+def _event_name(raw: Any) -> Optional[dict[str, str]]:
+    if isinstance(raw, str):
+        text = raw.strip()
+        return {"sv": text, "en": text} if text else None
+    if not isinstance(raw, dict):
+        return None
+    sv = str(raw.get("sv") or "").strip()
+    en = str(raw.get("en") or "").strip()
+    fallback = sv or en
+    if not fallback:
+        return None
+    return {"sv": sv or fallback, "en": en or fallback}
+
+
+def _events(raw: Any) -> Optional[list[dict[str, Any]]]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            return None
+    if not isinstance(raw, list):
+        return None
+    events: list[dict[str, Any]] = []
+    for row in raw:
+        if not isinstance(row, dict) or row.get("enabled") is False:
+            continue
+        event_id = str(row.get("id") or "").strip()
+        name = _event_name(row.get("name"))
+        if not event_id or name is None:
+            continue
+        events.append({"id": event_id, "name": name})
+        if len(events) >= _MAX_EVENTS:
+            break
+    return events
+
+
+def _app_context_fields(raw: Any) -> dict[str, Any]:
+    """Copy this turn's settings onto the HTTP body. Unknown values are omitted."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            return {}
+    if not isinstance(raw, dict):
+        return {}
+
+    fields: dict[str, Any] = {}
+    persona_id = raw.get("persona_id")
+    if isinstance(persona_id, str) and persona_id.strip():
+        fields["persona_id"] = persona_id.strip()
+
+    env_volume = _as_int(raw.get("envVolume"))
+    if env_volume is not None and 0 <= env_volume <= 100:
+        fields["envVolume"] = env_volume
+
+    text_size = _as_int(raw.get("textSizePct"))
+    if text_size is not None and 85 <= text_size <= 115:
+        fields["textSizePct"] = text_size
+
+    camera_height = _camera_height(raw.get("cameraHeight"))
+    if camera_height is not None:
+        fields["cameraHeight"] = camera_height
+
+    time_minutes = _time_of_day_minutes(raw.get("timeOfDayMinutes"))
+    if time_minutes is not None:
+        fields["timeOfDayMinutes"] = time_minutes
+
+    people_visible = _as_bool(raw.get("peopleVisible"))
+    if people_visible is not None:
+        fields["peopleVisible"] = people_visible
+
+    if "selected_event_id" in raw:
+        selected = raw.get("selected_event_id")
+        if selected is None:
+            fields["selected_event_id"] = None
+        elif isinstance(selected, str) and selected.strip():
+            fields["selected_event_id"] = selected.strip()
+
+    if "events" in raw:
+        events = _events(raw.get("events"))
+        if events is not None:
+            fields["events"] = events
+    return fields
+
+
 def _parse_api_response(raw: str) -> dict[str, Any]:
     """Parse JSON or SSE (accesscity.goteborg.se /chat) into an AgentResponse dict."""
     stripped = raw.strip()
@@ -238,11 +385,16 @@ class APIClient:
         language: str = "en",
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
+        player_position: Optional[list] = None,
+        player_rotation: Optional[list] = None,
+        app_context: Optional[dict] = None,
     ) -> AgentResponse:
         """Send a user message and return the parsed ``AgentResponse``.
 
         ``session_id`` is required. UI language is sent as ``app_language``
-        (``"en"`` / ``"sv"``).
+        (``"en"`` / ``"sv"``). ``app_context`` is this turn's settings
+        snapshot; it is not stored. ``player_position`` is stage XYZ.
+        ``player_rotation`` is horizontal look yaw as ``[0, yaw, 0]`` degrees.
 
         Raises ``APIError`` on any failure so the caller can emit a
         user-friendly error event.
@@ -252,7 +404,10 @@ class APIClient:
                 "I'm currently offline. Please try again later.",
                 error_type="offline",
             )
-        return self._call_api(text, session_id, avatar_id, language, latitude, longitude)
+        return self._call_api(
+            text, session_id, avatar_id, language,
+            latitude, longitude, player_position, player_rotation, app_context,
+        )
 
     def close_session(self, session_id: str) -> None:
         """Tell the API to close a session. Best-effort, errors are swallowed."""
@@ -288,15 +443,40 @@ class APIClient:
         language: str,
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
+        player_position: Optional[list] = None,
+        player_rotation: Optional[list] = None,
+        app_context: Optional[dict] = None,
     ) -> AgentResponse:
         payload: dict = {
             "prompt": text,
             "session_id": session_id,
             "app_language": language,
         }
+        payload.update(_app_context_fields(app_context))
         if latitude is not None and longitude is not None:
             payload["latitude"] = latitude
             payload["longitude"] = longitude
+        player: dict = {}
+        if (
+            isinstance(player_position, (list, tuple))
+            and len(player_position) >= 3
+        ):
+            player["position"] = [
+                float(player_position[0]),
+                float(player_position[1]),
+                float(player_position[2]),
+            ]
+        if (
+            isinstance(player_rotation, (list, tuple))
+            and len(player_rotation) >= 3
+        ):
+            player["rotation"] = [
+                float(player_rotation[0]),
+                float(player_rotation[1]),
+                float(player_rotation[2]),
+            ]
+        if player:
+            payload["player"] = player
         body = json.dumps(payload).encode("utf-8")
 
         print(f"[ai_agent] POST {self._api_url}")

@@ -26,3 +26,7 @@ export {
     getDirectionsLoadingSnapshot,
     setDirectionsLoaderVisible,
 } from './directionsLoaderVisibility';
+export {
+    beginDirectionsCover,
+    endDirectionsCover,
+} from './directionsCoverRequest';

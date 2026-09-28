@@ -1,5 +1,5 @@
 {
-  "_comment": "CMS event data[] template — stadium quiet areas (3 legacy rows). Replace <generate-uuid> per row before publishing. kind: quietArea rows load from the selected CMS event only. Omit icons[] for nav-only (Find quiet areas list + route, no proximity coin).",
+  "_comment": "placement.position is metre-native for main_scene (rebased from the old cm stage). CMS event data[] template — stadium quiet areas (3 legacy rows). Replace <generate-uuid> per row before publishing. kind: quietArea rows load from the selected CMS event only. Omit icons[] for nav-only (Find quiet areas list + route, no proximity coin).",
   "rowCount": 3,
   "rows": [
     {
@@ -8,9 +8,9 @@
       "enabled": true,
       "placement": {
         "position": [
-          4958.4208984375,
-          2392.801025390625,
-          2017.44091796875
+          4311.040671993638,
+          6.929421386718436,
+          2233.5812093009968
         ],
         "rotation": [
           0.0,
@@ -40,9 +40,9 @@
       "enabled": true,
       "placement": {
         "position": [
-          -4060.567138671875,
-          2391.801025390625,
-          2377.60205078125
+          4220.850791622544,
+          6.919421386718437,
+          2237.1828206291216
         ],
         "rotation": [
           0.0,
@@ -72,9 +72,9 @@
       "enabled": true,
       "placement": {
         "position": [
-          -1236.5283203125,
-          1942.7998046875,
-          -4410.193359375
+          4249.091179806139,
+          2.429409179687186,
+          2169.304866527559
         ],
         "rotation": [
           0.0,

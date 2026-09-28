@@ -43,7 +43,7 @@ const PoiSheetHeaderActions: React.FC<PoiSheetHeaderActionsProps> = ({
     }, [openSave, bookmarkInput]);
 
     return (
-        <div className="poi-sheet-header-actions">
+        <div className="poi-sheet-header-actions" onPointerDown={(e) => e.stopPropagation()}>
             {showBookmark && bookmarkInput ? (
             <button
                 type="button"

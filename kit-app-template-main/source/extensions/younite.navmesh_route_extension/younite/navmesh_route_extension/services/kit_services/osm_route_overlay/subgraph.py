@@ -27,7 +27,7 @@ def build_visible_subgraph(
             pe = parse_osm_edge(e, mode)
             if pe is None:
                 continue
-            nb, dist_cm, ecls, _acc = pe
+            nb, dist_m, ecls, _acc = pe
             if ecls not in VISUAL_EDGE_CLASSES:
                 continue
             bc = nodes.get(nb)
@@ -43,7 +43,7 @@ def build_visible_subgraph(
             if nb not in node_pos:
                 node_pos[nb] = (float(bc[0]), float(bc[1]), float(bc[2]))
 
-            d = float(dist_cm)
+            d = float(dist_m)
             sub_adj.setdefault(nid, []).append((nb, d))
             sub_adj.setdefault(nb, []).append((nid, d))
 

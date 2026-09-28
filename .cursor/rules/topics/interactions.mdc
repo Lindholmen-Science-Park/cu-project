@@ -22,6 +22,7 @@ Unified spatial interaction system: proximity triggers, projectable overlays, cl
 - `iconGroup` in production is **coins only** (`coin_*`). Rich media is CMS-only (`cms-content-pipeline.mdc`). Non-coin templates log a warning and are skipped.
 - `"approach"` walks via `younite.navigation.requestPoint`; any new click cancels; 30 s timeout drops the pending approach.
 - `NearestEntityTracker` stays live during auto-move (throttled ~10 Hz with near-cull and spatial enter); `interactionPointsSync` NVST fragments must not wipe defs.
+- `position.positionOffset` is world **metres** (Saga bubble `[0, 1.70, 0]`); CMS `placement.offset` is the same. No Kit cm converter.
 
 ## Key files
 - `kit-app-template-main/source/data/interactions/engine.json` — interaction points + optional `navTour`
@@ -69,12 +70,12 @@ Per interaction point:
   "label": "Display Name",
   "interactionType": "npc | area | object",
   "category": "interactive",
-  "scene": "main_scene" | ["main_scene", "main_scene_light"],
+  "scene": "main_scene",
   "position": {
     "type": "xform | coordinates | volume",
     "primName": "MyPrim",
     "primPath": "/World/MyPrim",
-    "positionOffset": [0, 200, 0],
+    "positionOffset": [0, 2.00, 0],
     "min": [-100, 0, -100], "max": [100, 300, 100]
   },
   "trigger": {
@@ -93,7 +94,7 @@ Per interaction point:
 Key fields:
 - **`position.type`**: `"xform"` (USD prim transform), `"coordinates"` (fixed world pos), `"volume"` (AABB trigger)
 - **`position.primPath`** or **`position.primName`**: prim reference. `primName` resolves to `/World/<primName>` via `_resolve_prim_path_from_config()`
-- **`position.positionOffset`**: optional `[x, y, z]` added after resolving world position
+- **`position.positionOffset`**: optional `[x, y, z]` metres added after resolving world position
 - **`interactionType`**: semantic tag — `"npc"`, `"icon"`, `"iconGroup"`, `"area"`, `"object"`. Drives type-specific behavior (e.g. NPCs face player on click, icons open videobook, iconGroup fans out across many prims). See topic guides for type-specific details.
 - **`trigger.type`**: `"proximity"` (range-gated per frame), `"click"` (PhysX raycast hit), `"volume"` (AABB overlap)
 - **`approach`**: optional object — if present, player walks to the target before actions fire. See `interactions-approach.mdc`.
@@ -145,7 +146,7 @@ def Cube "Collider" (
 - `visibility = "invisible"` — not rendered, only used for PhysX raycasting
 - Lives in the **same layer** as the interactive prim, not in `collider_layer.usda`
 - The Collider's local-space top `(0, 1, 0)` is also used by `_resolve_prim_top()` to anchor overlays above the prim
-- **Runtime CMS rich-media icons** (`attach_icon_payload`): scale `(20, 30, 20)` cm, translate `(0, 0, 0)` so the box is centered on the placement anchor (USD cube spans ±scale on Y). **POI coins** use bottom-aligned translate `(0, 30×modelScale, 0)` on the floor anchor plus `positionOffset` for the floating sign — do not copy that pattern onto CMS media icons.
+- **Runtime CMS rich-media icons** (`attach_icon_payload`): scale `(0.20, 0.30, 0.20)` m, translate `(0, 0, 0)` so the box is centered on the placement anchor (USD cube spans ±scale on Y). **POI coins** use bottom-aligned translate on the floor anchor plus metre `positionOffset` for the floating sign — do not copy that pattern onto CMS media icons.
 
 **Do NOT use mesh colliders on individual sub-parts.** A single invisible box per interactive prim is the standard pattern. This applies to NPCs, doors, interactive objects — anything clickable.
 
@@ -301,7 +302,7 @@ The event type is in `SILENT_EVENT_TYPES` (`messaging.ts`); the handler's one-li
 ## Related topics
 
 - NPC avatars (face-player, chat overlay, avatar images): `.cursor/rules/topics/interactions-avatars.mdc`
-- POI coins (round-sign 3D markers using a coin-flavored `iconGroup` template and the `coinPoi.open` action): `.cursor/rules/topics/poi-coins.mdc`
+- POI coins (round-sign 3D markers, proximity-pill detail card; no pick collider): `.cursor/rules/topics/poi-coins.mdc`
 - CMS rich media (spatial / 360 / videobook from selected event): `.cursor/rules/topics/cms-content-pipeline.mdc`
 - Video playback (videoTrigger overlay, video player, Kit catalog): `.cursor/rules/topics/video-playback.mdc`
 - Picking extension: `younite.picking_extension` — PhysX + RTX raycasting

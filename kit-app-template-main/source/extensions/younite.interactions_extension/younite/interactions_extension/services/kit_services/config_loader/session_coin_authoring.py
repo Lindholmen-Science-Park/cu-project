@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from .... import usd_helpers
 from .session_navmesh_exclude import (
     first_valid_prim_path,
     prepend_navmesh_exclude_api,
@@ -36,6 +37,12 @@ def attach_coin_payload(
     every Z-up ``other_coins/*.usdc`` bakes in scale ``100``, so a
     single ``modelScale: 0.25`` keeps both at the same final visual
     size (``0.25 × 1`` and ``0.25 × 100`` respectively).
+
+    Coin USDs are still ``metersPerUnit = 0.01``. Payload attach does not
+    convert units, so ``CoinModel`` also authors
+    ``xformOp:scale:unitsResolve`` = asset MPU / stage MPU (``0.01`` on
+    metre ``main_scene``). Do not fold that into ``modelScale`` — the
+    registry value stays the artistic size knob.
 
     When ``spin_enabled`` is true (default), a ``xformOp:rotate*:spin``
     op is authored at ``0`` on ``CoinModel`` and
@@ -88,6 +95,9 @@ def attach_coin_payload(
         sx = float(model_scale_xyz[0])
         sy = float(model_scale_xyz[1])
         sz = float(model_scale_xyz[2])
+        units = float(usd_helpers.payload_to_stage_scale(stage, asset_str))
+        if units <= 0.0:
+            units = 1.0
 
         with Usd.EditContext(stage, session_layer):
             model_prim = stage.GetPrimAtPath(model_path)
@@ -130,6 +140,18 @@ def attach_coin_payload(
                     scale_op = xf.AddScaleOp(opSuffix="registry")
                 scale_op.Set(Gf.Vec3f(sx, sy, sz))
 
+                units_attr_name = "xformOp:scale:unitsResolve"
+                units_op = None
+                for op in xf.GetOrderedXformOps():
+                    if str(op.GetOpName()) == units_attr_name:
+                        units_op = op
+                        break
+                if units_op is None:
+                    units_op = xf.AddScaleOp(
+                        UsdGeom.XformOp.PrecisionDouble, opSuffix="unitsResolve"
+                    )
+                units_op.Set(Gf.Vec3d(units, units, units))
+
                 spin_attr_name: Optional[str] = None
                 if spin_enabled:
                     # Per-frame spin op in CoinModel-local space (see
@@ -158,8 +180,8 @@ def attach_coin_payload(
                     spin_op.Set(0.0)
 
                 # Outer transforms first in xformOpOrder (USD: first =
-                # outermost). Optional spin, then registry scale, then
-                # payload/asset ops.
+                # outermost). Optional spin, then unit convert, then
+                # registry scale, then payload/asset ops.
                 order_attr = xf.GetXformOpOrderAttr()
                 current_order = list(order_attr.Get() or [])
                 if not current_order:
@@ -173,6 +195,9 @@ def attach_coin_payload(
                     while spin_attr_name in current_order:
                         current_order.remove(spin_attr_name)
                     outer.append(spin_attr_name)
+                while units_attr_name in current_order:
+                    current_order.remove(units_attr_name)
+                outer.append(units_attr_name)
                 while scale_attr_name in current_order:
                     current_order.remove(scale_attr_name)
                 outer.append(scale_attr_name)

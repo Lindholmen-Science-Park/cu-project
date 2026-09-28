@@ -1,13 +1,14 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../../types';
-import { SEARCH_SUGGESTION_CHIPS } from '../../constants';
+import { SEARCH_SUGGESTION_CHIPS } from './searchSuggestionChips';
 import { useVoiceSearch } from '../../hooks/useVoiceSearch';
 import { beginViewTransition } from '../../../streaming/viewTransition';
-import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
+import { searchChatPortraitSrc } from '@icons/npcPortraitIcons';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../../streaming/contexts';
 import { useModalAccessibility } from '../../../streaming/hooks/useModalAccessibility';
+import { isVisualCaptureMode, visualCaptureParams } from '../../../../services/visualCapture';
 import { useSeatSheetForeground } from '../../../streaming/hooks/useSeatSheetForeground';
 import ControlsMenuHeader from './components/ControlsMenuHeader';
 import ControlsMenuActions from './components/ControlsMenuActions';
@@ -38,14 +39,21 @@ function ControlsMenu({
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
-    const searchAssistantAvatarUrl = npcPortraitIconUrl(chat.welcomeAvatarChatConfig.avatarId);
+    const searchAssistantAvatarUrl = searchChatPortraitSrc(
+        chat.welcomeAvatarChatConfig.avatarImage,
+    );
     const openAssistantChat = chat.handleOpenAssistantChat;
     const lastAIResponseText = chat.lastAIResponseText;
     const lastAIResponseIsError = chat.lastAIResponseIsError ?? false;
     const aiTyping = chat.avatarAgentTyping;
     const { t, i18n } = useTranslation();
     const [searchText, setSearchText] = useState('');
-    const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
+    const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(
+        () =>
+            isVisualCaptureMode() &&
+            visualCaptureParams.view === 'controls-menu' &&
+            visualCaptureParams.anchor === 'search',
+    );
     /** Stays set after chip click until menu closes, another chip is chosen, or the matching sheet/list closes. */
     const [activeSearchChipIntent, setActiveSearchChipIntent] = useState<CUControlsSearchChipIntent | null>(null);
     const prevSeatWidgetOpenRef = useRef(false);
@@ -70,19 +78,38 @@ function ControlsMenu({
     const seatSheetForeground = useSeatSheetForeground();
     const searchChildForeground =
         seatSheetForeground || nav.restroomWidgetOpen || nav.quietZoneWidgetOpen;
-    useModalAccessibility(dialogRef, { enabled: !searchChildForeground });
+    // Do not restore focus into Search when a child sheet takes over — iOS would
+    // pop the software keyboard, then dismiss the sheet with it in one flash.
+    useModalAccessibility(dialogRef, {
+        enabled: !searchChildForeground,
+        restoreFocus: !searchChildForeground,
+    });
+
+    useLayoutEffect(() => {
+        if (!searchChildForeground) return;
+        searchInputRef.current?.blur();
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+            active.blur();
+        }
+    }, [searchChildForeground]);
 
     const closeMenu = useCallback(() => {
         setSearchText('');
         setIsSearchOverlayOpen(false);
         setActiveSearchChipIntent(null);
         setPressedCard(null);
+        appUI.dismissOpenSheets();
         onClose();
-    }, [onClose]);
+    }, [onClose, appUI]);
 
     const closeSearchOverlay = useCallback(() => {
+        // Clear chip intent first so the "child sheet closed → reopen search"
+        // effects do not undo this back-navigation.
+        setActiveSearchChipIntent(null);
         setIsSearchOverlayOpen(false);
-    }, []);
+        appUI.dismissOpenSheets();
+    }, [appUI]);
 
     useControlsMenuEscape(isSearchOverlayOpen, closeMenu, closeSearchOverlay);
 
@@ -145,6 +172,10 @@ function ControlsMenu({
     }, [nav.quietZoneWidgetOpen, activeSearchChipIntent]);
 
     const handleSearchChipClick = (chipLabelKey: string, intent: CUControlsSearchChipIntent) => {
+        // Dismiss the iOS search keyboard before the child sheet mounts.
+        // Otherwise visual-viewport inset inflates the sheet under the tap and
+        // the leftover click hits Close / the handlebar.
+        searchInputRef.current?.blur();
         cleanupVoiceSearch();
         if (!onSearchChipNavigate) {
             setSearchText(t(chipLabelKey));
@@ -223,7 +254,7 @@ function ControlsMenu({
             aria-modal="true"
             aria-label={isSearchOverlayOpen ? t('common.search') : t('controls.controls')}
             aria-hidden={searchChildForeground ? true : undefined}
-            inert={searchChildForeground ? true : undefined}
+            inert={searchChildForeground ? '' : undefined}
             onClick={closeMenu}
         >
             <ControlsMenuHeader
@@ -263,6 +294,7 @@ function ControlsMenu({
                 searchInputRef={searchInputRef}
                 searchText={searchText}
                 isSearchOverlayOpen={isSearchOverlayOpen}
+                searchChildForeground={searchChildForeground}
                 voiceSearch={voiceSearch}
                 onSearchTextChange={setSearchText}
                 onOpenSearchOverlay={openSearchOverlay}

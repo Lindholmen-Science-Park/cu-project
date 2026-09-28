@@ -281,9 +281,6 @@ export function ExportShareCheckedBoxIcon(props: React.HTMLAttributes<HTMLSpanEl
     );
 }
 
-/** @deprecated Use CheckedBoxIcon from @icons/FigmaIcons. */
-export { CheckedBoxIcon };
-
 export function ExportShareClockIcon(props: React.HTMLAttributes<HTMLSpanElement>) {
     const { className, ...rest } = props;
     return (

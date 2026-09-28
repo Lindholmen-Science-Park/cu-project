@@ -6,7 +6,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from ..shortcut_router.config_io import load_shortcuts_config_dict
 from ..shortcut_router.constants import SHORTCUT_SLACK_FRACTION
-from ..shortcut_router.plan_helpers import effective_hop_leg_cm, make_shortcut_plan
+from ..shortcut_router.plan_helpers import effective_hop_leg_m, make_shortcut_plan
 from ..shortcut_router.types import ShortcutChainPlan, ShortcutNode, ShortcutPlan, Vec3, WalkLenFn
 from .edge_costs import edge_traversal_cost
 from .loader import NavGraph, Point, load_navigation_graph
@@ -58,6 +58,7 @@ def _path_graph_cost(
     *,
     prefs: PlannerPreferences,
     dest_section: str,
+    wheelchair: bool = False,
 ) -> float:
     total = 0.0
     for i in range(len(path_ids) - 1):
@@ -71,6 +72,7 @@ def _path_graph_cost(
             conn,
             dest_section=dest_section,
             policy_mult=_policy_multiplier(ctype, prefs),
+            wheelchair=wheelchair,
         )
     return total
 
@@ -95,7 +97,7 @@ def _ring_stitch_vias(
     section: str,
 ) -> List[Point]:
     """Ring-phase stitch vias only (trim bowl crawl; NavMesh tail covers seating)."""
-    from .via_utils import compact_stitch_vias, path_ids_for_stitch
+    from .via_utils import path_ids_for_stitch
 
     sec = str(section or "").strip().upper()
     ids = path_ids_for_stitch(
@@ -109,7 +111,6 @@ def _ring_stitch_vias(
         pt = g.node_pos(nid)
         if pt is not None:
             vias.append((float(pt[0]), float(pt[1]), float(pt[2])))
-    vias = compact_stitch_vias(vias)
     if len(vias) > 1:
         return vias[1:]
     return vias
@@ -179,7 +180,7 @@ def build_chain_from_path(
     path_ids: List[str],
     start: Point,
     graph_end: Point,
-    walk_len_cm: WalkLenFn,
+    walk_len_m: WalkLenFn,
 ) -> Optional[ShortcutChainPlan]:
     hops = _extract_transfer_hops(g, path_ids)
     if not hops:
@@ -197,14 +198,14 @@ def build_chain_from_path(
         hop_cost = float(conn.get("cost") or 0.0) if conn else 0.0
 
         if idx == 0:
-            walk_in = effective_hop_leg_cm(start, entrance.pos, walk_len_cm)
+            walk_in = effective_hop_leg_m(start, entrance.pos, walk_len_m)
         elif prev_exit is not None:
-            walk_in = effective_hop_leg_cm(prev_exit, entrance.pos, walk_len_cm)
+            walk_in = effective_hop_leg_m(prev_exit, entrance.pos, walk_len_m)
         else:
-            walk_in = effective_hop_leg_cm(start, entrance.pos, walk_len_cm)
+            walk_in = effective_hop_leg_m(start, entrance.pos, walk_len_m)
 
         if idx == len(hops) - 1:
-            walk_out = effective_hop_leg_cm(exit_.pos, graph_end, walk_len_cm)
+            walk_out = effective_hop_leg_m(exit_.pos, graph_end, walk_len_m)
         else:
             walk_out = 0.0
 
@@ -224,23 +225,23 @@ def build_chain_from_path(
             grp,
             entrance,
             exit_,
-            walk_in_cm=walk_in,
-            walk_out_cm=walk_out,
-            hop_cost_cm=hop_cost,
+            walk_in_m=walk_in,
+            walk_out_m=walk_out,
+            hop_cost_m=hop_cost,
         )
         plans.append(plan)
-        total += plan.total_cost_cm
+        total += plan.total_cost_m
         prev_exit = exit_.pos
 
     if not plans:
         return None
-    return ShortcutChainPlan(hops=plans, total_cost_cm=total)
+    return ShortcutChainPlan(hops=plans, total_cost_m=total)
 
 
 def evaluate_graph_shortcut_chain(
     start: Point,
     graph_end: Point,
-    walk_len_cm: WalkLenFn,
+    walk_len_m: WalkLenFn,
     *,
     corridor_section: Optional[str] = None,
     dest_pos: Optional[Point] = None,
@@ -299,12 +300,14 @@ def evaluate_graph_shortcut_chain(
         return None, walk_vias
 
     walk_cost = (
-        _path_graph_cost(g, walk_path, prefs=prefs_base, dest_section=sec)
+        _path_graph_cost(
+            g, walk_path, prefs=prefs_base, dest_section=sec, wheelchair=wheelchair,
+        )
         if walk_path
         else float("inf")
     )
     transfer_cost = _path_graph_cost(
-        g, transfer_path, prefs=prefs_lift, dest_section=sec,
+        g, transfer_path, prefs=prefs_lift, dest_section=sec, wheelchair=wheelchair,
     )
 
     use_transfer = prefer_shortcut
@@ -316,11 +319,11 @@ def evaluate_graph_shortcut_chain(
         if log_decision:
             print(
                 f"{LOG_PREFIX} walk wins "
-                f"(walk={walk_cost:.0f} cm vs transfer={transfer_cost:.0f} cm)"
+                f"(walk={walk_cost:.1f} m vs transfer={transfer_cost:.1f} m)"
             )
         return None, walk_vias
 
-    chain = build_chain_from_path(g, transfer_path, start, graph_end, walk_len_cm)
+    chain = build_chain_from_path(g, transfer_path, start, graph_end, walk_len_m)
     if chain is None or not chain.hops:
         return None, walk_vias
 
@@ -336,6 +339,6 @@ def evaluate_graph_shortcut_chain(
         )
         print(
             f"{LOG_PREFIX} transfer path chosen ({hop_desc}) "
-            f"cost={chain.total_cost_cm:.0f} cm (walk baseline={walk_cost:.0f} cm)"
+            f"cost={chain.total_cost_m:.1f} m (walk baseline={walk_cost:.1f} m)"
         )
     return chain, walk_vias

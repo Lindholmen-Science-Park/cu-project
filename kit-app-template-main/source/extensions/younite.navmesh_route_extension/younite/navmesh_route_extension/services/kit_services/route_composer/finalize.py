@@ -23,6 +23,12 @@ def finalize_route(
     speeds: List[float] = []
     classes: List[str] = []
     prev_leg_kind: Optional[str] = None
+    # Leaving the arena for the street (NavMesh before the OSM leg) stays
+    # at street pace so the walk out to the plaza does not crawl. Once the
+    # route has entered OSM and comes back onto the nodemap, those later
+    # NavMesh legs are a normal indoor walk. Pure indoor routes stay at 1×.
+    has_osm = any(leg.kind == "osm" and leg.points for leg in legs)
+    seen_osm = False
     for i, leg in enumerate(legs):
         pts = leg.points
         if not pts:
@@ -35,11 +41,14 @@ def finalize_route(
         seg_count = max(0, len(pts) - 1)
         if leg.kind == "osm":
             speed = OSM_SEGMENT_SPEED
+            seen_osm = True
+        elif leg.kind == "navmesh" and has_osm and not seen_osm:
+            speed = OSM_SEGMENT_SPEED
         elif leg.kind == "shortcut":
             speed = SHORTCUT_SEGMENT_SPEED
         else:
             speed = NAVMESH_SEGMENT_SPEED
-        speeds.extend([speed] * seg_count)
+        leg_speeds = [speed] * seg_count
 
         # Per-segment class. NavMesh legs emit a flat ``"navmesh"``
         # for every segment; OSM legs bring their own edge_classes
@@ -60,6 +69,7 @@ def finalize_route(
                 )
         if i > 0 and prev_leg_kind != leg.kind and leg_classes:
             leg_classes[0] = "bridge"
+        speeds.extend(leg_speeds)
         classes.extend(leg_classes)
         prev_leg_kind = leg.kind
 

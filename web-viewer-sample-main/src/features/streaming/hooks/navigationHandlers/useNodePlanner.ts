@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { sendMessage } from '../../messaging';
 
-export type NodePlannerToolMode = 'select' | 'add_node' | 'connect';
+export type NodePlannerToolMode = 'select' | 'add_node' | 'connect' | 'move';
 
 export interface NodePlannerConnection {
     id: string;
@@ -23,6 +23,7 @@ export interface NodePlannerNode {
 export interface NodePlannerState {
     toolMode: NodePlannerToolMode;
     connectFromId: string | null;
+    moveFromId: string | null;
     selectedId: string | null;
     selectedConnectionTarget: string | null;
     selectedNode: NodePlannerNode | null;
@@ -35,6 +36,7 @@ export interface NodePlannerState {
 const EMPTY_STATE: NodePlannerState = {
     toolMode: 'select',
     connectFromId: null,
+    moveFromId: null,
     selectedId: null,
     selectedConnectionTarget: null,
     selectedNode: null,
@@ -65,6 +67,9 @@ export function useNodePlanner() {
         setNodePlannerOpen(false);
         setNavigationGraphOverlayVisible(false);
         sendOverlayVisible(false);
+        try {
+            sendMessage('nodePlannerClearCreate', {});
+        } catch { /* noop */ }
     }, []);
 
     const setToolMode = useCallback((mode: NodePlannerToolMode) => {
@@ -157,6 +162,12 @@ export function useNodePlanner() {
         } catch { /* noop */ }
     }, []);
 
+    const cancelMove = useCallback(() => {
+        try {
+            sendMessage('nodePlannerCancelMove', {});
+        } catch { /* noop */ }
+    }, []);
+
     const clearCreateDraft = useCallback(() => {
         try {
             sendMessage('nodePlannerClearCreate', {});
@@ -168,6 +179,7 @@ export function useNodePlanner() {
         setPlannerState({
             toolMode: (payload.toolMode as NodePlannerToolMode) || 'select',
             connectFromId: (payload.connectFromId as string) || null,
+            moveFromId: (payload.moveFromId as string) || null,
             selectedId: (payload.selectedId as string) || null,
             selectedConnectionTarget: (payload.selectedConnectionTarget as string) || null,
             selectedNode: (payload.selectedNode as NodePlannerNode) || null,
@@ -198,6 +210,7 @@ export function useNodePlanner() {
         reloadGraph,
         createNode,
         cancelConnect,
+        cancelMove,
         clearCreateDraft,
     };
 }

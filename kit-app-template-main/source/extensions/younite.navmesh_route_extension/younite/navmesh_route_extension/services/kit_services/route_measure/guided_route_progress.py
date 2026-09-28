@@ -13,16 +13,16 @@ Point = Tuple[float, float, float]
 GUIDED_REJOIN_ROUTE_IDS = frozenset({"seat_nav", "poi_nav", "quiet_zone_nav"})
 
 # If the player is farther than this from the active polyline (XZ), fall back to a full stitch.
-GUIDED_REJOIN_MAX_LATERAL_CM = 2800.0
+GUIDED_REJOIN_MAX_LATERAL_M = 28.0
 
 # Skip a NavMesh bridge when the player is already this close to the rejoin point (XZ).
-REJOIN_AT_POINT_CM = 120.0
+REJOIN_AT_POINT_M = 1.20
 
 # Do not drop the whole tail when only one vertex would remain after trim.
 REJOIN_MIN_TAIL_VERTICES = 2
 
 
-def player_lateral_error_cm(
+def player_lateral_error_m(
     player_pos: Point,
     path_points: List[Point],
 ) -> float:
@@ -54,7 +54,7 @@ def project_player_on_polyline(
 ) -> Tuple[Point, int, float, float]:
     """Project ``player_pos`` onto ``path_points``.
 
-    Returns ``(rejoin_xyz, best_seg, t_on_seg, lateral_cm)``.
+    Returns ``(rejoin_xyz, best_seg, t_on_seg, lateral_m)``.
     """
     if len(path_points) < 2:
         p0 = path_points[0]
@@ -62,7 +62,7 @@ def project_player_on_polyline(
             (float(p0[0]), float(p0[1]), float(p0[2])),
             0,
             0.0,
-            player_lateral_error_cm(player_pos, path_points),
+            player_lateral_error_m(player_pos, path_points),
         )
 
     px, py, pz = float(player_pos[0]), float(player_pos[1]), float(player_pos[2])
@@ -146,7 +146,7 @@ def trim_polyline_tail(
     if tail:
         ax, az = rejoin[0], rejoin[2]
         bx, bz = float(tail[0][0]), float(tail[0][2])
-        if (ax - bx) ** 2 + (az - bz) ** 2 > REJOIN_AT_POINT_CM * REJOIN_AT_POINT_CM:
+        if (ax - bx) ** 2 + (az - bz) ** 2 > REJOIN_AT_POINT_M * REJOIN_AT_POINT_M:
             out.extend(tail)
         elif len(tail) > 1:
             out.extend(tail[1:])
@@ -189,7 +189,7 @@ def polyline_rejoin_from_player(
     """Trim ``path_points`` and connect ``player_pos`` with one NavMesh bridge to the tail.
 
     Always drops vertices the player has passed. When already within
-    ``REJOIN_AT_POINT_CM`` of the rejoin point, skip the NavMesh bridge and
+    ``REJOIN_AT_POINT_M`` of the rejoin point, skip the NavMesh bridge and
     keep original tail spacing (no corridor sparsify).
     ``bridge_fn(start, end)`` returns walkable bridge points (>= 2) or ``None``.
     """
@@ -205,7 +205,7 @@ def polyline_rejoin_from_player(
     rx, rz = float(rejoin_target[0]), float(rejoin_target[2])
     dist_xz = math.sqrt((px - rx) ** 2 + (pz - rz) ** 2)
 
-    if dist_xz <= REJOIN_AT_POINT_CM:
+    if dist_xz <= REJOIN_AT_POINT_M:
         if dist_xz < 1.0:
             merged = list(tail)
         else:
@@ -222,7 +222,7 @@ def polyline_rejoin_from_player(
 
         # Dedupe only the bridge. Keep committed tail spacing so auto-move
         # does not cut corners and feel faster than the original stitch.
-        bridge_pts = dedupe_close(bridge_pts, min_dist_cm=20.0)
+        bridge_pts = dedupe_close(bridge_pts, min_dist_m=0.20)
         merged = list(bridge_pts) + list(tail)[1:]
         bridge_seg_count = max(0, len(bridge_pts) - 1)
     if len(merged) < 2:
@@ -308,10 +308,10 @@ def walk_only_plan_from_vias(
 
 
 __all__ = [
-    "GUIDED_REJOIN_MAX_LATERAL_CM",
+    "GUIDED_REJOIN_MAX_LATERAL_M",
     "GUIDED_REJOIN_ROUTE_IDS",
-    "REJOIN_AT_POINT_CM",
-    "player_lateral_error_cm",
+    "REJOIN_AT_POINT_M",
+    "player_lateral_error_m",
     "polyline_rejoin_from_player",
     "prune_guided_plan_for_player",
     "project_player_on_polyline",

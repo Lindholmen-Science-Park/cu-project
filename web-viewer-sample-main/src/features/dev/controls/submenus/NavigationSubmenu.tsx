@@ -270,10 +270,11 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Bird&apos;s Eye Map Speed (dev)</h4>
             <p className="controls-menu-hint">
-                Drag-pan and map-rotation speed relative to the tuned default (1.0×). Resets on each stream connect.
+                WASD pan and map-rotation speed relative to the tuned default (1.0×).
+                Finger drag-pan is world-locked (1:1) and ignores this. Resets on each stream connect.
             </p>
             <div className="speed-control">
-                <label className="controls-menu-hint" htmlFor="bird-eye-pan-speed">Drag-pan speed</label>
+                <label className="controls-menu-hint" htmlFor="bird-eye-pan-speed">WASD pan speed</label>
                 <div className="speed-slider-container">
                     <input
                         id="bird-eye-pan-speed"
@@ -309,42 +310,6 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </div>
             </div>
 
-            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>First-person swipe speed (dev)</h4>
-            <p className="controls-menu-hint">
-                Three equal bands of the stream. Speed is taken from where the swipe starts.
-                Session only — resets on restart.
-            </p>
-            {([
-                { id: 'touch-look-speed-top', band: 'top' as const, label: 'Top band' },
-                { id: 'touch-look-speed-mid', band: 'mid' as const, label: 'Middle band' },
-                { id: 'touch-look-speed-bottom', band: 'bottom' as const, label: 'Bottom band' },
-            ]).map(({ id, band, label }) => (
-                <div className="speed-control" key={id}>
-                    <label className="controls-menu-hint" htmlFor={id}>{label}</label>
-                    <div className="speed-slider-container">
-                        <input
-                            id={id}
-                            type="range"
-                            min="0.1"
-                            max="3.0"
-                            step="0.05"
-                            value={appUI.touchLookZoneSpeeds[band]}
-                            onChange={(e) => appUI.handleTouchLookZoneSpeedChange(band, parseFloat(e.target.value))}
-                            className="speed-slider"
-                        />
-                        <div className="speed-display">
-                            <span className="speed-value">{appUI.touchLookZoneSpeeds[band].toFixed(2)}×</span>
-                        </div>
-                    </div>
-                </div>
-            ))}
-
-            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Touch Look Direction</h4>
-            <div className="control-mode-toggle">
-                <button className={`control-mode-btn ${!appUI.invertTouchLook ? 'active' : ''}`} onClick={() => { if (appUI.invertTouchLook) appUI.handleInvertTouchLookToggle(); }}>Direct</button>
-                <button className={`control-mode-btn ${appUI.invertTouchLook ? 'active' : ''}`} onClick={() => { if (!appUI.invertTouchLook) appUI.handleInvertTouchLookToggle(); }}>Inverted (mobile)</button>
-            </div>
-            <p className="controls-menu-hint">Inverted: swipe right to look left (natural mobile scrolling).</p>
         </div>
     );
 };

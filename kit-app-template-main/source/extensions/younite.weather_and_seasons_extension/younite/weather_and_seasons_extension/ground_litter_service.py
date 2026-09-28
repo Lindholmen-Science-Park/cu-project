@@ -28,7 +28,7 @@ _orientations = None
 _litter_count = 0
 _refresh_timer = 0.0
 
-WU_PER_M = 100.0
+WU_PER_M = 1.0
 
 MAX_LITTER = 2400
 
@@ -42,7 +42,7 @@ GROUND_MID_FRAC = 0.30
 GROUND_OUTER_RADIUS = 15.0 * WU_PER_M
 
 RAYCAST_MAX_DIST = 20.0 * WU_PER_M
-GROUND_Y_OFFSET = 3.0
+GROUND_Y_OFFSET = 0.03  # metres — sit just above the mesh (was 3 cm)
 
 REFRESH_INTERVAL = 2.0
 
@@ -64,7 +64,7 @@ LEAF_COLORS = [
 ]
 COLOR_WEIGHTS = [0.40, 0.30, 0.18, 0.12]
 
-LEAF_PROTO_SCALE = 0.004
+LEAF_PROTO_SCALE = 0.00004  # ~6 cm on metre stage (Leaf.usd has internal 100×; was 0.004 on cm)
 
 _HIDDEN_Y = -999999.0
 

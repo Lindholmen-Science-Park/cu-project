@@ -82,6 +82,7 @@
     background: var(--Off-white, #f6f6f6);
     box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.30);
     box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* CU mode menu button */
@@ -94,11 +95,14 @@
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-hamburger:hover {
-    background: var(--Lighter-Purple, #d8cfff);
-    border-color: transparent;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-    transform: scale(1.03);
+/* Touch browsers stick :hover after a tap. Lilac fill is hover-only (Figma has no selected state). */
+@media (hover: hover) and (pointer: fine) {
+    .cu-hamburger:hover {
+        background: var(--Lighter-Purple, #d8cfff);
+        border-color: transparent;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        transform: scale(1.03);
+    }
 }
 
 button.cu-hamburger:focus {
@@ -179,11 +183,13 @@ button.cu-hamburger:focus-visible {
     color: var(--Dark-Purple, #351a84);
 }
 
-.cu-icon-btn:hover {
-    background: var(--Lighter-Purple, #d8cfff);
-    border-color: transparent;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-    transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+    .cu-icon-btn:hover {
+        background: var(--Lighter-Purple, #d8cfff);
+        border-color: transparent;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        transform: scale(1.03);
+    }
 }
 
 button.cu-icon-btn:focus {

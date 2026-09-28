@@ -58,7 +58,8 @@ class JumpController:
                 print("[JUMP] ⚠️ control_state is None, attempting to initialize via setup_controls()...")
                 if hasattr(character_controller, "setup_controls"):
                     try:
-                        character_controller.setup_controls(500.0)
+                        from .speed_tuner import BASE_CCT_SPEED
+                        character_controller.setup_controls(BASE_CCT_SPEED)
                         control_state = getattr(character_controller, "control_state", None)
                         if control_state is None:
                             print("[JUMP] ❌ control_state still None after setup_controls()")

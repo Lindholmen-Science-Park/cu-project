@@ -224,10 +224,11 @@ class ProjectablesLoop:
                     return None
 
             if has_offset:
+                ox, oy, oz = float(offset[0]), float(offset[1]), float(offset[2])
                 world = (
-                    anchor_world[0] + float(offset[0]),
-                    anchor_world[1] + float(offset[1]),
-                    anchor_world[2] + float(offset[2]),
+                    anchor_world[0] + ox,
+                    anchor_world[1] + oy,
+                    anchor_world[2] + oz,
                 )
 
             # After range gating, adjust anchor for display styles that anchor
@@ -326,11 +327,11 @@ class ProjectablesLoop:
             pass
 
     # On-screen heading helper ------------------------------------------------
-    # USD units offset along the player's horizontal forward used to project a
-    # second screen point and derive the on-screen rotation. 100 units ≈ 1 m
-    # for typical stages — large enough for numerical stability, small enough
-    # that perspective skew on the heading is negligible at bird's-eye altitude.
-    _PLAYER_FORWARD_OFFSET_UNITS = 100.0
+    # USD metres along the player's horizontal forward used to project a
+    # second screen point and derive the on-screen rotation. ~1 m is large
+    # enough for numerical stability, small enough that perspective skew on
+    # the heading is negligible at bird's-eye altitude.
+    _PLAYER_FORWARD_OFFSET_M = 1.0
 
     def _compute_player_marker_heading_deg(
         self,
@@ -382,7 +383,7 @@ class ProjectablesLoop:
             fwd_x /= horiz_len
             fwd_z /= horiz_len
 
-            offset = self._PLAYER_FORWARD_OFFSET_UNITS
+            offset = self._PLAYER_FORWARD_OFFSET_M
             fwd_world_pt = (
                 fp_pos[0] + fwd_x * offset,
                 fp_pos[1],  # horizontal heading only — keep Y (up) unchanged

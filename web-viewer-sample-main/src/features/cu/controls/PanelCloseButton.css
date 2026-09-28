@@ -24,13 +24,16 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-.cu-round-icon-btn:hover,
-.cu-panel-close-btn:hover {
-    background: var(--Lighter-Purple, #d8cfff);
-    color: var(--Dark-Purple, #351a84);
-    border-color: transparent;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-    transform: scale(1.03);
+/* Touch browsers stick :hover after a tap. Lilac fill is hover-only (Figma has no selected state). */
+@media (hover: hover) and (pointer: fine) {
+    .cu-round-icon-btn:hover,
+    .cu-panel-close-btn:hover {
+        background: var(--Lighter-Purple, #d8cfff);
+        color: var(--Dark-Purple, #351a84);
+        border-color: transparent;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        transform: scale(1.03);
+    }
 }
 
 .cu-round-icon-btn:active,

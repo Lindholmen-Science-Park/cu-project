@@ -1,5 +1,9 @@
 """Generate a PointInstancer USD from extracted_seats_with_rows.json.
 
+One ``UsdGeomPointInstancer`` **per CAD section** under
+``/World/SeatInstancer`` (Xform + ``seating`` VariantSet). Shared chair
+prototypes live once under ``SeatInstancer/Prototypes``.
+
 Source asset: ``Scan-Arenaseats.usdc`` — provides four prototype meshes
 sharing identical pivots:
 
@@ -27,7 +31,7 @@ Usage:
 Requires: pxr (OpenUSD)
 """
 
-from pxr import Usd, UsdGeom, UsdShade, Gf, Vt, Sdf
+from pxr import Usd, UsdGeom, UsdShade, Gf, Vt, Sdf, Tf
 import argparse
 import json
 import math
@@ -46,6 +50,9 @@ CONFIG_DIR = os.path.normpath(os.path.join(
 
 PROTO_SCALE = 10.0
 ROTATION_OFFSET = 180.0
+# Chair mesh + instance scale, mm. Tight enough that a doorway does not
+# pull in the opposite stand (same idea as seated-crowd extent pad).
+_EXTENT_PAD_MM = 1500.0
 
 LOWER_TIERS = {"lower", "lower2", "extra_lower", "parkett"}
 
@@ -315,15 +322,54 @@ def build_instance_arrays(seats):
     return pos, ori, scl, idx, ids
 
 
+def section_prim_name(section):
+    raw = str(section or "unknown").strip() or "unknown"
+    return f"Section_{Tf.MakeValidIdentifier(raw)}"
+
+
+def sections_of(seats):
+    out = set()
+    for s in seats:
+        raw = str(s.get("section") or "unknown").strip() or "unknown"
+        out.add(raw)
+    return out
+
+
+def group_by_section(seats):
+    buckets = {}
+    for s in seats:
+        key = str(s.get("section") or "unknown").strip() or "unknown"
+        buckets.setdefault(key, []).append(s)
+    return buckets
+
+
+def _extent_from_positions(positions):
+    if not positions:
+        return None
+    xs = [p[0] for p in positions]
+    ys = [p[1] for p in positions]
+    zs = [p[2] for p in positions]
+    pad = _EXTENT_PAD_MM
+    return Vt.Vec3fArray([
+        Gf.Vec3f(min(xs) - pad, min(ys) - pad, min(zs) - pad),
+        Gf.Vec3f(max(xs) + pad, max(ys) + pad, max(zs) + pad),
+    ])
+
+
 def set_instancer_arrays(instancer, pos, ori, scl, idx, ids):
     instancer.GetPositionsAttr().Set(Vt.Vec3fArray(pos))
     instancer.GetOrientationsAttr().Set(Vt.QuathArray(ori))
     instancer.GetScalesAttr().Set(Vt.Vec3fArray(scl))
     instancer.GetProtoIndicesAttr().Set(Vt.IntArray(idx))
+    instancer.GetIdsAttr().Set(Vt.Int64Array(list(range(len(ids)))))
 
     pv = UsdGeom.PrimvarsAPI(instancer.GetPrim()).CreatePrimvar(
         "seatId", Sdf.ValueTypeNames.StringArray, UsdGeom.Tokens.varying)
     pv.Set(ids)
+
+    extent = _extent_from_positions(pos)
+    if extent is not None:
+        instancer.CreateExtentAttr().Set(extent)
 
 
 def filter_by_availability(seats, avail_ids):
@@ -331,20 +377,17 @@ def filter_by_availability(seats, avail_ids):
     return [s for s in seats if s["id"] in avail_set]
 
 
-# ── Lookup generation ────────────────────────────────────────────────────
-
-def write_lookup(all_seats):
-    """Write seats_lookup.json mapping seat ID → [x, y, z]."""
-    lookup = {}
-    for s in all_seats:
-        lookup[s["id"]] = [round(s["x"], 1), round(s["y"], 1), round(s["z"], 1)]
-
-    os.makedirs(CONFIG_DIR, exist_ok=True)
-    out = os.path.join(CONFIG_DIR, "seats_lookup.json")
-    with open(out, 'w') as f:
-        json.dump(lookup, f, separators=(',', ':'))
-    print(f"  Wrote seats_lookup.json ({len(lookup)} seats, "
-          f"{os.path.getsize(out) / 1024:.0f} KB)")
+def write_section_variant_arrays(stage, section_keys, seats):
+    """Write instance arrays on every Section_* child (empty if none)."""
+    buckets = group_by_section(seats)
+    for section in section_keys:
+        pi_path = f"/World/SeatInstancer/{section_prim_name(section)}"
+        prim = stage.GetPrimAtPath(pi_path)
+        if not prim or not prim.IsValid():
+            continue
+        pos, ori, scl, idx, ids = build_instance_arrays(buckets.get(section, []))
+        set_instancer_arrays(
+            UsdGeom.PointInstancer(prim), pos, ori, scl, idx, ids)
 
 
 # ── Variant config ───────────────────────────────────────────────────────
@@ -459,8 +502,8 @@ def main():
     mat_path_map = write_materials(stage)
     create_highlight_material(stage, mat_path_map)
 
-    # ── Prototypes (5 total: 4 chair states + 1 highlight) ──
-    instancer = UsdGeom.PointInstancer.Define(stage, "/World/SeatInstancer")
+    # ── SeatInstancer Xform + shared prototypes (5: 4 chair states + highlight)
+    root_xf = UsdGeom.Xform.Define(stage, "/World/SeatInstancer")
     proto_scope = stage.DefinePrim("/World/SeatInstancer/Prototypes", "Scope")
     proto_scope.SetSpecifier(Sdf.SpecifierDef)
 
@@ -469,49 +512,15 @@ def main():
         proto_targets.append(define_prototype(
             stage, proto_name, proto_geometry[proto_name], mat_path_map))
 
-    # Highlight prototype: Down geometry, every subset rebound to the green
-    # material so the orange/white plastic + black frame all glow.
     highlight_override = {sd["name"]: "HighlightMaterial"
                           for sd in highlight_geometry["subsets"]}
     proto_targets.append(define_prototype(
         stage, "ChairHighlight", highlight_geometry, mat_path_map,
         subset_material_override=highlight_override))
 
-    instancer.GetPrototypesRel().SetTargets(proto_targets)
-
-    # ── VariantSet "seating" ──
-    instancer_prim = instancer.GetPrim()
-    vset = instancer_prim.GetVariantSets().AddVariantSet("seating")
-
-    comp_pos, comp_ori, comp_scl, comp_idx, comp_ids = \
-        build_instance_arrays(comp_seats) if comp_seats else ([], [], [], [], [])
-
-    for vname, avail_file in variant_specs:
-        if avail_file:
-            with open(avail_file) as f:
-                avail_data = json.load(f)
-            seats = filter_by_availability(chair_seats, avail_data["available_seats"])
-        else:
-            seats = chair_seats
-
-        pos, ori, scl, idx, ids = build_instance_arrays(seats)
-        pos += comp_pos
-        ori += comp_ori
-        scl += comp_scl
-        idx += comp_idx
-        ids += comp_ids
-        n_upper = sum(1 for i in idx if i == PROTO_ORANGE_UP)
-        n_lower = sum(1 for i in idx if i == PROTO_WHITE_UP)
-        print(f"  Variant '{vname}': {len(seats)} chairs + {len(comp_seats)} "
-              f"companion (orange_up={n_upper}, white_up={n_lower})")
-
-        vset.AddVariant(vname)
-        vset.SetVariantSelection(vname)
-        with vset.GetVariantEditContext():
-            set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
-
-    # ── Event variant (from separate event extraction) ──
     EVENT_SEATS_JSON = os.path.join(DATA_DIR, "extracted_event_seats.json")
+    event_all = []
+    event_chairs, event_wc, event_comp = [], [], []
     if os.path.isfile(EVENT_SEATS_JSON):
         print(f"\nLoading event seats from {os.path.basename(EVENT_SEATS_JSON)}...")
         with open(EVENT_SEATS_JSON, encoding="utf-8") as f:
@@ -523,18 +532,50 @@ def main():
         print(f"  {len(event_chairs)} chairs + {len(event_wc)} wheelchair spots"
               f" + {len(event_comp)} companion seats")
 
-        ev_comp_pos, ev_comp_ori, ev_comp_scl, ev_comp_idx, ev_comp_ids = \
-            build_instance_arrays(event_comp) if event_comp else ([], [], [], [], [])
+    section_keys = sorted(
+        sections_of(chair_seats)
+        | sections_of(comp_seats)
+        | sections_of(event_chairs)
+        | sections_of(event_comp)
+    )
+    for section in section_keys:
+        pi_path = f"/World/SeatInstancer/{section_prim_name(section)}"
+        pi = UsdGeom.PointInstancer.Define(stage, pi_path)
+        pi.GetPrototypesRel().SetTargets(proto_targets)
+        print(f"    {section_prim_name(section)}")
 
+    vset = root_xf.GetPrim().GetVariantSets().AddVariantSet("seating")
+
+    for vname, avail_file in variant_specs:
+        if avail_file:
+            with open(avail_file) as f:
+                avail_data = json.load(f)
+            seats = filter_by_availability(chair_seats, avail_data["available_seats"])
+        else:
+            seats = list(chair_seats)
+        seats = seats + list(comp_seats)
+        n_upper = sum(
+            1 for s in seats
+            if s.get("tier", "upper") not in LOWER_TIERS
+            and s.get("tier") != "companion")
+        n_lower = sum(1 for s in seats if s.get("tier", "upper") in LOWER_TIERS)
+        n_comp = sum(1 for s in seats if s.get("tier") == "companion")
+        print(f"  Variant '{vname}': {len(seats) - n_comp} chairs + {n_comp} "
+              f"companion (orange_up={n_upper}, white_up={n_lower})")
+
+        vset.AddVariant(vname)
+        vset.SetVariantSelection(vname)
+        with vset.GetVariantEditContext():
+            write_section_variant_arrays(stage, section_keys, seats)
+
+    if event_all:
         vname = "event_playstation_c"
-        pos, ori, scl, idx, ids = build_instance_arrays(event_chairs)
-        pos += ev_comp_pos
-        ori += ev_comp_ori
-        scl += ev_comp_scl
-        idx += ev_comp_idx
-        ids += ev_comp_ids
-        n_upper = sum(1 for i in idx if i == PROTO_ORANGE_UP)
-        n_lower = sum(1 for i in idx if i == PROTO_WHITE_UP)
+        seats = list(event_chairs) + list(event_comp)
+        n_upper = sum(
+            1 for s in seats
+            if s.get("tier", "upper") not in LOWER_TIERS
+            and s.get("tier") != "companion")
+        n_lower = sum(1 for s in seats if s.get("tier", "upper") in LOWER_TIERS)
         print(f"  Variant '{vname}': {len(event_chairs)} chairs + "
               f"{len(event_comp)} companion "
               f"(orange_up={n_upper}, white_up={n_lower})")
@@ -542,7 +583,7 @@ def main():
         vset.AddVariant(vname)
         vset.SetVariantSelection(vname)
         with vset.GetVariantEditContext():
-            set_instancer_arrays(instancer, pos, ori, scl, idx, ids)
+            write_section_variant_arrays(stage, section_keys, seats)
 
         event_wc_ids = [s["id"] for s in event_wc]
         event_avail_ids = [s["id"] for s in event_chairs] + event_wc_ids
@@ -577,7 +618,8 @@ def main():
     file_size = os.path.getsize(output_path)
     print(f"\nDone!  {output_path}")
     print(f"  File size: {file_size / (1024*1024):.1f} MB")
-    print(f"  Prototypes: 5 (OrangeUp + WhiteUp + OrangeDown + WhiteDown + Highlight)")
+    print(f"  Prototypes: 5 shared (OrangeUp + WhiteUp + OrangeDown + WhiteDown + Highlight)")
+    print(f"  Sections: {len(section_keys)}")
     print(f"  Variants: {[v[0] for v in variant_specs]}")
     print(f"  Wheelchair spots: {len(wc_seats)}")
     print(f"  Companion seats: {len(comp_seats)} (visual only, all variants)")

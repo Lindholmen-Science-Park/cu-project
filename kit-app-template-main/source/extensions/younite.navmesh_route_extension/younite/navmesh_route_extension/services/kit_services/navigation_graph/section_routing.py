@@ -86,6 +86,11 @@ def plan_via_section_entrance(
             eligible_transfer_groups=eligible_transfer_groups,
         )
         if not leg1:
+            print(
+                f"[nav_debug] two-phase corridor_only failed "
+                f"{start_id} ({g.node_kind(start_id) or '-'}) -> {entrance_id} "
+                f"(bowl_start={is_bowl_zone_node(g, start_id)})"
+            )
             continue
         path1, cost1 = leg1
         # Prefer nearest attach — graph cost alone picks a distant outside node.
@@ -124,5 +129,10 @@ def plan_via_section_entrance(
             f"[nav_graph] two-phase route via {entrance_id} "
             f"({len(best)} nodes, cost={best_cost:.1f}, "
             f"wheelchair={bool(wheelchair)})"
+        )
+    else:
+        print(
+            f"[nav_debug] two-phase produced no path "
+            f"starts={[s for s, _d in starts]} -> {entrance_id}"
         )
     return best

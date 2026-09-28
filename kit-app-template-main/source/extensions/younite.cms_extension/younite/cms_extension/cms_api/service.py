@@ -20,7 +20,7 @@ from .runtime_manifest import (
     request_config_reload_on_main,
     set_active_manifest,
 )
-from .settings import resolve_cms_api_settings
+from .settings import resolve_cms_api_settings, skip_cms_session_mount
 
 # Allow payload orchestrator + skel bind to settle before declaring event-scene ready.
 _BIND_SETTLE_FRAMES = 90
@@ -41,8 +41,13 @@ class CmsContentApiService:
         self._last_event: Optional[Dict[str, Any]] = None
         self._last_error: str = ""
         self._event_scene_settle_task = None
+        self._client_event_confirmed = False
+        self._awaiting_client_event = False
+        self._client_select_inflight = False
 
         enable_api_manifest_mode(empty=True)
+        if skip_cms_session_mount():
+            print("[cms] skipSessionMount=true — catalog only, no session placements")
         if self._client.enabled:
             print(f"[cms] ready — base URL {self._client.base_url}")
         else:
@@ -73,8 +78,59 @@ class CmsContentApiService:
             self._catalog_thread = thread
             thread.start()
 
-    def select_event(self, cms_event_id: Optional[str]) -> None:
+    def note_late_join(self) -> bool:
+        """Hold scene.loaded until the browser restores its CMS event.
+
+        Kit auto-selects before any client exists. The first ``ui.ready`` must
+        not dismiss the overlay until ``cmsEventSelect`` lands (same id is an
+        ack; a different id remounts). Returns True when the hold is active.
+        """
+        if not self._client.enabled:
+            return False
+        with self._lock:
+            if self._client_event_confirmed:
+                return False
+            self._awaiting_client_event = True
+        return True
+
+    def confirm_client_event(self) -> None:
+        """Browser sent ``cmsEventSelect`` (or the join-restore wait timed out)."""
+        with self._lock:
+            self._awaiting_client_event = False
+            self._client_event_confirmed = True
+            self._client_select_inflight = False
+
+    def select_event(self, cms_event_id: Optional[str], *, from_client: bool = False) -> None:
         """Update selected event in world state and fetch its detail for runtime merge."""
+        if from_client:
+            with self._lock:
+                self._awaiting_client_event = False
+                self._client_event_confirmed = True
+                self._client_select_inflight = True
+        try:
+            self._select_event_body(cms_event_id)
+        finally:
+            if from_client:
+                with self._lock:
+                    self._client_select_inflight = False
+
+    def _select_event_body(self, cms_event_id: Optional[str]) -> None:
+        if skip_cms_session_mount():
+            event_id = str(cms_event_id or "").strip() or None
+            with self._lock:
+                if event_id == self._selected_event_id:
+                    return
+                self._selected_event_id = event_id
+            print(
+                f"[cms] skipSessionMount: ignore event detail mount "
+                f"(catalog id={event_id!r})"
+            )
+            # Still ack the id so web restore does not retry.
+            self._publish_world_state(
+                cms_events=cms_events_for_world_state(self._catalog),
+                selected_cms_event_id=event_id,
+            )
+            return
         event_id = str(cms_event_id or "").strip() or None
         with self._lock:
             fetch_alive = bool(self._fetch_thread and self._fetch_thread.is_alive())
@@ -111,11 +167,35 @@ class CmsContentApiService:
                 f"selection when the current request finishes (gen={gen})"
             )
 
+    def is_pre_lights_content_pending(self) -> bool:
+        """True while catalog/fetch/manifest apply must finish before the IBL bake."""
+        if not self._client.enabled:
+            return False
+        with self._lock:
+            if self._catalog_thread and self._catalog_thread.is_alive():
+                return True
+            if self._fetch_thread and self._fetch_thread.is_alive():
+                return True
+            selected = self._selected_event_id
+            catalog = list(self._catalog)
+        try:
+            from .runtime_manifest import peek_config_reload_pending
+
+            if peek_config_reload_pending():
+                return True
+        except Exception:
+            pass
+        if selected is None and catalog and resolve_startup_event_id(catalog):
+            return True
+        return False
+
     def is_bootstrap_pending(self) -> bool:
         """True while startup/event fetch, config reload, or event-scene mount is in flight."""
         if not self._client.enabled:
             return False
         with self._lock:
+            if self._awaiting_client_event or self._client_select_inflight:
+                return True
             if self._fetch_thread and self._fetch_thread.is_alive():
                 return True
             event_id = self._selected_event_id
@@ -143,6 +223,18 @@ class CmsContentApiService:
             return event_scene_bootstrap_pending(selected_event_id, cat)
         except Exception:
             return False
+
+    def sync_event_scene_before_lights(self) -> None:
+        """Mount the active event pack on this thread, before the UsdLux IBL bake."""
+        with self._lock:
+            event_id = self._selected_event_id
+            catalog = list(self._catalog)
+        if event_id is None and catalog:
+            event_id = resolve_startup_event_id(catalog)
+            if event_id:
+                print(f"[cms] preLights — startup event '{event_id}' (selection not set yet)")
+        self._sync_event_scene_layers(event_id, force=True)
+        self._try_schedule_event_scene_settle(reason="preLights")
 
     def schedule_event_scene_sync_for_current(self, *, force: bool = False, reason: str = "") -> None:
         """Main-thread event-scene sync for the current CMS selection."""
@@ -251,6 +343,33 @@ class CmsContentApiService:
         self._fetch_thread = thread
         thread.start()
 
+    async def wait_until_join_restore_composed(self, app, *, timeout_sec: float = 25.0) -> None:
+        """Hold until client ``cmsEventSelect`` applied and CMS/event payloads composed."""
+        import time
+
+        from ..startup_payload_ready import startup_meshes_still_loading
+
+        quiet = 0
+        deadline = time.monotonic() + timeout_sec
+        while time.monotonic() < deadline:
+            stage = None
+            try:
+                import omni.usd
+
+                stage = omni.usd.get_context().get_stage()
+            except Exception:
+                stage = None
+            busy = self.is_bootstrap_pending() or startup_meshes_still_loading(stage)
+            if not busy:
+                quiet += 1
+                if quiet >= 8:
+                    return
+            else:
+                quiet = 0
+            await app.next_update_async()
+        self.confirm_client_event()
+        print("[cms] client CMS restore wait timed out")
+
     @staticmethod
     def _notify_cms_ready(*, rebake: bool) -> None:
         try:
@@ -270,6 +389,7 @@ class CmsContentApiService:
             self._publish_world_state(
                 cms_events=cms_events_for_world_state(catalog),
                 selected_cms_event_id=self._selected_event_id,
+                catalog_ready=True,
             )
             if self._selected_event_id:
                 event_id = self._selected_event_id
@@ -291,9 +411,11 @@ class CmsContentApiService:
         except (CmsHttpError, ValueError) as exc:
             self._last_error = str(exc)
             print(f"[cms] catalog load failed: {exc}")
+            self._publish_catalog_ready_even_if_empty()
         except Exception as exc:
             self._last_error = str(exc)
             print(f"[cms] catalog load failed unexpectedly: {exc}")
+            self._publish_catalog_ready_even_if_empty()
 
     def _schedule_startup_auto_select(self, catalog: List[CatalogEntry]) -> None:
         """Pick default/first enabled event during Kit-only boot (no web client yet)."""
@@ -301,6 +423,14 @@ class CmsContentApiService:
         def _run() -> None:
             if self._selected_event_id is not None:
                 return
+            with self._lock:
+                # Web already joined: wait for cmsEventSelect (saved pref or first-visit default).
+                # Auto-selecting the CMS default here races restore and can load the wrong event.
+                if self._awaiting_client_event:
+                    print(
+                        "[cms] startup auto-select skipped — waiting for client cmsEventSelect"
+                    )
+                    return
             startup_id = resolve_startup_event_id(catalog)
             if startup_id:
                 print(
@@ -375,11 +505,20 @@ class CmsContentApiService:
         # Never touch USD from cms-event-fetch — schedule reload on the Kit main thread.
         request_config_reload_on_main()
 
+    def _publish_catalog_ready_even_if_empty(self) -> None:
+        """Mark GET /events finished so web restore does not wait forever on failure."""
+        self._publish_world_state(
+            cms_events=cms_events_for_world_state(self._catalog),
+            selected_cms_event_id=self._selected_event_id,
+            catalog_ready=True,
+        )
+
     @staticmethod
     def _publish_world_state(
         *,
         cms_events: List[Dict[str, Any]],
         selected_cms_event_id: Optional[str],
+        catalog_ready: Optional[bool] = None,
     ) -> None:
         try:
             from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
@@ -389,12 +528,13 @@ class CmsContentApiService:
             svc = get_world_state_sync_service()
             if svc is None:
                 return
-            svc.set_many(
-                {
-                    "cmsEvents": list(cms_events),
-                    "selectedCmsEventId": selected_cms_event_id,
-                }
-            )
+            payload = {
+                "cmsEvents": list(cms_events),
+                "selectedCmsEventId": selected_cms_event_id,
+            }
+            if catalog_ready is not None:
+                payload["cmsCatalogReady"] = bool(catalog_ready)
+            svc.set_many(payload)
         except Exception as exc:
             print(f"[cms] world state publish failed: {exc}")
 

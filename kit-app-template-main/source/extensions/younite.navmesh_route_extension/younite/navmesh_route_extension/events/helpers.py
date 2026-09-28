@@ -63,7 +63,7 @@ def _resolve_player_tuple(
         return None
 
 
-def enrich_route_vias_with_bowl(
+def enrich_guided_route_vias(
     start_ref,
     dest_pos: Point,
     corridor_vias: Optional[List[Point]],
@@ -73,14 +73,14 @@ def enrich_route_vias_with_bowl(
     target_seat_id: Optional[str] = None,
     has_shortcut: bool = False,
 ) -> List[Point]:
-    """Append bowl stair-aisle vias for ``seat_nav`` when the graph plan is empty."""
+    """Replan nodemap vias for ``seat_nav`` when the guided planner returned none."""
     if route_id != "seat_nav":
         return list(corridor_vias or [])
     player_t = _resolve_player_tuple(start_ref)
     if player_t is None:
         return list(corridor_vias or [])
     try:
-        from ..services.kit_services.bowl_connectivity.via_enrichment import (
+        from ..services.kit_services.navigation_graph.via_enrichment import (
             enrich_guided_vias,
         )
 
@@ -94,7 +94,7 @@ def enrich_route_vias_with_bowl(
             has_shortcut=has_shortcut,
         )
     except Exception as exc:
-        print(f"[navmesh_route] Bowl via enrichment failed: {exc}")
+        print(f"[navmesh_route] Guided via enrichment failed: {exc}")
         return list(corridor_vias or [])
 
 
@@ -183,7 +183,7 @@ def prepare_guided_route_for_nav(
 
         walk_vias = list(guided_plan.walk_only_vias or [])
         if not walk_vias and route_id == "seat_nav":
-            walk_vias = enrich_route_vias_with_bowl(
+            walk_vias = enrich_guided_route_vias(
                 start_ref,
                 dest_t,
                 walk_vias,

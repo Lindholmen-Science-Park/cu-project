@@ -295,9 +295,20 @@ class PickingExtension(omni.ext.IExt):
                                 f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
                             )
                         else:
+                            orig = ""
+                            try:
+                                ro = (meta or {}).get("rayOrigin") if isinstance(meta, dict) else None
+                                if ro is not None and len(ro) >= 3:
+                                    orig = (
+                                        f"  origin=({float(ro[0]):.1f}, "
+                                        f"{float(ro[1]):.1f}, {float(ro[2]):.1f})"
+                                    )
+                            except Exception:
+                                orig = ""
                             print(
                                 f"[picking] hit: {name} at "
                                 f"({world_pos[0]:.1f}, {world_pos[1]:.1f}, {world_pos[2]:.1f})"
+                                f"{orig}"
                             )
                     except Exception:
                         pass
@@ -308,11 +319,30 @@ class PickingExtension(omni.ext.IExt):
             print(f"[picking] pick handle error: {e}")
 
     @staticmethod
+    def _nav_tour_guide_paths() -> tuple[str, str]:
+        """``(guide_root, collider_path)`` for the CMS nav-tour guide avatar."""
+        try:
+            from younite.interactions_extension.services.kit_services.config_loader.tutorial_spawn_config import (
+                guide_collider_prim_path,
+                guide_prim_path,
+            )
+
+            root = str(guide_prim_path() or "").strip().rstrip("/")
+            collider = str(guide_collider_prim_path() or "").strip()
+            if root:
+                return root, collider or f"{root}/Collider"
+        except Exception:
+            pass
+        return "", ""
+
+    @staticmethod
     def _enrich_nav_tour_saga_hit(hit: dict, world_pos) -> bool:
-        """Tag center picks whose world point lies inside Saga's session-layer Collider bbox."""
+        """Tag center picks whose world point lies inside the guide NPC Collider bbox."""
         if not hit or not world_pos or len(world_pos) < 3:
             return False
-        if str(hit.get("primPath") or "").find("/Saga") >= 0:
+        guide_root, collider_path = PickingExtension._nav_tour_guide_paths()
+        hit_path = str(hit.get("primPath") or "")
+        if guide_root and hit_path.startswith(guide_root):
             hit["navTourSagaHit"] = True
             return True
 
@@ -326,7 +356,7 @@ class PickingExtension(omni.ext.IExt):
             if not stage:
                 return False
 
-            prim = stage.GetPrimAtPath("/World/Saga/Collider")
+            prim = stage.GetPrimAtPath(collider_path)
             if not prim or not prim.IsValid():
                 return False
 
@@ -340,8 +370,8 @@ class PickingExtension(omni.ext.IExt):
                 and mn[1] - pad <= hy <= mx[1] + pad
                 and mn[2] - pad <= hz <= mx[2] + pad
             ):
-                hit["primPath"] = "/World/Saga"
-                hit["primName"] = "Saga"
+                hit["primPath"] = guide_root
+                hit["primName"] = guide_root.rsplit("/", 1)[-1] if guide_root else "Saga"
                 hit["navTourSagaHit"] = True
                 return True
         except Exception:

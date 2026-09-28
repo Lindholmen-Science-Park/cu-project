@@ -9,10 +9,14 @@ export type MapMarkerSheetData = {
     isAccessible?: boolean;
     /**
      * Ad-hoc "pin anywhere" pin dispatched by Kit's `birdEyePinSheet`. When
-     * true, `worldPos` holds the snapped coordinate and the sheet uses
-     * world-position routing/teleport instead of `primPath`/`spawnPoint`.
+     * true, the sheet uses world-position routing/teleport instead of
+     * `primPath`/`spawnPoint`.
      */
     isAdHocPin?: boolean;
+    /**
+     * Subject world position for bird-eye sheet framing (overlay pin, ad-hoc
+     * snap). Optional when Kit can resolve `primPath` / `spawnPoint`.
+     */
     worldPos?: { x: number; y: number; z: number };
     /**
      * False when the pin landed outside the navmesh. Only used by the

@@ -20,17 +20,15 @@ export interface SpatialSoundEntry {
 }
 
 /**
- * Spatial-sound overlay state. `hasOnboarded` gates context-level teleport
- * before mount (mirrors `Video360Context`). The overlay always runs a 4 s
- * cinematic intro; this flag does not skip that intro.
+ * Spatial-sound overlay state. A `primPath` on `open()` teleports before
+ * mount (mirrors `Video360Context`). The overlay always shows the cinematic
+ * intro.
  */
 export interface SpatialSoundContextType {
     entry: SpatialSoundEntry | null;
     isOpen: boolean;
-    hasOnboarded: boolean;
     open: (entry: SpatialSoundEntry) => void;
     close: () => void;
-    markOnboarded: () => void;
 }
 
 const SpatialSoundContext = createContext<SpatialSoundContextType | null>(null);
@@ -40,8 +38,6 @@ const CAMERA_READY_TIMEOUT_MS = 1200;
 
 export function SpatialSoundProvider({ children }: { children: React.ReactNode }) {
     const [entry, setEntry] = useState<SpatialSoundEntry | null>(null);
-    // Default true so every `open()` takes the teleport-gated path (see Video360Context).
-    const [hasOnboarded, setHasOnboarded] = useState(true);
 
     // In-flight prepare so a rapid second open() cancels the stale wait
     // instead of layering two opens on top of each other.
@@ -60,14 +56,14 @@ export function SpatialSoundProvider({ children }: { children: React.ReactNode }
         // No primPath: mount immediately. Otherwise teleport before mount so
         // the intro splash paints over the listen-spot view (overlay intro
         // phase handles orientation permission + playback).
-        if (!hasOnboarded || !next.primPath) {
+        if (!next.primPath) {
             cancelPending();
             setEntry(next);
             return;
         }
 
-        // Skip-onboarding: teleport, then wait for ack before mounting
-        // so the overlay never paints over the old view.
+        // Teleport, then wait for ack before mounting so the overlay
+        // never paints over the old view.
         cancelPending();
         pendingPrimPathRef.current = next.primPath;
         sendMessage('playerEnterXformView', { primPath: next.primPath });
@@ -97,7 +93,7 @@ export function SpatialSoundProvider({ children }: { children: React.ReactNode }
             unsubscribe();
             window.clearTimeout(timeoutId);
         };
-    }, [hasOnboarded, cancelPending]);
+    }, [cancelPending]);
 
     const close = useCallback(() => {
         cancelPending();
@@ -109,8 +105,6 @@ export function SpatialSoundProvider({ children }: { children: React.ReactNode }
         setEntry(null);
     }, [cancelPending]);
 
-    const markOnboarded = useCallback(() => setHasOnboarded(true), []);
-
     useEffect(() => {
         return () => { cancelPending(); };
     }, [cancelPending]);
@@ -118,11 +112,9 @@ export function SpatialSoundProvider({ children }: { children: React.ReactNode }
     const value = useMemo<SpatialSoundContextType>(() => ({
         entry,
         isOpen: entry !== null,
-        hasOnboarded,
         open,
         close,
-        markOnboarded,
-    }), [entry, hasOnboarded, open, close, markOnboarded]);
+    }), [entry, open, close]);
 
     return <SpatialSoundContext.Provider value={value}>{children}</SpatialSoundContext.Provider>;
 }

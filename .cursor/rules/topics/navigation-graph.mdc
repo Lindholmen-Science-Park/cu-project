@@ -9,25 +9,38 @@ globs:
 
 # Unified navigation graph
 
-All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, people agents) uses **`navigation_graph.json`** — a flat node list with embedded symmetric connections. Corridor waypoints, bowl connectivity, and elevator landings live in one graph; A* picks the cheapest path (distance × kind costs, two-phase corridor-first when outside the bowl).
+All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, people agents) uses **`navigation_graph.json`** — a flat node list with embedded symmetric connections. Corridor waypoints, bowl connectivity, and elevator landings live in one graph; A* picks the cheapest path (distance × kind costs, two-phase corridor-first only when dest attach is bowl/stair).
 
-**Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from `bowl_connectivity.json` or USD layers.
+**Source of truth:** `config/navigation_graph.json`, edited in dev via **Node Planner** (Tools → Node Planner). There is **no** rebake script — do not regenerate this file from USD layers or offline seat graphs. Zone rings (`arena-rings.mdc`) classify the player/dest so attach and corridor-first do not snap through walls.
 
 ## Invariants
-- Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`).
-- Walk edges use XZ distance × kind multiplier; `transfer` edges use fixed hop cost `(traversalSeconds + waitSeconds) × 130` cm.
-- Two-phase routing when player is outside the bowl and destination has a section: corridor ring → `corridor_{section}` → bowl path.
+- Node kinds: `corridor`, `section_entrance`, `main_entrance`, `bowl`, `stair`, `transfer` (elevators from `shortcuts.json`). `section` is optional — main entrances such as `corridor_entrance_01` omit it.
+- Node `pos` values are composed **world metres** (same basis as `sublayers/nav_waypoints_layer.usda`).
+- Connection types: `walk` (anyone), `stair`, `transfer`, `wheelchair` (ramps). Nodes on a ramp stay their real kind (`corridor`, …). Do not add a wheelchair node kind — A* already reads edge `type`.
+- Walking may use a `wheelchair` edge only as a last resort (`_WALK_AVOID_WHEELCHAIR_EDGE`, 40×): a walk or stair route wins when one exists. Wheelchair mode costs those edges like `walk`, and still skips `wheelchair_accessible: false` (stairs).
+- Walk edges use XZ distance × kind multiplier; `transfer` edges use fixed hop cost `(traversalSeconds + waitSeconds) × 1.30` m (`DEFAULT_WALK_M_PER_SEC` is 1.30 m/s).
+- Two-phase routing (`use_corridor_first`) only when dest attach is a bowl/stair node **and** the player is on the plaza (any bowl dest) or on the concourse going to a seat: corridor ring → `corridor_{section}` → bowl. Plaza / foyer / concourse dests use direct A* to the nearest door or ring node. Seat→seat (including P→O downstairs) is always direct A* — bowl edge costs decide ring vs stands, not two-phase.
+- `infer_destination_section` guesses A–U only for dests in seating / pitch. Plaza, foyer, and concourse dests get no section (a nearby `section_entrance` is not the dest).
+- NavMesh stitch visits every A* node in order: player → first node, then each graph edge, then last node → destination. Do not drop corridor nodes between section entrances.
+- A slope leg (`|dY| ≥ 0.40 m`) uses the straight chord between its two nodes when that chord stays on the NavMesh in 3D. Otherwise the mesh detour remains (railing / off-mesh chord).
+- After A*, `trim_overshoot_path_ids` drops trailing graph vias that overshoot dest on the same floor (U-turn extra ≥ 4 m). Never when dest is seating / pitch or the last hop changes Y. `prune_passed_via_points` only drops nodes the player has already walked past.
+- Plaza start behind the building: attach `scandinavium_outside_*`, then `outdoor_approach_vias` walks `outer_footprint` (+4 m) so NavMesh does not stitch through the bowl (`arena-rings.mdc`).
 - Elevator hops: `transfer_plan.evaluate_graph_shortcut_chain` compares walk-only vs transfer A* paths; builds `ShortcutChainPlan` for `compose_from_guided_plan`.
 - CMS elevator gating: only `transfer:elevator_*` groups in `elevator_registry.get_active_shortcut_group_ids()` when CMS event is active.
 - **Toilet + quiet zone** share one Kit path: `prepare_guided_route_for_nav` → `plan_nodemap_route` (`concourse_only` inside arena) → `compose_from_guided_plan`. Only `route_id` differs (`poi_nav` vs `quiet_zone_nav`).
-- **First-person activation** (`navmeshRouteCalculate`): guided `route_id`s call `prepare_guided_route_for_nav` in `routes_and_areas.py` → cache in `guided_route_cache` → `set_route_for_id` with `via_points` + `corridor_section` → `RouteInstance._compute_path` → `compose_from_guided_plan` (NavMesh stitch). Map-marker / pin-anywhere sets `useComposer=True` and skips the graph (NavMesh ↔ OSM bridge).
-- **Bird-eye preview** (`birdEyeRouteRequest`): default path uses `RouteComposer.compose(..., enable_corridor_routing=True)`; seat/section requests with `useWaypoints=true` call `plan_route_vias` directly. Both share `navigation_graph/via_utils.prune_passed_via_points` with the FP engine.
+- **First-person activation** (`navmeshRouteCalculate`): guided `route_id`s call `prepare_guided_route_for_nav` in `routes_and_areas.py` → cache in `guided_route_cache` → `set_route_for_id` with `via_points` + `corridor_section` → `RouteInstance._compute_path` → `compose_from_guided_plan`. On the stadium mesh that is a NavMesh stitch. Off the mesh (city), the same call prefixes the OSM bridge to the closest `outside` node, then replans the nodemap from that node (not the city outline) and walks it at indoor speed — seat, toilet, and quiet zone included. The bulk POI-list cache is skipped for that off-mesh start so Get directions recomputes. Map-marker / pin-anywhere sets `useComposer=True` and skips the graph (NavMesh ↔ OSM bridge). Casual first-person floor clicks stay navmesh-only.
+- **Bird-eye preview** (`birdEyeRouteRequest`): default path uses `RouteComposer.compose(..., enable_corridor_routing=True)`; seat/section requests with `useWaypoints=true` call `plan_route_vias` directly. Both share `prune_passed_via_points` and `trim_overshoot_path_ids` with the FP engine.
 - **List estimates** (restroom / quiet-zone sheets): `graph_estimators.estimate_navigation_graph_route` → `estimateSource: "navigation_graph"` on the web payload. No `corridor_map.json`.
+- Node Planner **Move** keeps the node id and edges: click the sphere, then click the ground. The new `pos` is unsaved until **Save graph**.
 - After bowl / corridor / shortcut / elevator changes: edit graph in **Node Planner** → **Save graph**. Commit `navigation_graph.json` to git.
 
 ## Key files
 - `config/navigation_graph.json` — runtime graph (Kit extension config)
-- `navigation_graph/planner.py` — A*, `PlannerPreferences`, `allow_transfers`
+- `navigation_graph/nodemap_route.py` — walk-route entry (`plan_nodemap_route`)
+- `navigation_graph/nodemap_attach.py` — zone-gated start/goal nodes
+- `navigation_graph/planner.py` — A*, `use_corridor_first`, `PlannerPreferences`, `allow_transfers`
+- `navigation_graph/spatial_index.py` — `nearest_nodes`, `infer_destination_section`
+- `navigation_graph/via_utils.py` — `prune_passed_via_points`, `trim_overshoot_path_ids`
 - `navigation_graph/transfer_plan.py` — elevator chain from `transfer:*` path
 - `navigation_graph/graph_route.py` — `try_plan_unified_vias`, `plan_route_vias`
 - `navmesh_dev_overlays_extension/.../navigation_graph_service.py` — Node Planner load/save
@@ -36,6 +49,7 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 - `route_measure/graph_estimators.py` — POI list distance/time (`estimateSource: navigation_graph`)
 - `events/bird_eye_routes.py` — bird-eye dashed preview (`plan_route_vias` / composer)
 - `events/routes_and_areas.py` — `navmeshRouteCalculate` guided activation
+- `navigation_graph/via_enrichment.py` — seat-nav via fallback when guided plan is empty
 
 ## Events
 - None dedicated — routing is synchronous from route compute / guided nav events.
@@ -43,14 +57,18 @@ All guided corridor routing (seat, toilet, quiet zone, exits, bird-eye magnets, 
 ## Do not
 - Route guided corridors through deleted `waypoint_router` or `corridor_map.json` ring geometry.
 - Use `corridor_map.json` for hop ranking or POI list estimates.
-- Regenerate or overwrite `navigation_graph.json` from `bowl_connectivity.json`, `nav_waypoints_layer.usda`, or a bake script (removed — graph is hand-authored).
-- Run `build_bowl_connectivity.py` expecting it to update routing — that file feeds the **dev bowl overlay** only, not `navigation_graph.json`.
+- Infer a bowl section for foyer / entrance / concourse POIs, or force two-phase via `corridor_{sec}` when dest attach is not bowl/stair.
+- Regenerate or overwrite `navigation_graph.json` from `nav_waypoints_layer.usda` or a bake script (removed — graph is hand-authored).
 
 ## Appendix — skip unless debugging this subsystem
 
+### Walk-route pipeline
+
+`plan_nodemap_route`: zone attach → `use_corridor_first` → A* (two-phase only for plaza/concourse → bowl dest) → `trim_overshoot_path_ids` → every remaining node as a via → plaza `outdoor_approach_vias` if start is `outside`. NavMesh stitches player → node → node → destination. Plaza → seat still keeps the bowl suffix (`path_ids_for_seat_stitch`). Concourse POIs strip bowl nodes.
+
 ### Node Planner
 
-Dev UI edits the graph: create/connect nodes, portal links bowl ↔ corridor (`arena_inner_*`, etc.), transfer nodes (`transfer:<group>:<node>`). **Save graph** writes `navigation_graph.json`. **Reload** picks up disk changes.
+Dev UI edits the graph: create/connect/move nodes, portal links bowl ↔ corridor (`arena_inner_*`, etc.), transfer nodes (`transfer:<group>:<node>`). **Move**: click a node sphere, then click the ground for its new position. **Save graph** writes `navigation_graph.json`. **Reload** picks up disk changes.
 
 ### Adding elevators / shortcuts
 

@@ -64,8 +64,10 @@ def find_spawn_point_prim(stage, spawn_point_name: str):
     """
     Find a spawn point Xform prim under /World.
 
-    - First: `/World/<name>`
-    - Fallback: traverse descendants of `/World` and match by prim name or displayName.
+    - Absolute prim path (``/World/CmsPlacements/<id>/tutorial_spawnpoint``)
+    - ``/World/<name>``
+    - One level down (``/World/<child>/<name>``) — nav-tour spawn under the guide
+    - Last resort: PrimRange of ``/World`` (expensive on the city+stadium stage)
     """
     try:
         from pxr import Usd, UsdGeom
@@ -77,18 +79,44 @@ def find_spawn_point_prim(stage, spawn_point_name: str):
     if not name or not stage:
         return None, None
 
-    direct_path = spawn_point_path(name)
-    prim = get_valid_prim(stage, direct_path)
-    if prim and (UsdGeom is None or prim.IsA(UsdGeom.Xform)):
-        return prim, direct_path
+    def _as_xform(prim, path):
+        if prim and (UsdGeom is None or prim.IsA(UsdGeom.Xform)):
+            return prim, path
+        return None, None
 
-    # Fallback: search below /World only (supports grouping under /World/SpawnPoints/...).
+    if name.startswith("/"):
+        found = _as_xform(get_valid_prim(stage, name), name)
+        if found[0]:
+            return found
+        return None, None
+
+    direct_path = spawn_point_path(name)
+    found = _as_xform(get_valid_prim(stage, direct_path), direct_path)
+    if found[0]:
+        return found
+
+    # Session tutorial spawn is a child of the guide avatar, not /World/<name>.
+    # Check /World/*/<name> before PrimRange — a full city walk hitch is visible.
     world = get_valid_prim(stage, WORLD_ROOT_PATH)
+    if world:
+        try:
+            for child in world.GetChildren():
+                try:
+                    nested = child.GetChild(name)
+                    if not nested or not nested.IsValid():
+                        continue
+                    hit = _as_xform(nested, str(nested.GetPath()))
+                    if hit[0]:
+                        return hit
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
     if not world or (Usd is None):
         return None, None
 
     try:
-        # PrimRange over /World subtree is cheaper/safer than stage.Traverse().
         for p in Usd.PrimRange(world):
             try:
                 if not (p and p.IsValid()):
@@ -106,4 +134,3 @@ def find_spawn_point_prim(stage, spawn_point_name: str):
         pass
 
     return None, None
-

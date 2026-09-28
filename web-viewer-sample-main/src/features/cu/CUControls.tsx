@@ -216,7 +216,14 @@ const CUControls: React.FC = () => {
         setIsSettingsPanelOpen(false);
         setIsBookmarksPanelOpen(false);
         setIsVenueMapPanelOpen(false);
-        if (opening) dismissBirdEyeOverviewSheets();
+        if (opening) {
+            dismissBirdEyeOverviewSheets();
+        } else {
+            // Chrome hamburger sits under the inert menu header while Find my
+            // seat is open — the tap falls through here. Closing the menu must
+            // also tear down the sheet (same as the menu X).
+            appUI.dismissOpenSheets();
+        }
     };
 
     const togglePeople = () => {
@@ -229,7 +236,10 @@ const CUControls: React.FC = () => {
         if (opening) dismissBirdEyeOverviewSheets();
     };
 
-    const closeMenu = () => setIsMenuOpen(false);
+    const closeMenu = () => {
+        appUI.dismissOpenSheets();
+        setIsMenuOpen(false);
+    };
 
     const openSettingsPanel = () => {
         setIsPeopleOpen(false);

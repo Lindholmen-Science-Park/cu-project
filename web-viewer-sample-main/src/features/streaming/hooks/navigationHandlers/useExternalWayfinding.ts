@@ -8,7 +8,7 @@ const SWEREF_CRS = 'EPSG:5845';
  * SWEREF 99 12 00 + RH2000 (m) — national grid E/N, not CBO tile-local offsets.
  * Start: Gate exterior ground example.
  * Dest P-35-5: E/N from seats_lookup world → Cesium lat/lon → EPSG:5845 (pyproj);
- * H = (seat_world_y_cm − CU_DT_bridge_y) / 100, not ellipsoid (y/100+35 ≈ 72.66).
+ * H = seat world Y (metres) − CU_DT bridge Y, not ellipsoid.
  */
 const DEFAULT_START = { e: 320472.39, n: 6399281.95, h: 6.8 };
 const DEFAULT_DEST = { e: 320443.95, n: 6399185.41, h: 20.66 }; // seat P-35-5 (seats_lookup)

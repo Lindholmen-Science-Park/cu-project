@@ -23,10 +23,6 @@ import { NAV_TOUR_MEET_SPAWN } from '../../cu/overlays/onboarding/navTour/navTou
 import { scheduleFaceTowardSaga } from '../../cu/overlays/onboarding/navTour/navTourUtils';
 import i18n from '../../../i18n';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
-import {
-    clampTouchLookZoneSpeed,
-    TOUCH_LOOK_ZONE_SPEED_DEFAULTS,
-} from '../touchLookZoneSpeed';
 
 function resolveInitialOnboarding(isViewer: boolean): { showPhase1: boolean; showPhase2: boolean } {
     if (isViewer) return { showPhase1: false, showPhase2: false };
@@ -69,15 +65,7 @@ export interface AppUIContextType {
     /** World slice to apply once the stream is ready (after user accepted import). */
     pendingWorldAfterImport: SettingsBundleWorldV1 | null;
     clearPendingWorldAfterImport: () => void;
-    invertTouchLook: boolean;
-    handleInvertTouchLookToggle: () => void;
-    /**
-     * Dev: first-person swipe look speed per screen band (top / mid / bottom).
-     * Session `useState` only — not userPrefs, share, or world-state.
-     */
-    touchLookZoneSpeeds: { top: number; mid: number; bottom: number };
-    handleTouchLookZoneSpeedChange: (band: 'top' | 'mid' | 'bottom', multiplier: number) => void;
-    /** Dev: bird-eye drag-pan slider (1.0× = tuned default; Kit runtime multiplier). */
+    /** Dev: bird-eye WASD / analog pan slider (1.0× = tuned default; Kit runtime multiplier). */
     birdEyePanSpeedMultiplier: number;
     /** Dev: bird-eye map rotation slider value (same mapping). */
     birdEyeRotateSpeedMultiplier: number;
@@ -99,6 +87,20 @@ export interface AppUIContextType {
     setSeatPanelStickyOpen: React.Dispatch<React.SetStateAction<boolean>>;
     seatPanelDraft: { section: string; row: string; seat: string };
     setSeatPanelDraft: React.Dispatch<React.SetStateAction<{ section: string; row: string; seat: string }>>;
+    /** Latest Saga seat prefill. The seat card applies `id` once, then ignores it. */
+    seatFindPrefill: {
+        id: number;
+        section: string;
+        row: string;
+        seat: string;
+        mode: 'walking' | 'wheelchair' | null;
+    } | null;
+    requestSeatFindPrefill: (prefill: {
+        section: string;
+        row: string;
+        seat: string;
+        mode: 'walking' | 'wheelchair' | null;
+    }) => void;
     seatStreamOverlayActive: boolean;
     restroomStreamOverlayActive: boolean;
     quietStreamOverlayActive: boolean;
@@ -267,9 +269,14 @@ export function AppUIProvider({ isViewer, children }: {
     useEffect(() => {
         if (isViewer || onboardingSpawnTeleportDoneRef.current) return;
         if (settingsImportBundle || settingsImportResolving) return;
-        if (!stream.streamReady || !stream.sceneLoading) return;
-        // Run onboarding spawn while Kit finalizes (overlay still up).
-        if (stream.loadingPhase.phase !== 'finalizing_world') return;
+        if (!stream.streamReady) return;
+
+        const phase = stream.loadingPhase.phase;
+        // First boot: `finalizing_world` (overlay still up). Web refresh while
+        // Kit is already ready: `ready` + scene.loaded. CMS-off reconnect never
+        // re-enters `finalizing_world` — that extra window only happens when
+        // CMS bootstrap defers scene.loaded.
+        if (phase !== 'finalizing_world' && phase !== 'ready') return;
 
         const prefs = readUserPrefs();
         if (prefs.onboardingCompleted) {
@@ -303,7 +310,9 @@ export function AppUIProvider({ isViewer, children }: {
             refreshProximity();
         };
 
-        const fromBirdEye = env.currentCamera === 'bird_eye';
+        // Web camera defaults to bird_eye until worldStateSync. During first-boot
+        // finalize the Kit view is already first-person — do not fade/LOD-switch.
+        const fromBirdEye = phase === 'ready' && env.currentCamera === 'bird_eye';
 
         if (fromBirdEye) {
             onboardingKitReadyUnsubRef.current?.();
@@ -328,25 +337,13 @@ export function AppUIProvider({ isViewer, children }: {
         settingsImportBundle,
         settingsImportResolving,
         stream.streamReady,
-        stream.sceneLoading,
         stream.loadingPhase.phase,
+        env.currentCamera,
     ]);
 
     useEffect(() => () => {
         onboardingKitReadyUnsubRef.current?.();
         onboardingKitReadyUnsubRef.current = null;
-    }, []);
-
-    const [invertTouchLook, setInvertTouchLook] = useState(true);
-    const handleInvertTouchLookToggle = useCallback(() => setInvertTouchLook(prev => !prev), []);
-
-    const [touchLookZoneSpeeds, setTouchLookZoneSpeeds] = useState(TOUCH_LOOK_ZONE_SPEED_DEFAULTS);
-    const handleTouchLookZoneSpeedChange = useCallback((
-        band: 'top' | 'mid' | 'bottom',
-        multiplier: number,
-    ) => {
-        const next = clampTouchLookZoneSpeed(multiplier);
-        setTouchLookZoneSpeeds((prev) => ({ ...prev, [band]: next }));
     }, []);
 
     const [birdEyePanSpeedMultiplier, setBirdEyePanSpeedMultiplier] = useState(
@@ -404,6 +401,18 @@ export function AppUIProvider({ isViewer, children }: {
     const [seatForceExpandSignal, setSeatForceExpandSignal] = useState(0);
     const [seatPanelStickyOpen, setSeatPanelStickyOpen] = useState(false);
     const [seatPanelDraft, setSeatPanelDraft] = useState<{ section: string; row: string; seat: string }>({ section: '', row: '', seat: '' });
+    const seatFindPrefillIdRef = useRef(0);
+    const [seatFindPrefill, setSeatFindPrefill] = useState<AppUIContextType['seatFindPrefill']>(null);
+    const requestSeatFindPrefill = useCallback((prefill: {
+        section: string;
+        row: string;
+        seat: string;
+        mode: 'walking' | 'wheelchair' | null;
+    }) => {
+        seatFindPrefillIdRef.current += 1;
+        setSeatFindPrefill({ ...prefill, id: seatFindPrefillIdRef.current });
+        setSeatPanelDraft({ section: prefill.section, row: prefill.row, seat: prefill.seat });
+    }, []);
 
     /**
      * Stream-side navigation overlay (with the auto-move "play" FAB) is
@@ -592,8 +601,6 @@ export function AppUIProvider({ isViewer, children }: {
         declineSettingsImport,
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
-        invertTouchLook, handleInvertTouchLookToggle,
-        touchLookZoneSpeeds, handleTouchLookZoneSpeedChange,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, setAvailableScenes,
@@ -604,6 +611,7 @@ export function AppUIProvider({ isViewer, children }: {
         seatForceExpandSignal, setSeatForceExpandSignal,
         seatPanelStickyOpen, setSeatPanelStickyOpen,
         seatPanelDraft, setSeatPanelDraft,
+        seatFindPrefill, requestSeatFindPrefill,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissOpenSheets, dismissSearchFlowForTeleport, dismissArrivalCelebration,
@@ -623,13 +631,11 @@ export function AppUIProvider({ isViewer, children }: {
         declineSettingsImport,
         pendingWorldAfterImport,
         clearPendingWorldAfterImport,
-        invertTouchLook, handleInvertTouchLookToggle,
-        touchLookZoneSpeeds, handleTouchLookZoneSpeedChange,
         birdEyePanSpeedMultiplier, birdEyeRotateSpeedMultiplier,
         handleBirdEyePanSpeedChange, handleBirdEyeRotateSpeedChange,
         availableScenes, viewportCaptureStatus,
         seatArrivalCelebrationVisible, seatArrivalLabel,
-        seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft,
+        seatForceExpandSignal, seatPanelStickyOpen, seatPanelDraft, seatFindPrefill, requestSeatFindPrefill,
         seatStreamOverlayActive, restroomStreamOverlayActive, quietStreamOverlayActive, streamNavOverlayActive,
         seatRouteCuPortalEl,
         closeSeatPanel, dismissOpenSheets, dismissSearchFlowForTeleport, dismissArrivalCelebration,

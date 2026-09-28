@@ -6,11 +6,11 @@ import math
 from typing import Optional, Tuple
 
 Vec3 = Tuple[float, float, float]
-LOS_CLEAR_MARGIN_CM = 25.0
+LOS_CLEAR_MARGIN_M = 0.25
 # Rays longer than this that hit nothing are treated as blocked (open stadium void).
-LOS_MISS_CLEAR_MAX_CM = 2000.0
-_LOS_LATERAL_OFFSET_CM = 30.0
-DEFAULT_LATERAL_SKIP_DIST_CM = 2000.0
+LOS_MISS_CLEAR_MAX_M = 20.0
+_LOS_LATERAL_OFFSET_M = 0.30
+DEFAULT_LATERAL_SKIP_DIST_M = 20.0
 
 
 def get_physx_scene_query():
@@ -52,8 +52,8 @@ def _segment_clear(
     origin: Vec3,
     target: Vec3,
     *,
-    margin_cm: float,
-    miss_clear_max_cm: float,
+    margin_m: float,
+    miss_clear_max_m: float,
 ) -> bool:
     dx = float(target[0]) - float(origin[0])
     dy = float(target[1]) - float(origin[1])
@@ -66,13 +66,13 @@ def _segment_clear(
     direction = (dx * inv, dy * inv, dz * inv)
     hit = raycast_closest(sqi, origin, direction, dist)
     if hit is None:
-        return dist <= float(miss_clear_max_cm)
+        return dist <= float(miss_clear_max_m)
 
     hx = hit[0] - origin[0]
     hy = hit[1] - origin[1]
     hz = hit[2] - origin[2]
     hit_dist = math.sqrt(hx * hx + hy * hy + hz * hz)
-    return hit_dist >= dist - float(margin_cm)
+    return hit_dist >= dist - float(margin_m)
 
 
 def _perpendicular_xz(a: Vec3, b: Vec3) -> Tuple[float, float]:
@@ -96,9 +96,9 @@ def has_line_of_sight(
     origin: Vec3,
     target: Vec3,
     *,
-    margin_cm: float = LOS_CLEAR_MARGIN_CM,
-    miss_clear_max_cm: float = LOS_MISS_CLEAR_MAX_CM,
-    lateral_skip_dist_cm: float = DEFAULT_LATERAL_SKIP_DIST_CM,
+    margin_m: float = LOS_CLEAR_MARGIN_M,
+    miss_clear_max_m: float = LOS_MISS_CLEAR_MAX_M,
+    lateral_skip_dist_m: float = DEFAULT_LATERAL_SKIP_DIST_M,
 ) -> bool:
     """True when anchor and listener are connected without geometry blocking the path."""
     if not sqi:
@@ -107,26 +107,26 @@ def has_line_of_sight(
     segment_len = _segment_dist(origin, target)
 
     if not _segment_clear(
-        sqi, origin, target, margin_cm=margin_cm, miss_clear_max_cm=miss_clear_max_cm
+        sqi, origin, target, margin_m=margin_m, miss_clear_max_m=miss_clear_max_m
     ):
         return False
     if not _segment_clear(
-        sqi, target, origin, margin_cm=margin_cm, miss_clear_max_cm=miss_clear_max_cm
+        sqi, target, origin, margin_m=margin_m, miss_clear_max_m=miss_clear_max_m
     ):
         return False
 
-    if segment_len <= float(lateral_skip_dist_cm):
+    if segment_len <= float(lateral_skip_dist_m):
         return True
 
     px, pz = _perpendicular_xz(origin, target)
-    offset = float(_LOS_LATERAL_OFFSET_CM)
+    offset = float(_LOS_LATERAL_OFFSET_M)
     for sign in (-1.0, 1.0):
         ox = px * offset * sign
         oz = pz * offset * sign
         o2 = (origin[0] + ox, origin[1], origin[2] + oz)
         t2 = (target[0] + ox, target[1], target[2] + oz)
         if not _segment_clear(
-            sqi, o2, t2, margin_cm=margin_cm, miss_clear_max_cm=miss_clear_max_cm
+            sqi, o2, t2, margin_m=margin_m, miss_clear_max_m=miss_clear_max_m
         ):
             return False
 

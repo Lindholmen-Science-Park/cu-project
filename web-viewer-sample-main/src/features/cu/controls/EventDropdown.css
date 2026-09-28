@@ -37,6 +37,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     line-height: 20px;
+    text-align: left;
 }
 
 .cu-quick-settings-event .cu-event-dropdown-icon {
@@ -55,6 +56,10 @@ button.cu-lang-dropdown-option.cu-event-dropdown-option {
     appearance: none;
     -webkit-appearance: none;
     font: inherit;
+    text-align: left;
+}
+
+.cu-event-dropdown-option .cu-lang-dropdown-option-name {
     text-align: left;
 }
 
@@ -124,6 +129,7 @@ button.cu-lang-dropdown-option.cu-event-dropdown-option {
 .cu-quick-settings-event .cu-lang-dropdown-option.cu-event-dropdown-option .cu-lang-dropdown-option-name {
     flex: 1 1 auto;
     min-width: 0;
+    text-align: left;
 }
 
 .cu-quick-settings-event .cu-event-dropdown-wrap .cu-lang-dropdown-caret {

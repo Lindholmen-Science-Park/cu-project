@@ -10,6 +10,24 @@ from typing import Optional, Tuple
 
 TUTORIAL_SPAWN_PRIM_NAME = "tutorial_spawnpoint"
 
+# Session CMS (or engine) guide prim — used by picking for nav-tour look-step.
+_guide_prim_path: str = ""
+
+
+def set_guide_prim_path(prim_path: str) -> None:
+    global _guide_prim_path
+    _guide_prim_path = str(prim_path or "").strip().rstrip("/")
+
+
+def guide_prim_path() -> str:
+    return _guide_prim_path
+
+
+def guide_collider_prim_path() -> str:
+    if _guide_prim_path:
+        return f"{_guide_prim_path}/Collider"
+    return ""
+
 # Keyed by interaction point id (e.g. ``avatar_saga``), not ``npcConfig.avatarId``.
 _GUIDE_SPAWN_PROFILES: dict[str, dict] = {
     "avatar_saga": {

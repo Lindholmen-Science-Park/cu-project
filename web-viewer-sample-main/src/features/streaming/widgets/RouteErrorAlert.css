@@ -1,0 +1,45 @@
+.cu-route-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    margin: 0 0 12px;
+    color: #c62828;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.cu-route-error__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    border-radius: 999px;
+    background: #c62828;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.cu-route-error__text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    gap: 2px;
+}
+
+.cu-route-error__title,
+.cu-route-error__suggestion {
+    display: block;
+}
+
+.cu-route-error__suggestion {
+    font-size: 14px;
+    font-weight: 500;
+}

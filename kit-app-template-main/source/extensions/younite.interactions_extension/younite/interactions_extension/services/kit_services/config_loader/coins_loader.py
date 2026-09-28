@@ -5,22 +5,10 @@ office) are **CMS-only** — synthesized under ``/World/CmsPlacements/`` when an
 is selected (see topic docs).
 
 ``expand_coin_group_entry`` still scans ``coins_layer.usda`` for legacy ``coin_*``
-xForms (layer is empty today). Naming rules in :func:`_resolve_coin_name` remain for
-any future engine anchors.
+xForms (layer is empty today). ``_resolve_coin_name`` keeps the variant form
+``coin_<hint>_<registryKey>`` for any future engine anchor.
 
-1. **Variant** — ``coin_<poi_id_hint>_<coin_type>`` where ``<coin_type>``
-   is a key in ``coins_registry.json``. Longest-suffix match handles
-   multi-word types like ``changing_table``.
-
-2. **Simple** — ``coin_<category>_<digits>`` where ``<category>`` is a
-   key in :data:`_CATEGORY_TO_COIN_TYPE`.
-
-The ``<poi_id_hint>`` portion (whatever sits before the registry suffix
-in the variant form, or the full ``<category>_<digits>`` in the simple
-form) is looked up in the union of POI data files. If a row matches,
-its dict is forwarded as ``iconConfig.metadata`` and surfaces in
-:file:`PoiInfoCard.tsx`; if no row matches, ``metadata`` is ``{}`` and
-the coin still renders.
+CMS coins are synthesized by the kind loaders and do not use a POI JSON index.
 
 For each valid coin xForm the loader synthesises a single ``icon``-shaped
 entry with ``iconConfig.mediaType = "coinPoi"``. Proximity-only: the
@@ -41,19 +29,7 @@ from . import expansion as exp
 from . import session_authoring as sess
 
 
-# POI metadata files merged into a single ``xform_id -> entry`` lookup.
-# **Optional** — legacy engine coins only. CMS POI coins do not use this table.
-_POI_DATA_FILES: Dict[str, str] = {}
-
 _COIN_NAME_PREFIX = "coin_"
-
-# Simple-form ``coin_<category>_<digits>`` resolution table.
-#
-# Maps the leading category token (everything before the trailing
-# ``_<digits>``) to its ``coins_registry.json`` coin_type.
-#
-# All POI coin categories are CMS-only — ``coins_layer.usda`` holds no POI anchors.
-_CATEGORY_TO_COIN_TYPE: Dict[str, str] = {}
 
 
 def _load_json(abs_path: str) -> Optional[dict]:
@@ -103,54 +79,15 @@ def _load_coin_registry(data_root) -> Tuple[Dict[str, Dict[str, Any]], bool]:
     return out, default_spin
 
 
-def _load_poi_index(
-    data_root,
-) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, str]]:
-    """Build a ``xform_id -> entry`` map and a ``xform_id -> poiType`` map."""
-    entries: Dict[str, Dict[str, Any]] = {}
-    types: Dict[str, str] = {}
-    if not data_root:
-        return entries, types
-    for poi_type, filename in _POI_DATA_FILES.items():
-        path = str((data_root / filename).resolve())
-        if not os.path.isfile(path):
-            continue
-        raw = _load_json(path) or {}
-        rows = raw.get("entries") if isinstance(raw, dict) else None
-        if not isinstance(rows, list):
-            rows = raw if isinstance(raw, list) else []
-        for entry in rows:
-            if not isinstance(entry, dict):
-                continue
-            xid = str(entry.get("xform_id") or "").strip()
-            if not xid:
-                continue
-            entries[xid] = entry
-            types[xid] = poi_type
-    return entries, types
-
-
 def _resolve_coin_name(
     leaf_name: str,
     registry: Dict[str, Dict[str, Any]],
 ) -> Optional[Tuple[str, str]]:
-    """Resolve ``coin_*`` leaf name to ``(poi_id_hint, coin_type)`` from
-    the name alone — POI JSON data is **not consulted** here.
+    """Resolve ``coin_*`` leaf name to ``(poi_id_hint, coin_type)``.
 
-    Two patterns, tried in order:
-
-    1. **Variant** — ``coin_<poi_id_hint>_<coin_type>``: longest-suffix
-       match against ``registry`` keys handles types like
-       ``changing_table``. The leading portion is
-       returned as a hint for optional metadata lookup.
-
-    2. **Simple** — ``coin_<category>_<digits>``: leading token must
-       resolve through :data:`_CATEGORY_TO_COIN_TYPE`. The full
-       ``<category>_<digits>`` becomes the metadata-lookup hint.
-
-    Returns ``None`` if neither pattern resolves to a registry coin_type.
-    Whether a matching POI row exists is irrelevant — that is checked at
-    the call site purely to decorate the UI info card.
+    Variant form only: ``coin_<poi_id_hint>_<coin_type>`` with a
+    longest-suffix match against ``registry`` keys (``changing_table``
+    wins over a shorter suffix).
     """
     if not leaf_name.startswith(_COIN_NAME_PREFIX):
         return None
@@ -158,23 +95,12 @@ def _resolve_coin_name(
     if not rest:
         return None
 
-    # Variant: longest-suffix match against registry keys.
     for ct in sorted(registry.keys(), key=len, reverse=True):
         suffix = "_" + ct
         if rest.endswith(suffix):
             prefix = rest[: -len(suffix)]
             if prefix:
                 return prefix, ct
-
-    # Simple: trailing ``_<digits>`` and a known POI category prefix.
-    last_us = rest.rfind("_")
-    if last_us > 0:
-        trailing = rest[last_us + 1:]
-        prefix = rest[:last_us]
-        if trailing.isdigit():
-            ct = _CATEGORY_TO_COIN_TYPE.get(prefix)
-            if ct and ct in registry:
-                return rest, ct
 
     return None
 
@@ -189,8 +115,6 @@ def _build_coin_icon_entry(
     pos_offset,
     registry: Dict[str, Dict[str, Any]],
     registry_spin_default: bool,
-    poi_entries: Dict[str, Dict[str, Any]],
-    poi_types: Dict[str, str],
     entry_id: Optional[str] = None,
     metadata_override: Optional[dict] = None,
 ) -> Optional[dict]:
@@ -201,8 +125,7 @@ def _build_coin_icon_entry(
     if parsed is None:
         print(
             f"[interactions] coins: '{leaf_name}' does not match "
-            f"coin_<poi_id>_<coin_type> nor coin_<category>_<digits>, "
-            f"skipping (registry keys: {list(registry.keys())})"
+            f"coin_<poi_id>_<coin_type>, skipping (registry keys: {list(registry.keys())})"
         )
         return None
     poi_id, coin_type = parsed
@@ -211,10 +134,9 @@ def _build_coin_icon_entry(
     if not coin_def:
         return None
 
-    entry = poi_entries.get(poi_id) or {}
-    metadata = dict(entry)
-    if isinstance(metadata_override, dict) and metadata_override:
-        metadata.update(metadata_override)
+    metadata = dict(metadata_override) if isinstance(metadata_override, dict) else {}
+    poi_type = str(metadata.get("poiType") or "")
+    display_name = str(metadata.get("display_name") or leaf_name)
 
     prim_path = usd_helpers.resolve_prim_path_from_config(
         {"type": "xform", "primName": leaf_name}
@@ -252,8 +174,6 @@ def _build_coin_icon_entry(
             spin_enabled=spin_enabled,
         )
 
-    poi_type = poi_types.get(poi_id, "")
-    display_name = str(metadata.get("display_name") or entry.get("display_name") or leaf_name)
     synth_id = str(entry_id or f"coin_{leaf_name}").strip() or f"coin_{leaf_name}"
 
     icon_entry: dict = {
@@ -361,8 +281,6 @@ def build_coin_cms_entry(
         print("[interactions] cms coin: coins_registry.json missing or empty")
         return None
 
-    poi_entries, poi_types = _load_poi_index(data_root)
-
     base_trigger = dict(template_entry.get("trigger") or {})
     trigger_override = placement_row.get("trigger")
     if isinstance(trigger_override, dict) and trigger_override:
@@ -390,8 +308,6 @@ def build_coin_cms_entry(
         pos_offset=pos_offset,
         registry=registry,
         registry_spin_default=registry_spin_default,
-        poi_entries=poi_entries,
-        poi_types=poi_types,
         entry_id=pid,
         metadata_override=metadata_override if isinstance(metadata_override, dict) else None,
     )
@@ -437,10 +353,6 @@ def expand_coin_group_entry(
         print("[interactions] coins: coins_registry.json missing or empty — coin xForms ignored")
         return []
 
-    # POI metadata is OPTIONAL — coins render regardless. The lookups
-    # below decorate the UI info card when a JSON row matches.
-    poi_entries, poi_types = _load_poi_index(data_root)
-
     base_trigger = dict(pt.get("trigger") or {})
     if not base_trigger:
         base_trigger = {"type": "proximity", "radiusMeters": 3, "activation": "always"}
@@ -460,8 +372,6 @@ def expand_coin_group_entry(
             pos_offset=pos_offset,
             registry=registry,
             registry_spin_default=registry_spin_default,
-            poi_entries=poi_entries,
-            poi_types=poi_types,
         )
         if icon_entry:
             expanded.extend(exp.expand_icon_entry(icon_entry))

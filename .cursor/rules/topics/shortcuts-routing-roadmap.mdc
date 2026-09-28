@@ -37,10 +37,10 @@ Living plan for evolving **navigation transfers** (elevators today; buses/tunnel
 ## Current baseline (already landed)
 
 - **`servesSections` removed from routing** — all loaded groups compete on cost (`shortcut_router.py`).
-- **Seat shortcut baseline** — `corridor_section` + `via_points` → `baseline_cm` = sum of NavMesh legs along `plan_route` chain (`composer._try_shortcut_route`).
+- **Seat shortcut baseline** — `corridor_section` + via points from `plan_nodemap_route` (`navigation_graph.json`). Walking cost is the NavMesh legs along that chain (`composer._try_shortcut_route`). There is no `plan_route()`.
 - **Fair hop eval** — candidates interleaved **by group** before `MAX_SHORTCUT_FULL_EVALS` (`_fair_eval_candidate_order`); logs `groups_evaluated=[...]`.
 - **Single hop per trip** — `ShortcutPlan` + `ShortcutTraversalService` fade/teleport once; recalc may pick a **different** lift from a new position (not multi-hop).
-- **Hop cost today** — `(traversalSeconds + waitSeconds) × 130 cm/s` only (~5 s → 650 cm); **too cheap** vs stairs when standing at the door.
+- **Hop cost today** — `(traversalSeconds + waitSeconds) × 1.30 m/s` only (~5 s → 6.5 m); **too cheap** vs stairs when standing at the door.
 
 ---
 
@@ -51,7 +51,7 @@ flowchart TB
   subgraph walk [Walking layer]
     NG[navigation_graph: A* corridor + transfer]
     NM[NavMesh legs + area costs]
-    WR --> NM
+    NG --> NM
   end
   subgraph transfer [Transfer layer]
     TR[ShortcutRouter: transfer edges]
@@ -108,7 +108,7 @@ CU **“Elevators” preference** should drive `prefer_shortcuts` (future CU con
 floors = max(1, abs(level_exit - level_entrance))   # use node `level` when present
 T_hop = approachSeconds + waitSeconds + traversalSecondsPerFloor * floors + exitSeconds
 T_hop = max(T_hop, minimumHopSeconds)
-hop_cost_cm = T_hop * DEFAULT_WALK_CM_PER_SEC        # selection / lower bound only
+hop_cost_cm = T_hop * DEFAULT_WALK_M_PER_SEC        # selection / lower bound only
 ```
 
 **Explicitly out of scope:** proximity penalties, “near stairs” heuristics, or XZ gates tied to elevator placement.
@@ -245,14 +245,14 @@ Win lift only if `T_lift < T_walk` (keep `SHORTCUT_SLACK_FRACTION = 0` unless pr
 5. **Phase 4** — 2-hop + traversal chain (prefer mode first).
 6. **Phase 5** — CU wiring + UX copy.
 
-When a phase ships, update **`shortcuts.mdc`** (behavior) and tick items here. New chats on elevators should read **this roadmap** + **`shortcuts.mdc`** + **`waypoint-routing.mdc`**.
+When a phase ships, update **`shortcuts.mdc`** (behavior) and tick items here. New chats on elevators should read **this roadmap** + **`shortcuts.mdc`** + **`navigation-graph.mdc`**.
 
 ---
 
 ## Related
 
 - `shortcuts.mdc` — v1 runtime contract, events, dev toggles
-- `waypoint-routing.mdc` — main ring, branches, `plan_route`
+- `navigation-graph.mdc` — corridor and bowl A* (`plan_nodemap_route`). `waypoint-routing.mdc` is the retired `plan_route` planner.
 - `route-composer.mdc` — compose options, measure wrapper
 - `route-measurement.mdc` — POI list measure, bird-eye player ref
 - `navmesh-areas.mdc` — stair / area costs on mesh queries

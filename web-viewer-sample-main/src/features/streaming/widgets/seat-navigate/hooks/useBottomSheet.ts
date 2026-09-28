@@ -71,6 +71,41 @@ export function useBottomSheet({
         });
     }, []);
 
+    const allowPointerDismissRef = useRef(true);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const coarse = window.matchMedia('(pointer: coarse)').matches;
+        if (!coarse) {
+            allowPointerDismissRef.current = true;
+            return;
+        }
+        // iOS shows then dismisses the search keyboard as this sheet opens.
+        // The keyboard animation synthesizes a click on Close / the handlebar
+        // with no extra tap from the user — swallow those until it settles.
+        allowPointerDismissRef.current = false;
+        const swallow = (e: Event) => {
+            if (allowPointerDismissRef.current) return;
+            const target = e.target;
+            if (!(target instanceof Node)) return;
+            if (!sheetShellRef.current?.contains(target)) return;
+            e.stopPropagation();
+            if (e.cancelable) e.preventDefault();
+        };
+        document.addEventListener('click', swallow, true);
+        document.addEventListener('pointerup', swallow, true);
+        const t = window.setTimeout(() => {
+            allowPointerDismissRef.current = true;
+            document.removeEventListener('click', swallow, true);
+            document.removeEventListener('pointerup', swallow, true);
+        }, 800);
+        return () => {
+            window.clearTimeout(t);
+            document.removeEventListener('click', swallow, true);
+            document.removeEventListener('pointerup', swallow, true);
+        };
+    }, [forceExpandSignal]);
+
     const requestClose = useCallback(() => {
         if (sheetExiting) return;
         expandFromPeek();
@@ -81,6 +116,11 @@ export function useBottomSheet({
         sheetExitDoneRef.current = false;
         setSheetExiting(true);
     }, [sheetExiting, onClose, expandFromPeek]);
+
+    const requestCloseFromPointer = useCallback(() => {
+        if (!allowPointerDismissRef.current) return;
+        requestClose();
+    }, [requestClose]);
 
     // Exit animation timeout fallback
     useEffect(() => {
@@ -203,7 +243,7 @@ export function useBottomSheet({
                     expandFromPeek();
                 } else {
                     // Same as swipe / X — do not leave a peek strip under search.
-                    requestClose();
+                    requestCloseFromPointer();
                 }
                 return;
             }
@@ -218,10 +258,10 @@ export function useBottomSheet({
             // Swipe down = close (same as X). Do not collapse to peek — that left a
             // handlebar “shadow” under the search dock when returning to search.
             if (pullExpanded >= HANDLE_PEEK_PULL_PX) {
-                requestClose();
+                requestCloseFromPointer();
             }
         },
-        [sheetCollapsed, expandFromPeek, requestClose]
+        [sheetCollapsed, expandFromPeek, requestCloseFromPointer]
     );
 
     const onHandlePointerCancel = useCallback(
@@ -279,6 +319,7 @@ export function useBottomSheet({
         sheetCollapsed,
         cuSheetShellStyle,
         requestClose,
+        requestCloseFromPointer,
         expandFromPeek,
         collapseToPeek,
         onSheetShellAnimationEnd,

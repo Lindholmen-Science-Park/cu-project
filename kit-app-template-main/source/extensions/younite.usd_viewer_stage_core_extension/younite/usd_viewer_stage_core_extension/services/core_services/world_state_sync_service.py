@@ -21,8 +21,8 @@ _DEFAULTS = {
     "cloudCoverage": 0.0,
     # weatherPreset is omitted until explicitly set — Kit startup applies
     # individual sky parameters, not a named preset.
-    # First-person camera Y (cm): 1m70 tick − 45 cm offset = 125 — eye level for 168 cm Saga.
-    "cameraHeight": 125,
+    # First-person camera height (m): 1m70 tick = 1.70 above the floor.
+    "cameraHeight": 1.70,
     "movementSpeed": 1.0,
     "cameraViewType": "firstPerson",
     "fogEnabled": False,
@@ -37,17 +37,24 @@ _DEFAULTS = {
     # Media packs: ``iconGroup`` templates may set ``contentThemes`` so only
     # the active pack's 360° / spatial-sound icons expand (see interactions).
     "mediaContentTheme": "horseshow",
-    # CMS events for Quick settings dropdown — populated by interactions_extension.
+    # CMS events for Quick settings dropdown — populated by cms_extension.
+    # Empty [] is the pre-fetch default; web must wait for cmsCatalogReady
+    # (not treat this empty list as “zero events”).
     "cmsEvents": [],
     "selectedCmsEventId": None,
+    "cmsCatalogReady": False,
     # Dev / CU: show red stair overlay (dual NavMesh diff); default off.
     "accessibilityDiffOverlayVisible": False,
     # Dev: translucent cyan mesh of the active NavMesh; default off.
     "navmeshDebugOverlayVisible": False,
+    # Dev Tools: PhysX collider vis + last-pick highlight; default off.
+    "colliderDebugOverlayVisible": False,
+    # Dev Tools: WASD noclip fly (no NavMesh / wall collision); default off.
+    "playerFlyMode": False,
     # Dev: VR-style edge guardian near NavMesh volume AABB; default off.
     "navmeshEdgeGuardianVisible": False,
-    # Dev: bowl stair / row-end connectivity graph; default off.
-    "bowlConnectivityOverlayVisible": False,
+    # Dev Tools: arena_rings.json 1 m sphere overlay; default off.
+    "arenaRingsOverlayVisible": False,
 }
 
 

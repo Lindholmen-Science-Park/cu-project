@@ -12,7 +12,7 @@ class SpatialTrigger:
     trigger_id: str
     position: Tuple[float, float, float]
     trigger_type: str = "proximity"       # proximity | volume
-    radius: float = 150.0
+    radius: float = 1.50
     xz_only: bool = False
     one_shot: bool = True
     activation: str = "always"            # always | onDemand
@@ -35,7 +35,7 @@ class SpatialTriggerService:
         self,
         *,
         get_player_position: Callable[[], Optional[Tuple[float, float, float]]],
-        meters_per_unit: float = 0.01,
+        meters_per_unit: float = 1.0,
     ):
         self._get_player_position = get_player_position
         self._meters_per_unit = meters_per_unit
@@ -48,7 +48,7 @@ class SpatialTriggerService:
 
     @meters_per_unit.setter
     def meters_per_unit(self, value: float) -> None:
-        self._meters_per_unit = value if value > 0 else 0.01
+        self._meters_per_unit = value if value > 0 else 1.0
 
     def add_trigger(
         self,
@@ -56,7 +56,7 @@ class SpatialTriggerService:
         position: Tuple[float, float, float],
         *,
         trigger_type: str = "proximity",
-        radius: float = 150.0,
+        radius: float = 1.50,
         radius_meters: Optional[float] = None,
         xz_only: bool = False,
         one_shot: bool = True,
@@ -66,7 +66,7 @@ class SpatialTriggerService:
         active: bool = True,
     ) -> None:
         if radius_meters is not None and radius_meters > 0:
-            mpu = self._meters_per_unit if self._meters_per_unit > 0 else 0.01
+            mpu = self._meters_per_unit if self._meters_per_unit > 0 else 1.0
             radius = radius_meters / mpu
 
         self._triggers[trigger_id] = SpatialTrigger(

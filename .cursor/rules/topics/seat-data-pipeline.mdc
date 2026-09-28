@@ -3,6 +3,7 @@ description: Seat data pipeline (offline) — DXF extraction, instancer, lookup,
 status: stable
 globs:
   - "**/Assets/Seats/Tools/**"
+  - "**/seats_layer.usda"
   - "**/seat_hierarchy.json"
   - "**/seats_lookup.json"
   - "**/extracted_seats_with_rows.json"
@@ -14,15 +15,18 @@ Scripts in `data/Assets/Seats/Tools/`, data in `data/Assets/Seats/Data/`, USD un
 
 ## Invariants
 - Offline DXF → instancer / lookup / `seat_hierarchy.json`. Runtime nav is `seat-navigation.mdc` — do not mix the two.
+- Live world is **`main_scene` metres** (`metersPerUnit = 1`, 8 km² tiles at identity). Mount is **`scenes/sublayers/seats_layer.usda`** → `/World/Skandinavium/seats_instanced/SeatInstancer` (Xform + `seating` VariantSet, **one PointInstancer per CAD section**). CAD/instancer stay **mm Z-up** (`seats_instanced.usda` `metersPerUnit = 0.001`) — do not ÷100 the JSON.
+- After any Composer move/yaw of `seats_instanced`, re-run only **`create_lookup.py`**. Lookup values are **metre** world coords.
 - CU cascading dropdowns read **`seat_hierarchy.json`**. Wheelchair uses the `wheelchair` branch (ticket-style row `6` after post-process), not a `"WC"` row on the wire.
 - Structured `SeatQuery` `{ section, row, seat }` — Kit `_resolve_seat_number` also accepts legacy `seatNumber` strings.
 
 ## Key files
-- `data/Assets/Seats/Tools/`, `seat_hierarchy.json`, `seats_lookup.json`
+- `scenes/sublayers/seats_layer.usda`, `data/Assets/Seats/Tools/`, `seats_lookup.json`, `seat_hierarchy.json`
 - `SeatChoiceDropdown.tsx` (CU), `SeatNavigateWidget` (runtime)
 
 ## Do not
-- Rebuild lookup from live USD at runtime, or send wheelchair seats as `row: "WC"`.
+- Remount seats via a centimetre compose or a restored `scandinavium_project_overrides.usda`. That file was removed. No cm fallback.
+- Rebuild lookup from live USD at runtime, ÷100 seat JSON, or yaw individual chair prototypes to place the bowl.
 - Put auto-move / highlight logic in the Tools scripts.
 
 ## Appendix — skip unless debugging this subsystem
@@ -185,17 +189,25 @@ python generate_instancer.py            # outputs .usda
 python generate_instancer.py --usdc     # outputs .usdc
 ```
 
-The generated `seats_instanced.usda` is referenced by the scene at `/World/Skandinavium/seats_instanced/SeatInstancer`.
+The generated `seats_instanced.usda` is the mm Z-up payload. The live scene mounts it at `/World/Skandinavium/seats_instanced/SeatInstancer` via `seats_layer.usda` (see "Metre-stage mount" below).
 
 ### Step 3: Create the runtime lookup
 
 **Script**: `Tools/create_lookup.py`
-**Input**: `Data/extracted_seats_with_rows.json` + optionally `Data/extracted_event_seats.json` + `main_scene.usda` (for the instancer's world transform)
-**Output**: `navmesh_route_extension/config/seats_lookup.json` (compact `{ "A-4-15": [x,y,z], ... }`)
+**Input**: `Data/extracted_seats_with_rows.json` + optionally `Data/extracted_event_seats.json` + `scenes/main_scene.usda` (composed `SeatInstancer` world matrix)
+**Output**: `navmesh_route_extension/config/seats_lookup.json` (compact `{ "A-4-15": [x,y,z], ... }` in **stage metres**)
 
-Transforms each seat's local position (mm) to world space using the SeatInstancer's `ComputeLocalToWorldTransform`, so the Kit extension can navigate directly to world coordinates. Companion seats (tier `"companion"`) are excluded from the lookup since they are visual-only and not navigable. If `extracted_event_seats.json` exists, any new seat IDs (e.g. `PARKETT-*`) are merged into the lookup so they are navigable when the event variant is active.
+Transforms each seat's local position (mm) to world space using the SeatInstancer's `ComputeLocalToWorldTransform`. Companion seats (tier `"companion"`) are excluded. If `extracted_event_seats.json` exists, new IDs (e.g. `PARKETT-*`) are merged so they are navigable when the event variant is active.
 
-**After manually adjusting the Skandinavium model** (e.g. moving/rotating the Root or the seats in Skandinavium.usda): re-run only `create_lookup.py`. It opens the composed `main_scene.usda`, so the instancer's world transform will reflect your changes. No need to re-run extraction or instancer generation unless the source DXF or seat positions changed.
+**After Composer-tuning `seats_instanced`** (yaw/translate/pivot on `seats_layer.usda`): re-run only `create_lookup.py`. Do not re-extract or regenerate the instancer unless the DXF or per-seat CAD positions changed.
+
+### Metre-stage mount
+
+WIP stadium payload has **no** seats. `main_scene` lists `@./sublayers/seats_layer.usda@`. That layer `def`s `/World/Skandinavium/seats_instanced` (payload `@../../Assets/Seats/seats_instanced.usda@`, `NavMeshExcludeAPI`).
+
+`/World/Skandinavium` is cm Y-up → metre Y-up (`scale 0.01`, no rotateX). The seats prim **undoes** that scale (`scale 100`) then applies the payload conversion once (`scale:unitsResolve 0.001`, `rotateX:unitsResolve -90`). Whole-prim `rotateY` + translate + pivot are Composer-tuned so the CAD oval sits on `Bleacher_rebuilt_*`. Do not add `rotateZ` on chair prototypes. After changing this xform, copy yaw/translate/pivot onto `seated_people_layer.usda` (`seated-crowd.mdc`).
+
+Yaw/place the **instancer prim**, then `create_lookup.py`. Kit must reload `seats_lookup.json` (stream restart) after a lookup regen.
 
 ```bash
 python create_lookup.py
@@ -228,4 +240,4 @@ python create_lookup.py
 - `seat-navigation.mdc` — runtime auto-move, events
 - `seat-navigation-highlight.mdc` — protoIndices / green chair
 - `seat-navigation-labels.mdc` — `formatSeatLabel` / ticket-style ids
-- `seated-crowd.mdc`, `waypoint-routing.mdc`
+- `seated-crowd.mdc`, `city-tile-georeferencing-units.mdc`

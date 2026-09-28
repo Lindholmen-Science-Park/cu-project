@@ -1,18 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-    SEARCH_CHIP_FIND_SEAT,
-    SEARCH_CHIP_FIND_TOILET,
-    SEARCH_CHIP_FIND_QUIET,
-} from '../../../constants';
 import type { CUControlsSearchChipIntent } from '../../../types';
-
-interface SearchSuggestionChip {
-    labelKey: string;
-    intent: CUControlsSearchChipIntent;
-    icon: string;
-    comingSoon?: boolean;
-}
+import {
+    searchCardStyle,
+    type SearchSuggestionChip,
+} from '../searchSuggestionChips';
 
 interface ControlsSearchChipsProps {
     chips: readonly SearchSuggestionChip[];
@@ -21,11 +13,12 @@ interface ControlsSearchChipsProps {
     onChipClick: (chipLabelKey: string, intent: CUControlsSearchChipIntent) => void;
 }
 
-function chipModifierClass(labelKey: string): string {
-    if (labelKey === SEARCH_CHIP_FIND_SEAT) return ' cu-controls-search-chip--find-seat';
-    if (labelKey === SEARCH_CHIP_FIND_TOILET) return ' cu-controls-search-chip--toilet';
-    if (labelKey === SEARCH_CHIP_FIND_QUIET) return ' cu-controls-search-chip--quiet';
-    return '';
+function chipClassName(chip: SearchSuggestionChip, pressed: boolean): string {
+    const names = ['cu-controls-search-chip'];
+    if (pressed) names.push('cu-controls-search-chip--pressed');
+    if (chip.pressedBackground) names.push('cu-controls-search-chip--has-pressed');
+    if (chip.comingSoon) names.push('cu-controls-search-chip--coming-soon');
+    return names.join(' ');
 }
 
 const ControlsSearchChips: React.FC<ControlsSearchChipsProps> = ({
@@ -54,21 +47,19 @@ const ControlsSearchChips: React.FC<ControlsSearchChipsProps> = ({
                             normalizedSearch === t(chip.labelKey).trim().toLowerCase();
                         const chipPressed =
                             filterMatchesChip || activeSearchChipIntent === chip.intent;
+                        const Icon = chip.Icon;
 
                         return (
                             <button
                                 key={chip.labelKey}
                                 type="button"
                                 aria-pressed={chipPressed}
-                                className={`cu-controls-search-chip${chipModifierClass(chip.labelKey)}${chipPressed ? ' cu-controls-search-chip--pressed' : ''}${chip.comingSoon ? ' cu-controls-search-chip--coming-soon' : ''}`}
+                                className={chipClassName(chip, chipPressed)}
+                                style={searchCardStyle(chip)}
                                 disabled={chip.comingSoon}
                                 onClick={() => onChipClick(chip.labelKey, chip.intent)}
                             >
-                                <span
-                                    className="cu-controls-search-chip-icon"
-                                    style={{ backgroundImage: `url(${chip.icon})` }}
-                                    aria-hidden
-                                />
+                                <Icon className="cu-controls-search-chip-icon" />
                                 <span className="cu-controls-search-chip-label">{t(chip.labelKey)}</span>
                             </button>
                         );

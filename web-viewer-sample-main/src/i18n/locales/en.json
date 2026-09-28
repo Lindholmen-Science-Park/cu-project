@@ -5,7 +5,9 @@
     "mainLandmark": "Main viewer"
   },
   "stream": {
-    "positionAdjustActive": "Adjust position — swipe up or down"
+    "positionAdjustActive": "Adjust position — swipe up or down",
+    "osmBridgeActive": "Bridging to OSM paths",
+    "osmPathActive": "Moving along OSM path"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",
@@ -211,6 +213,9 @@
     "findSeat": "Find my seat",
     "findToilet": "Find toilets",
     "findQuietArea": "Find nearest quiet area",
+    "cardFindSeat": "Find seat",
+    "cardToilets": "Toilets",
+    "cardQuietArea": "Quiet area",
     "quietFinding": "Finding nearest quiet areas…",
     "quietEmpty": "No quiet areas found.",
     "quietDismissSheet": "Back to list",
@@ -325,6 +330,10 @@
     "spectatorMode": "Spectator Mode",
     "readyToJoin": "Ready to join the session",
     "joinSession": "Join Session",
+    "userAlreadyAssignedBadge": "Stream busy",
+    "userAlreadyAssigned": "A user is already assigned to this stream",
+    "userAlreadyAssignedHint": "Close the other browser tab or wait until that session ends, then try again.",
+    "userAlreadyAssignedRetry": "Try again",
     "viewOnlyDescription": "You will be connected as a view-only spectator",
     "switchingFirstPerson": "Switching to first person…",
     "changingEvent": "Changing event…",
@@ -361,6 +370,7 @@
     "waitingForStream": "Waiting for stream to initialize",
     "waitingForStreamBegin": "Waiting for stream to begin",
     "loadingAsset": "Loading Asset...",
+    "loadingMedia": "Loading media...",
     "assetLoaded": "Asset loaded",
     "changingSeason": "Changing season…",
     "changingWeather": "Changing weather…",
@@ -484,12 +494,6 @@
       "quickAction_navigate_help": "How do I navigate",
       "quickAction_horseshow_info": "Tell me about Gothenburg Horseshow"
     },
-    "avatar_oliv": {
-      "greeting": "Hello! Nice to see you here."
-    },
-    "avatar_vera": {
-      "greeting": "Hello! Nice to see you here."
-    },
     "icon_ipad": {
       "bubbleLine1": "Watch Video Book:"
     },
@@ -575,6 +579,22 @@
     "languageSwitchDone": "Now we can speak English.",
     "languageSwitchYes": "Yes",
     "languageSwitchNo": "No",
+    "setVolume": "Set volume to {{value}}",
+    "volumeIs": "Volume is {{value}}",
+    "setTextSize": "Set text size to {{value}}%",
+    "textSizeIs": "Text size is {{value}}%",
+    "setCameraHeight": "Set camera height to {{value}} m",
+    "cameraHeightIs": "Camera height is {{value}} m",
+    "setTimeOfDay": "Set time to {{value}}",
+    "timeOfDayIs": "Time is {{value}}",
+    "showPeople": "Show people",
+    "hidePeople": "Hide people",
+    "peopleShown": "People are shown",
+    "peopleHidden": "People are hidden",
+    "setLanguage": "Set language to {{value}}",
+    "languageIs": "Language is {{value}}",
+    "setEvent": "Set event to {{value}}",
+    "eventIs": "Event is {{value}}",
     "typing": "{{name}} is typing",
     "messageFrom": "{{name}} said: {{text}}"
   },

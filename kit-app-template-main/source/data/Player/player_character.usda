@@ -1,7 +1,7 @@
 #usda 1.0
 (
     defaultPrim = "PlayerCharacter"
-    metersPerUnit = 0.01
+    metersPerUnit = 1
     upAxis = "Y"
 )
 
@@ -10,11 +10,11 @@ def Capsule "PlayerCharacter" (
 )
 {
     uniform token axis = "Y"
-    float3[] extent = [(-10, -11, -10), (10, 11, 10)]
-    double height = 2
-    float physxCharacterController:stepOffset = 40
+    float3[] extent = [(-0.10, -0.11, -0.10), (0.10, 0.11, 0.10)]
+    double height = 0.02
+    float physxCharacterController:stepOffset = 0.40
     uniform token physxCharacterController:upAxis = "Y"
-    double radius = 10
+    double radius = 0.10
     custom bool refinementEnableOverride = 1
     custom int refinementLevel = 2
     double3 xformOp:scale = (1, 1, 1)
@@ -26,4 +26,3 @@ def Capsule "PlayerCharacter" (
     {
     }
 }
-

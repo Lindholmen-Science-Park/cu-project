@@ -35,10 +35,18 @@ if %ERRORLEVEL% neq 0 (
 )
 echo.
 
-REM ---------------------------------------------------------------
-REM Add future post-processing scripts here. Copy the block above
-REM and change the number, description, and python command.
-REM ---------------------------------------------------------------
+REM --- City-tile Roadmarkings RTX overrides ---
+echo [3] Generating city-tile Roadmarkings RTX overlay...
+python "%~dp0scripts\generate_city_tile_roadmark_shadow_edits.py"
+if %ERRORLEVEL% neq 0 (
+    echo     WARNING: Roadmarkings overlay failed.
+    echo     Fix:     pull city tiles + build Kit so omni.usd.libs is in extscache, then re-run: runscripts.bat
+    set /a SCRIPTS_WARN+=1
+) else (
+    echo     OK: Roadmarkings overlay generated.
+    set /a SCRIPTS_OK+=1
+)
+echo.
 
 echo ========================================
 echo Post-Processing Summary: %SCRIPTS_OK% succeeded, %SCRIPTS_WARN% warnings

@@ -23,8 +23,8 @@ _NAV_LAYER_FILENAME = "navigation_layer.usda"
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 CAMERA_AREAS_ROOT = "/World/NavmeshCameraAreas"
-GROUND_OFFSET = 0.5  # flat polygon sits this many cm above ground
-MAX_RAY_DISTANCE = 1500.0  # 15 m — keeps footprint indoors
+GROUND_OFFSET = 0.005  # metres above ground
+MAX_RAY_DISTANCE = 15.0  # keeps footprint indoors
 MIN_GROUND_NORMAL_Y = 0.5
 
 _CAMERA_COLORS: List[Tuple[Tuple[float, float, float], float]] = [

@@ -8,6 +8,7 @@ interface Props {
 
 const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const [cmsPickCollidersVisible, setCmsPickCollidersVisible] = useState(false);
+    const [cmsMarkersVisible, setCmsMarkersVisible] = useState(false);
     const appUI = useAppUI();
     const viewportCaptureStatus = appUI.viewportCaptureStatus;
     const env = useEnvironment();
@@ -59,6 +60,12 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
         sendMessage('devCmsPickCollidersShow', { visible: next });
     }, [cmsPickCollidersVisible]);
 
+    const handleCmsMarkersToggle = useCallback(() => {
+        const next = !cmsMarkersVisible;
+        setCmsMarkersVisible(next);
+        sendMessage('devCmsMarkersShow', { visible: next });
+    }, [cmsMarkersVisible]);
+
     return (
         <div className="controls-submenu">
             <button className="controls-submenu-back" onClick={() => closeMenu()}>‹ Back</button>
@@ -109,6 +116,18 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
                 <button
                     type="button"
+                    className={`controls-menu-button ${cmsMarkersVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        handleCmsMarkersToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={cmsMarkersVisible}
+                >
+                    <div className="controls-button-icon">{cmsMarkersVisible ? '🔵' : '⬜'}</div>
+                    <span>{cmsMarkersVisible ? 'Hide CMS markers' : 'Show CMS markers'}</span>
+                </button>
+                <button
+                    type="button"
                     className={`controls-menu-button ${nav.nodePlannerOpen ? 'active' : ''}`}
                     onClick={() => {
                         if (nav.nodePlannerOpen) {
@@ -137,30 +156,28 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 </button>
                 <button
                     type="button"
-                    className={`controls-menu-button ${nav.bowlConnectivityOverlayVisible ? 'active' : ''}`}
+                    className={`controls-menu-button ${nav.colliderDebugOverlayVisible ? 'active' : ''}`}
                     onClick={() => {
-                        nav.handleBowlConnectivityOverlayToggle();
+                        nav.handleColliderDebugOverlayToggle();
                         closeMenu();
                     }}
-                    aria-pressed={nav.bowlConnectivityOverlayVisible}
+                    aria-pressed={nav.colliderDebugOverlayVisible}
                 >
-                    <div className="controls-button-icon">{nav.bowlConnectivityOverlayVisible ? '✅' : '🪜'}</div>
-                    <span>{nav.bowlConnectivityOverlayVisible ? 'Hide bowl nodes' : 'Show bowl nodes'}</span>
+                    <div className="controls-button-icon">{nav.colliderDebugOverlayVisible ? '🟧' : '⬜'}</div>
+                    <span>{nav.colliderDebugOverlayVisible ? 'Hide colliders' : 'Show colliders'}</span>
                 </button>
-                {nav.bowlConnectivityOverlayVisible ? (
-                    <button
-                        type="button"
-                        className={`controls-menu-button ${nav.bowlConnectivityLabelsVisible ? 'active' : ''}`}
-                        onClick={() => {
-                            nav.handleBowlConnectivityLabelsToggle();
-                            closeMenu();
-                        }}
-                        aria-pressed={nav.bowlConnectivityLabelsVisible}
-                    >
-                        <div className="controls-button-icon">{nav.bowlConnectivityLabelsVisible ? '✅' : '🏷️'}</div>
-                        <span>{nav.bowlConnectivityLabelsVisible ? 'Show all bowl stairs blue' : 'Highlight bowl rows 6–11 (yellow)'}</span>
-                    </button>
-                ) : null}
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.playerFlyMode ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handlePlayerFlyModeToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.playerFlyMode}
+                >
+                    <div className="controls-button-icon">{nav.playerFlyMode ? '🕊️' : '🚶'}</div>
+                    <span>{nav.playerFlyMode ? 'Exit fly mode' : 'Fly mode'}</span>
+                </button>
                 <button
                     type="button"
                     className={`controls-menu-button ${nav.accessibilityDiffVisible ? 'active' : ''}`}
@@ -185,7 +202,22 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <div className="controls-button-icon">{nav.navmeshEdgeGuardianVisible ? '🔲' : '🧊'}</div>
                     <span>{nav.navmeshEdgeGuardianVisible ? 'Hide edge guardian' : 'NavMesh edge guardian'}</span>
                 </button>
+                <button
+                    type="button"
+                    className={`controls-menu-button ${nav.arenaRingsOverlayVisible ? 'active' : ''}`}
+                    onClick={() => {
+                        nav.handleArenaRingsOverlayToggle();
+                        closeMenu();
+                    }}
+                    aria-pressed={nav.arenaRingsOverlayVisible}
+                >
+                    <div className="controls-button-icon">{nav.arenaRingsOverlayVisible ? '🟣' : '⚪'}</div>
+                    <span>{nav.arenaRingsOverlayVisible ? 'Hide arena rings' : 'Show arena rings'}</span>
+                </button>
             </div>
+            <p className="controls-menu-hint">Show colliders: PhysX meshes (not NavMesh). Last click is highlighted orange, including invisible ones.</p>
+            <p className="controls-menu-hint">Arena rings: 1 m spheres from arena_rings.json. White = building hull, orange = arena eaves, yellow = foyer/restaurant, blue = arena_inner, magenta = highest seats.</p>
+            <p className="controls-menu-hint">Fly mode: WASD follows the camera (including up/down look). Space = up, C / Ctrl = down. No NavMesh, no walls. Click the stream so keys reach Kit. Exit to restore walking.</p>
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Viewport Capture</h4>
             <div className="controls-menu-buttons">
@@ -225,48 +257,6 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     onClick={() => {
                         sendMessage('devAvatarAnimationPlay', {
                             avatarId: 'saga',
-                            clipId: 'waving',
-                            loop: true,
-                        });
-                    }}
-                >
-                    <div className="controls-button-icon">👋</div>
-                    <span>Wave (loop)</span>
-                </button>
-                <button
-                    type="button"
-                    className="controls-menu-button"
-                    onClick={() => {
-                        sendMessage('devAvatarAnimationPlay', {
-                            avatarId: 'saga',
-                            clipId: 'looking',
-                            loop: true,
-                        });
-                    }}
-                >
-                    <div className="controls-button-icon">👀</div>
-                    <span>Looking (loop)</span>
-                </button>
-                <button
-                    type="button"
-                    className="controls-menu-button"
-                    onClick={() => {
-                        sendMessage('devAvatarAnimationPlay', {
-                            avatarId: 'saga',
-                            clipId: 'waving',
-                            loop: false,
-                        });
-                    }}
-                >
-                    <div className="controls-button-icon">🤚</div>
-                    <span>Wave once → idle</span>
-                </button>
-                <button
-                    type="button"
-                    className="controls-menu-button"
-                    onClick={() => {
-                        sendMessage('devAvatarAnimationPlay', {
-                            avatarId: 'saga',
                             clipId: 'static',
                             loop: false,
                         });
@@ -276,7 +266,44 @@ const ToolsSubmenu: React.FC<Props> = ({ closeMenu }) => {
                     <span>Static idle</span>
                 </button>
             </div>
-            <p className="controls-menu-hint">Production: idle then wave ×5 when far; idle loop in greeting range (4 m). Dev buttons override until clip ends.</p>
+            <p className="controls-menu-hint">Current USDZ packs have one baked idle each. Proximity bubbles are unchanged.</p>
+
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Fabric animation spike (dev)</h4>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devSkelJointSpike', { action: 'probeFabric' });
+                    }}
+                >
+                    <div className="controls-button-icon">🧵</div>
+                    <span>Probe Fabric</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devSkelJointSpike', { action: 'playFabricIdle' });
+                    }}
+                >
+                    <div className="controls-button-icon">💃</div>
+                    <span>Play Fabric idle ×10</span>
+                </button>
+                <button
+                    type="button"
+                    className="controls-menu-button"
+                    onClick={() => {
+                        sendMessage('devSkelJointSpike', { action: 'stop' });
+                    }}
+                >
+                    <div className="controls-button-icon">⏹</div>
+                    <span>Stop spike</span>
+                </button>
+            </div>
+            <p className="controls-menu-hint">
+                Dev Fabric spike (Saga idle pack if present locally). Horse Show stays on the USD event clip player. Test notes: avatar-fabric-spike topic.
+            </p>
 
             {onCameraDepthCapture && (<>
                 <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Depth Capture</h4>

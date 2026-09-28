@@ -182,4 +182,4 @@ For USD + JSON types, no Kit-side code changes are needed beyond the registry en
 - **Bird-eye route overlay** (`MapMarkerDirectionsPanel`, `useNavmeshPoiTeleport`, `startEndpointPath`, `birdEyePinShowAtPrim`): `bird-eye-route.mdc`
 - **USD sublayers** (scene composition, adding sublayers): `sublayers.mdc`
 - **Localization** (i18n, adding languages): `localization.mdc`
-- **Waypoint routing** (corridor waypoints for indoor POIs): `waypoint-routing.mdc`
+- **Corridor graph** (indoor POI vias): `navigation-graph.mdc` (`waypoint-routing.mdc` is retired)

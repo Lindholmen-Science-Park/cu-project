@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSpatialSound, useVideoBookSettings } from '../../contexts';
 import { sendMessage } from '../../messaging';
-import { requestOrientationPermission, useDeviceOrientation, isDeviceOrientationSupported } from '../../hooks/useDeviceOrientation';
+import { useDeviceOrientation, isDeviceOrientationSupported } from '../../hooks/useDeviceOrientation';
+import { prepareImmersivePlaybackGesture } from '../../audio/prepareImmersivePlaybackGesture';
 import PanelCloseButton from '../../../cu/controls/PanelCloseButton';
 import {
     MediaSettingsButton,
@@ -15,6 +16,8 @@ import { HeadphonesMediaPlayerIcon } from '@icons/FigmaIcons';
 import { useControlsAutoHide } from '../../hooks/useControlsAutoHide';
 import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 import { useAmbisonicPlayer } from './useAmbisonicPlayer';
+import { useSpatialSoundLookDrag } from './useSpatialSoundLookDrag';
+import { QuickLoadingOverlay } from '../../components/loading';
 import './SpatialSoundOverlay.css';
 
 function formatTime(seconds: number): string {
@@ -22,8 +25,6 @@ function formatTime(seconds: number): string {
     const s = Math.floor(seconds % 60);
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
-
-const KIT_SENSITIVITY = 0.15;
 
 /** Intro-only: swipe cue beside onboarding copy (Figma handset + arrows). */
 const SspIntroSwipeIcon: React.FC<{ className?: string }> = ({ className }) => (
@@ -75,7 +76,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
     const spatialSound = useSpatialSound();
     const entry = spatialSound.entry!;
     const seekBarRef = useRef<HTMLDivElement>(null);
-    const visualizationRef = useRef<HTMLDivElement>(null);
+    const visualizationRef = useRef<HTMLDivElement | null>(null);
 
     const resolvedSource = entry.soundUrl;
     const resolvedCaptions = entry.captionsUrl;
@@ -110,6 +111,8 @@ const SpatialSoundOverlayInner: React.FC = () => {
     } = player;
 
     const listenerYawRef = useRef(0);
+    const isReadyRef = useRef(isReady);
+    isReadyRef.current = isReady;
 
     const mediaSessionKey = `${entry.primPath ?? ''}|${resolvedSource}`;
 
@@ -128,6 +131,15 @@ const SpatialSoundOverlayInner: React.FC = () => {
             setPlayerChromeRevealed(true);
         }
     }, []);
+
+    /** Intro canvas tap/drag — play() must be invoked in this gesture, not a later effect. */
+    const startFromIntroGesture = useCallback((options?: { revealChrome?: boolean }) => {
+        if (phaseRef.current !== 'intro' || !isReadyRef.current) return false;
+        prepareImmersivePlaybackGesture();
+        void play();
+        advanceToPlayer(options);
+        return true;
+    }, [play, advanceToPlayer]);
 
     useEffect(() => {
         load(resolvedSource, resolvedCaptions).catch((err) => {
@@ -174,93 +186,32 @@ const SpatialSoundOverlayInner: React.FC = () => {
         (dYaw) => updateListenerOrientation(dYaw),
     );
 
-    const dragActive = useRef(false);
-    const dragMoved = useRef(false);
-    const lastPointer = useRef({ x: 0, y: 0 });
-    const dragSessionCleanupRef = useRef<(() => void) | null>(null);
-
-    const applyLookDragDelta = useCallback((dx: number, _dy: number) => {
-        if (Math.abs(dx) <= 0.5 && Math.abs(_dy) <= 0.5) return;
-        dragMoved.current = true;
-        if (phaseRef.current === 'intro') {
-            advanceToPlayer({ revealChrome: false });
-        }
-        sendMessage('touchLookDelta', { dx, dy: 0 });
-        updateListenerOrientation(-dx * KIT_SENSITIVITY);
-    }, [advanceToPlayer, updateListenerOrientation]);
-
-    const finishDragSession = useCallback((pointerId: number) => {
-        dragSessionCleanupRef.current?.();
-        dragSessionCleanupRef.current = null;
-        dragActive.current = false;
+    const revealPlayerChrome = useCallback(() => {
         setPlayerChromeRevealed(true);
-        try {
-            visualizationRef.current?.releasePointerCapture(pointerId);
-        } catch {
-            /* ignore */
-        }
-        if (phaseRef.current === 'player' && dragMoved.current) {
-            sendMessage('touchLookEnd', {});
-        }
     }, []);
+
+    const { dragMoved, handleVisDragDown: handleLookDragDown } = useSpatialSoundLookDrag({
+        visualizationRef,
+        phaseRef,
+        listenerYawRef,
+        setRotation,
+        advanceToPlayer: startFromIntroGesture,
+        onPointerUp: revealPlayerChrome,
+    });
 
     const handleVisDragDown = useCallback((e: React.PointerEvent) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-
-        dragSessionCleanupRef.current?.();
-        dragSessionCleanupRef.current = null;
-
-        dragActive.current = true;
-        dragMoved.current = false;
-        lastPointer.current = { x: e.clientX, y: e.clientY };
-        const pointerId = e.pointerId;
-
-        try {
-            visualizationRef.current?.setPointerCapture(pointerId);
-        } catch {
-            /* ignore */
-        }
-
-        const onMove = (ev: PointerEvent) => {
-            if (!dragActive.current || ev.pointerId !== pointerId) return;
-            ev.preventDefault();
-            const dx = ev.clientX - lastPointer.current.x;
-            const dy = ev.clientY - lastPointer.current.y;
-            lastPointer.current = { x: ev.clientX, y: ev.clientY };
-            applyLookDragDelta(dx, dy);
-        };
-        const onFinish = (ev: PointerEvent) => {
-            if (ev.pointerId !== pointerId) return;
-            finishDragSession(pointerId);
-        };
-
-        const cleanup = () => {
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onFinish);
-            window.removeEventListener('pointercancel', onFinish);
-        };
-        dragSessionCleanupRef.current = cleanup;
-
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onFinish);
-        window.addEventListener('pointercancel', onFinish);
-    }, [applyLookDragDelta, finishDragSession]);
-
-    useEffect(() => () => {
-        dragSessionCleanupRef.current?.();
-        dragSessionCleanupRef.current = null;
-        dragActive.current = false;
-    }, []);
+        if (phaseRef.current === 'intro' && !isReadyRef.current) return;
+        handleLookDragDown(e);
+    }, [handleLookDragDown]);
 
     const handleVisualizationTap = useCallback(() => {
         if (phaseRef.current === 'intro') {
-            advanceToPlayer();
+            startFromIntroGesture();
             return;
         }
         if (dragMoved.current) return;
         resetControlsTimer();
-    }, [advanceToPlayer, resetControlsTimer]);
+    }, [startFromIntroGesture, resetControlsTimer]);
 
     useEffect(() => {
         sendMessage('movementInputControl', { enabled: false });
@@ -277,28 +228,13 @@ const SpatialSoundOverlayInner: React.FC = () => {
         else void play();
     }, [isPlaying, pause, play]);
 
-    // Always autoplay once guidance ends — unlike videobook chapter autoplay (settings).
-    useEffect(() => {
-        if (phase !== 'player' || !isReady) return;
-
-        let cancelled = false;
-
-        (async () => {
-            if (orientationSupported) {
-                await requestOrientationPermission();
-            }
-            if (cancelled) return;
-            await play();
-        })();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [phase, isReady, orientationSupported, play, mediaSessionKey]);
-
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') handleClose();
+            else if (phase === 'intro' && isReady && (e.key === ' ' || e.key === 'Enter')) {
+                e.preventDefault();
+                startFromIntroGesture();
+            }
             else if (phase === 'player' && (e.key === ' ' || e.key === 'k')) {
                 e.preventDefault();
                 togglePlayPause();
@@ -333,12 +269,15 @@ const SpatialSoundOverlayInner: React.FC = () => {
         || resolveInteractionConfigString(entry.title, i18n.language, t);
 
     const playerChromeVisible = phase === 'player' && chromeVisible && !settingsOpen;
+    const showMediaLoader = phase === 'intro' && !isReady;
+    const showIntro = phase === 'intro' && isReady;
     const topBarVisible = (phase === 'intro' && !settingsOpen) || playerChromeVisible;
 
     return (
         <div
             ref={chromeRootRef}
-            className={`ssp-overlay ssp-overlay--${phase}`}
+            className={`ssp-overlay ssp-overlay--${phase}${showMediaLoader ? ' ssp-overlay--loading' : ''}`}
+            aria-busy={showMediaLoader}
             onMouseMove={phase === 'player' ? resetControlsTimer : undefined}
             onFocusCapture={phase === 'player' ? onChromeFocusCapture : undefined}
             onBlurCapture={phase === 'player' ? onChromeBlurCapture : undefined}
@@ -352,15 +291,21 @@ const SpatialSoundOverlayInner: React.FC = () => {
                         title={t('common.close')}
                         onClick={(e) => { e.stopPropagation(); handleClose(); }}
                     />
-                    <MediaSettingsButton
-                        onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
-                        ariaLabel={t('spatialSound.openSettings', 'Open audio settings')}
-                        title={t('spatialSound.openSettings', 'Open audio settings')}
-                    />
+                    {isReady && (
+                        <MediaSettingsButton
+                            onClick={(e) => { e.stopPropagation(); handleOpenSettings(); }}
+                            ariaLabel={t('spatialSound.openSettings', 'Open audio settings')}
+                            title={t('spatialSound.openSettings', 'Open audio settings')}
+                        />
+                    )}
                 </div>
             </div>
 
-            {phase === 'intro' && (
+            {showMediaLoader && (
+                <QuickLoadingOverlay active message={t('loading.loadingMedia')} />
+            )}
+
+            {showIntro && (
                 <div className="ssp-header ssp-header--intro-center">
                     <span className="ssp-label">{t('spatialSound.label')}</span>
                     <h1 className="ssp-title">{titleText}</h1>
@@ -371,7 +316,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 ref={visualizationRef}
                 className={`ssp-visualization${
                     phase === 'player' ? ' ssp-visualization--draggable' : ''
-                }${phase === 'intro' ? ' ssp-visualization--intro' : ''}`}
+                }${showIntro ? ' ssp-visualization--intro' : ''}`}
                 onClick={handleVisualizationTap}
                 onPointerDown={handleVisDragDown}
                 onDragStart={(e) => e.preventDefault()}
@@ -392,7 +337,7 @@ const SpatialSoundOverlayInner: React.FC = () => {
                 )}
             </div>
 
-            {phase === 'intro' && (
+            {showIntro && (
                 <div className="ssp-onboarding-hint" aria-hidden>
                     <SspIntroSwipeIcon className="ssp-intro-swipe-icon" />
                     <p className="ssp-onboarding-desc">

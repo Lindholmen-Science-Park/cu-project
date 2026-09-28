@@ -3,20 +3,16 @@ import { useTranslation } from 'react-i18next';
 import ControlsSearchAssistant from './ControlsSearchAssistant';
 import ControlsSearchChips from './ControlsSearchChips';
 import type { CUControlsSearchChipIntent } from '../../../types';
+import type { SearchSuggestionChip } from '../searchSuggestionChips';
 
 interface ControlsSearchPanelProps {
     showAssistant: boolean;
-    avatarUrl: string;
+    avatarUrl?: string;
     aiTyping: boolean;
     lastAIResponseText: string | null | undefined;
     lastAIResponseIsError: boolean;
     onOpenAssistantChat: () => void;
-    chips: readonly {
-        labelKey: string;
-        intent: CUControlsSearchChipIntent;
-        icon: string;
-        comingSoon?: boolean;
-    }[];
+    chips: readonly SearchSuggestionChip[];
     searchText: string;
     activeSearchChipIntent: CUControlsSearchChipIntent | null;
     onChipClick: (chipLabelKey: string, intent: CUControlsSearchChipIntent) => void;

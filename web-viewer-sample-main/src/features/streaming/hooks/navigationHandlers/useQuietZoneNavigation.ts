@@ -1,4 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import {
+    beginDirectionsCover,
+    endDirectionsCover,
+} from '../../components/loading/directionsCoverRequest';
 import { sendMessage } from '../../messaging';
 import type { PoiResult } from '../../types';
 
@@ -22,6 +26,7 @@ export function useQuietZoneNavigation(markRouteCalculating: (routeId: string) =
     }, [activeQuietZoneRouteId]);
 
     const enterQuietZoneTrackingScreen = useCallback(() => {
+        beginDirectionsCover();
         setQuietZoneTrackingScreen(true);
     }, []);
 
@@ -33,6 +38,7 @@ export function useQuietZoneNavigation(markRouteCalculating: (routeId: string) =
         try { sendMessage('navmeshRoutesToPoisRequest', { poiType: 'quiet_zone' }); } catch {}
     }, []);
 
+    /** Quiet-area sheet "Get directions" — first NavMesh query, route id `quiet_zone_nav`. */
     const dispatchQuietZoneRouteCalculate = useCallback((primPath: string) => {
         markRouteCalculating('quiet_zone_nav');
         try {
@@ -119,6 +125,7 @@ export function useQuietZoneNavigation(markRouteCalculating: (routeId: string) =
     }, [movingToQuietZoneId]);
 
     const handleQuietZoneWidgetClose = useCallback(() => {
+        endDirectionsCover();
         if (movingToQuietZoneId) {
             try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
             setMovingToQuietZoneId(null);

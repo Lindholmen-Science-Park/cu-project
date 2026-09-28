@@ -12,7 +12,7 @@ from .nodemap_attach import attach_goal, attach_start
 from .nodemap_route import NodemapRoute, plan_nodemap_route
 from .graph_scan import iter_magnet_nodes, iter_main_entrances, iter_outside_nodes
 from .via_utils import (
-    VIA_POINT_REACHED_CM,
+    VIA_POINT_REACHED_M,
     dist_3d,
     dist_xz,
     prune_passed_via_points,
@@ -30,7 +30,7 @@ __all__ = [
     "NavGraph",
     "NodemapRoute",
     "PlannerPreferences",
-    "VIA_POINT_REACHED_CM",
+    "VIA_POINT_REACHED_M",
     "astar",
     "attach_goal",
     "attach_start",

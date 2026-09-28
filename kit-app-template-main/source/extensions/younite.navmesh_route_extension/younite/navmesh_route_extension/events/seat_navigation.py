@@ -136,7 +136,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
 
         from .helpers import (
             corridor_section_walk_vias_fallback,
-            enrich_route_vias_with_bowl,
+            enrich_guided_route_vias,
             prepare_guided_route_for_nav,
         )
 
@@ -159,7 +159,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                 pos,
                 target_seat_id=seat_number,
             )
-            via_points = enrich_route_vias_with_bowl(
+            via_points = enrich_guided_route_vias(
                 "/World/PlayerCharacter",
                 pos,
                 via_points,
@@ -169,7 +169,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
                 has_shortcut=has_shortcut,
             )
         else:
-            via_points = enrich_route_vias_with_bowl(
+            via_points = enrich_guided_route_vias(
                 "/World/PlayerCharacter",
                 pos,
                 [],

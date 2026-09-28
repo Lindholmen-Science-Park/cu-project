@@ -45,6 +45,7 @@ class _InteractionEventHandler:
 
             _observe("younite.pick.response", self._on_pick_response)
             _observe("devCmsPickCollidersShow", self._on_dev_cms_pick_colliders_show)
+            _observe("devCmsMarkersShow", self._on_dev_cms_markers_show)
             _observe("uiInteractionBoxesToggle", self._on_interaction_boxes_toggle)
             _observe("npcMarkers.hide", self._on_markers_hide)
             _observe("npcMarkers.show", self._on_markers_show)
@@ -58,6 +59,7 @@ class _InteractionEventHandler:
             _observe("autoMoveStatus", self._on_auto_move_status)
             _observe("navmeshRouteWaypoints", self._on_waypoints, order=10)
             _observe("devAvatarAnimationPlay", self._on_dev_avatar_animation_play)
+            _observe("younite.stage.preLights", self._on_pre_lights)
             _observe("younite.stage.preSceneLoaded", self._on_pre_scene_loaded)
             _observe("scene.loaded", self._on_scene_loaded_retry_config)
             _observe("younite.player.ready", self._on_proximity_resync)
@@ -84,6 +86,28 @@ class _InteractionEventHandler:
         from younite.messaging_core_extension.message_utils import normalize_event_payload
         return normalize_event_payload(getattr(evt, "payload", None) or {})
 
+    def _apply_pending_cms_config(self) -> bool:
+        """Attach CMS avatar/placement payloads. Return True if a reload ran."""
+        try:
+            from younite.cms_extension.cms_api.runtime_manifest import (
+                clear_config_reload_pending,
+                peek_config_reload_pending,
+            )
+
+            already = bool(getattr(self._config_loader, "_applied_nonempty", False))
+            if not peek_config_reload_pending() and already:
+                return False
+            if self._try_reload_config(force=True):
+                clear_config_reload_pending()
+                return True
+        except Exception:
+            pass
+        return False
+
+    def _on_pre_lights(self, _evt=None) -> None:
+        """Mount CMS avatars before the startup UsdLux IBL bake."""
+        self._apply_pending_cms_config()
+
     def _on_pre_scene_loaded(self, _evt=None) -> None:
         self._finalize_world_for_scene_loaded()
 
@@ -100,17 +124,14 @@ class _InteractionEventHandler:
         self._coin_cull_scene_ready = True
         try:
             from younite.cms_extension.cms_api.runtime_manifest import (
-                clear_config_reload_pending,
                 peek_config_reload_pending,
             )
 
             cms_pending = peek_config_reload_pending()
-            if self._try_reload_config(force=True):
-                clear_config_reload_pending()
+            if self._apply_pending_cms_config():
                 if cms_pending:
                     self._defer_cms_manifest_notify()
             elif cms_pending:
-                clear_config_reload_pending()
                 try:
                     self._defer_cms_manifest_notify()
                 except Exception:
@@ -140,6 +161,14 @@ class _InteractionEventHandler:
         debug = getattr(self, "_cms_pick_collider_debug", None)
         if debug is None:
             print("[interactions:cms_pick_debug] toggle ignored — service unavailable")
+            return
+        debug.set_visible(visible)
+
+    def _on_dev_cms_markers_show(self, evt) -> None:
+        visible = bool(self._payload(evt).get("visible", False))
+        debug = getattr(self, "_cms_marker_debug", None)
+        if debug is None:
+            print("[interactions:cms_marker_debug] toggle ignored — service unavailable")
             return
         debug.set_visible(visible)
 
@@ -188,7 +217,6 @@ class _InteractionEventHandler:
                 mount = str(cfg.get("avatarPayloadMount") or "AvatarModel").strip() or "AvatarModel"
                 npc_entries.append((prim_path, mount))
 
-            self._immersive_hidden_npcs = list(npc_entries)
             self._npc_immersive_visibility.hide_npcs(npc_entries)
 
             self._cms_icon_visibility.hide_others(
@@ -216,8 +244,6 @@ class _InteractionEventHandler:
 
             npc_entries = list(self._npc_immersive_visibility.peek_hidden())
             if not npc_entries:
-                npc_entries = list(getattr(self, "_immersive_hidden_npcs", []) or [])
-            if not npc_entries:
                 for _npc_id, entry in (getattr(self, "_npc_registry", None) or {}).items():
                     if not isinstance(entry, dict):
                         continue
@@ -234,7 +260,6 @@ class _InteractionEventHandler:
 
             self._cms_icon_visibility.restore_all()
             self._npc_immersive_visibility.restore_npcs(npc_entries)
-            self._immersive_hidden_npcs = []
             if self._nearest_icon:
                 self._nearest_icon.set_overlay_suppress(False)
             if getattr(self, "_proximity_near_cull", None):
@@ -251,7 +276,7 @@ class _InteractionEventHandler:
         if not path:
             return
         refs = getattr(self, "_avatar_chat_hide_refs", None) or {}
-        refs[path] = int(refs.get(path, 0)) + 1
+        refs[path] = 1
         self._avatar_chat_hide_refs = refs
 
     def _on_avatar_prim_show_near_cull(self, _evt) -> None:

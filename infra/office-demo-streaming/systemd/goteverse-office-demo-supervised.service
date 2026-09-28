@@ -1,0 +1,43 @@
+[Unit]
+Description=Goteverse office demo streaming (Vite + supervised Kit recycle)
+Documentation=file:///home/local-admin/Goteverse/goteverse_omniverse_study/infra/office-demo-streaming/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=local-admin
+Group=local-admin
+WorkingDirectory=/home/local-admin/Goteverse/goteverse_omniverse_study
+
+# GPU / display session for Kit NVENC (adjust if headless or Wayland-only).
+Environment=HOME=/home/local-admin
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/local-admin/.Xauthority
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+
+Environment=YOUNITE_STREAM_PUBLIC_IP=80.75.102.162
+Environment=YOUNITE_H264_MAX_PROFILE=1
+Environment=YOUNITE_STREAM_MEDIA_PORT=49101
+Environment=YOUNITE_SKIP_BUILD=1
+Environment=YOUNITE_SCENE_NAME=main_scene
+Environment=YOUNITE_KIT_RECYCLE_GRACE_SEC=90
+Environment=YOUNITE_KIT_RECYCLE_COOLDOWN_SEC=30
+Environment=YOUNITE_KIT_RECONNECT_WAIT_SEC=30
+
+EnvironmentFile=-/home/local-admin/Goteverse/goteverse_omniverse_study/.env
+
+ExecStart=/bin/bash /home/local-admin/Goteverse/goteverse_omniverse_study/infra/office-demo-streaming/run-office-demo-supervised.sh
+ExecStop=/bin/bash /home/local-admin/Goteverse/goteverse_omniverse_study/infra/office-demo-streaming/stop-office-demo-supervised.sh
+
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=120
+KillMode=mixed
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=goteverse-office-demo
+
+[Install]
+WantedBy=multi-user.target

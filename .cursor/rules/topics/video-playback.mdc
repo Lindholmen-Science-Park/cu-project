@@ -13,16 +13,21 @@ Fullscreen HTML5 video overlay on top of the streaming app. The stream continues
 
 ## Invariants
 - Kit catalog is source of truth (`videoListSync`). Frontend plays client-side; stream stays running underneath.
-- `videoTrigger` catalog `source` may still resolve a Nucleus basename under `@nucleus-videos`. CMS videobook / 360 / spatial playback needs signed http(s) via `resolveCmsMediaUrl()` — no basename fallback.
+- CMS videobook / 360 / `videoTrigger` / spatial playback needs signed http(s) via `resolveCmsMediaUrl()` / `resolveMediaUrl()` — no Nucleus basename fallback under `nucleus/videos/`.
 - Disable movement input while the overlay is open.
+- CMS videobook: pill tap and in-range 3D `videobook.open` both call `openVideobookFromIconConfig` (`openCmsRichMedia.ts`). Kit click payloads merge with nearest `iconConfig` when ids match.
+- Videobook shows branded `QuickLoadingOverlay` (`loading.loadingMedia`) until hidden preload `<video>` `canplay` / `error`. Empty `videoUrl` is **not** ready (that skipped the loader on 3D-icon open). Splash tap starts `play()` in that user gesture (mobile unmuted autoplay) — no `useEffect` / `setTimeout` / `canplay` wait on the play stack.
 
 ## Key files
 - `younite.video_extension/`, `VideoPlayerOverlay.tsx`
 - `useControlHandlers` / `useCustomEventHandler` (`videoList*`, `videoOpen`, `videoPlaybackEvent`)
+- `VideoBookOverlay.tsx`, `openCmsRichMedia.ts` (pill + Kit `videobook.open`)
 
 ## Do not
 - Duplicate catalog on the web, or `npm` a second player stack.
 - Point videobook `videoUrl` at machine-local paths — Nucleus basename or https.
+- Build videobook entries separately in `IconBubbleOverlay` vs `ChatContext` — use `openVideobookFromIconConfig`.
+- Treat missing `videoUrl` as media-ready, or start videobook playback from a `useEffect` / timer.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -121,7 +126,7 @@ Videos are triggered in-scene via the interactions system. A single `interaction
     "interactionType": "object",
     "category": "interactive",
     "scene": "main_scene",
-    "position": { "type": "xform", "primName": "video_trigger_01", "positionOffset": [0, -50, 0] },
+    "position": { "type": "xform", "primName": "video_trigger_01", "positionOffset": [0, -0.50, 0] },
     "trigger": { "type": "proximity", "radiusMeters": 10, "activation": "always" },
     "behaviors": [
         {
@@ -212,6 +217,8 @@ Possible action types: `teleport`, `video.open` (chain), `avatarChat.open`, `sen
 
 Icon interactions (`interactionType: "icon"`) open the `VideoBookOverlay` — a chapter-based video player with a menu of chapters, autoplay, and settings buttons. **Videobook instances come from CMS event rows** (`kind: videobook`) merged into `iconConfig` — not hand-authored per-entry blocks in `engine.json`.
 
+**Open:** proximity pill and in-range 3D ipad click both call `openVideobookFromIconConfig` (`openCmsRichMedia.ts`). `ChatContext` registers `videobook.open` and prefers nearest `iconConfig` when the payload id matches (Kit click messages can drop `videoUrl`). Overlay: branded loader → splash → splash tap plays. Spatial / 360 use the same helper file (`spatial-audio.mdc`, `360-video.mdc`).
+
 ### Localization
 
 **CMS rows:** `iconConfig.title` and `iconConfig.chapters[n].label` are **inline locale maps** (or resolved strings) from the event payload — not `interactions.icon_ipad.*` keys. Web resolves via `resolveInteractionConfigString()` in `VideoBookOverlay.tsx`.
@@ -252,7 +259,8 @@ See `react-contexts.mdc` for where `VideoBookSettingsProvider` sits in the tree.
 |------|---------|
 | `younite.video_extension/extension.py` | Kit extension: video catalog, event handlers |
 | `VideoPlayerOverlay.tsx` + `.css` | Fullscreen video player overlay |
-| `VideoBookOverlay.tsx` + `.css` | Chapter-based videobook overlay (icon interactions) |
+| `VideoBookOverlay.tsx` + `.css` | Chapter-based videobook overlay (loader → splash → player) |
+| `openCmsRichMedia.ts` | Shared pill + Kit open for videobook / spatial / 360 / coin |
 | `VideoBookPlayer.tsx` | Videobook video player with chapter seeking |
 | `InteractionBoxesOverlay.tsx` + `.css` | `videoTrigger` style renderer + `onAction` callback |
 | `useControlHandlers.ts` | Video state + handlers |

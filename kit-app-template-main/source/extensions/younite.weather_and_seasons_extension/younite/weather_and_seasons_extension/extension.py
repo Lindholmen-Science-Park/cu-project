@@ -106,11 +106,19 @@ class SeasonsExtension(omni.ext.IExt):
                 "seasonChangeCompleted",
             ])
 
+            from .sky_service import start_sky_runtime
+            start_sky_runtime()
+
             print("[seasons] extension started")
         except Exception as exc:
             print(f"[seasons] startup error: {exc}")
 
     def on_shutdown(self):
+        try:
+            from .sky_service import stop_sky_runtime
+            stop_sky_runtime()
+        except Exception:
+            pass
         self._subs.clear()
         self._shader_paths = None
         self._seasonal_dir = None

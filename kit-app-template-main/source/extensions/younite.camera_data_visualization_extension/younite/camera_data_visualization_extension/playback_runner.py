@@ -22,13 +22,13 @@ from pxr import UsdGeom, Gf, Usd
 # CONFIG
 # -----------------------------
 ROOT_PATH_BASE = "/World/Humans"
-SPHERE_RADIUS = 25.0
+SPHERE_RADIUS = 0.25  # metres (~person-footprint debug sphere)
 
 def get_sphere_root_path(camera_id: str) -> str:
     """Get the USD path for spheres root based on camera_id."""
     return f"{ROOT_PATH_BASE}/{camera_id}"
 
-Y_HEIGHT = 50.0
+Y_HEIGHT = 0.50  # metres above mapped ground
 FPS = 20.0
 PLAY_EVERY_NTH_TIMESTAMP = 1
 LERP_SPEED = 0.15

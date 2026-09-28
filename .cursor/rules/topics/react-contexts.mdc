@@ -12,8 +12,8 @@ All shared web-side state lives in **ten domain-specific React Contexts** plus
 `web-viewer-sample-main/src/features/streaming/contexts/`. Six broad-domain
 contexts cover most of the app; three narrow feature contexts
 (`SpatialSoundContext`, `Video360Context`, `VideoBookSettingsContext`) hold
-overlay-specific or session media preferences (the first two: entry, open flag,
-per-session onboarding; `VideoBookSettingsContext`: shared videobook / 360 /
+overlay-specific or session media preferences (the first two: entry and open flag;
+`VideoBookSettingsContext`: shared videobook / 360 /
 spatial caption size and related controls).
 
 ## Invariants
@@ -85,10 +85,8 @@ StreamProvider              → stream connection, loading phases
     NavigationProvider      → navmesh, seats, exits, restrooms, routes, OSM
       ControlProvider       → control mode, markers, incidents, USD edit,
                               video player + videobook
-        SpatialSoundProvider → spatial-sound overlay entry, isOpen,
-                              hasOnboarded (per session)
-          Video360Provider  → 360° video overlay entry, isOpen,
-                              hasOnboarded (per session)
+        SpatialSoundProvider → spatial-sound overlay entry, isOpen
+          Video360Provider  → 360° video overlay entry, isOpen
           VideoBookSettingsProvider → media prefs: caption size index,
                               mute, CC, videobook chapter autoplay, playback speed (see below)
             ChatProvider    → conversation store, AI chat, interaction actions
@@ -106,9 +104,10 @@ No props are needed on providers except `StreamProvider` (needs `userId`,
 `onStreamFailed`, `isViewer` from route props) and `AppUIProvider` (needs
 `isViewer`).
 
-`SpatialSoundProvider` and `Video360Provider` each own a single `useState`
-trio (`entry`, `hasOnboarded`, plus a memoised `isOpen` derived from
-`entry !== null`) — no internal handlers hook, no Kit wiring of their own.
+`SpatialSoundProvider` and `Video360Provider` each own `entry` plus a
+memoised `isOpen` (`entry !== null`). `open()` with a `primPath` teleports
+before mount. No internal handlers hook, no Kit wiring of their own.
+
 Kit events land in `ChatContext`'s interaction-action handlers, which call
 `useSpatialSound().open(entry)` / `useVideo360().open(entry)`. The two
 providers sit outside `ChatProvider` (so `ChatContext` can read them) and
@@ -198,13 +197,12 @@ lives in the dedicated `SpatialSoundContext` / `Video360Context` below.
 - `entry: SpatialSoundEntry | null` — the current spot's payload (sound URL,
   caption URL, i18n keys, prim path)
 - `isOpen: boolean` — derived (`entry !== null`)
-- `hasOnboarded: boolean` — true once the user has clicked "Start" in the
-  onboarding card during this session; the next open skips the card
-- Actions: `open(entry)`, `close()`, `markOnboarded()`
+- Actions: `open(entry)`, `close()`
+- `open(entry)` with `primPath` teleports (`playerEnterXformView`) before mount
 - No internal handlers hook — the provider is just `useState` + memo.
 - Consumed by: `SpatialSoundOverlay` (everything), `IconBubbleOverlay`
-  (`isOpen` to suppress, `open()` from the bubble click), `ChatContext`
-  (registers `spatialSound.open` interaction action → `open()`; hides the
+  (`isOpen` to suppress; pill tap → `openSpatialSoundFromIconConfig`), `ChatContext`
+  (`spatialSound.open` → same helper; hides the
   icon prim while `isOpen`), `useEnvironmentalSoundEngine` (`isOpen` to duck
   ambient gain), `CuViewLayer` (`isOpen` to hide CU chrome).
 
@@ -214,13 +212,12 @@ See `spatial-audio.mdc` for the full pipeline.
 - `entry: Video360Entry | null` — the current spot's payload (video URL,
   caption URL, i18n keys, prim path)
 - `isOpen: boolean` — derived (`entry !== null`)
-- `hasOnboarded: boolean` — true once the user has clicked "Start the
-  experience" during this session; the next open skips onboarding
-- Actions: `open(entry)`, `close()`, `markOnboarded()`
+- Actions: `open(entry)`, `close()`
+- `open(entry)` with `primPath` teleports before mount
 - No internal handlers hook — same shape as `SpatialSoundContext`.
 - Consumed by: `Video360Overlay` (everything), `IconBubbleOverlay`
-  (`isOpen` to suppress, `open()` from the bubble click), `ChatContext`
-  (registers `video360.open` interaction action → `open()`; hides the
+  (`isOpen` to suppress; pill tap → `openVideo360FromIconConfig`), `ChatContext`
+  (`video360.open` → same helper; hides the
   icon prim while `isOpen`).
 
 See `360-video.mdc` for the full pipeline.
@@ -254,7 +251,6 @@ See `360-video.mdc` for the full pipeline.
 - `isViewer`, `onboardingVisible` (phase 1), `sagaWelcomeOnboardingVisible` (phase 2)
 - `handleOnboardingLanguageDone`, `dismissSagaWelcomeOnboarding`
 - Settings import dialog (`settingsImportBundle`, `acceptSettingsImport`, `declineSettingsImport`)
-- `invertTouchLook`, `handleInvertTouchLookToggle`
 - `availableScenes`, `viewportCaptureStatus`
 - Seat ceremony: `seatArrivalCelebrationVisible`, `seatStreamOverlayActive`,
   `seatRouteCuPortalEl`, `closeSeatPanel`, `dismissArrivalCelebration`
@@ -282,8 +278,7 @@ Default to extending an existing context. Create a new narrow context
 - State belongs to a single self-contained feature (one overlay, one
   panel, one widget).
 - State is consumed by ≥3 unrelated components.
-- Feature carries non-trivial UI-preference state (e.g. session-level
-  `hasOnboarded`) that belongs in React state rather than module globals.
+- Feature carries its own open/entry state that belongs in React rather than module globals.
 
 Narrow-context providers don't need an internal handlers hook — a ~30-line
 file with `useState` + `useCallback` + `useMemo` and the exported

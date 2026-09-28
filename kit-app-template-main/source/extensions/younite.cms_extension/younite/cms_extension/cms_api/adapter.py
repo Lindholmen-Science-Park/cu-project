@@ -237,6 +237,42 @@ def adapt_api_event_to_manifest(event: Dict[str, Any]) -> Dict[str, Any]:
             _append_adapted_row(out_rows, row, quiet_row)
             continue
 
+        if kind == "avatar":
+            greeting = row.get("greeting")
+            avatar_url = str(row.get("avatarUrl") or "").strip()
+            avatar_row: Dict[str, Any] = {
+                "id": row_id,
+                "kind": kind,
+                "enabled": bool(row.get("enabled", True)),
+                "name": str(row.get("name") or "").strip(),
+                "placement": adapted_placement,
+            }
+            if avatar_url:
+                avatar_row["avatarUrl"] = avatar_url
+            icon_url = str(row.get("iconUrl") or "").strip()
+            if icon_url:
+                avatar_row["iconUrl"] = icon_url
+            if row.get("modelId") is not None:
+                avatar_row["modelId"] = row.get("modelId")
+            if row.get("scale") is not None:
+                avatar_row["scale"] = row.get("scale")
+            if row.get("modelRotation") is not None:
+                avatar_row["modelRotation"] = row.get("modelRotation")
+            if isinstance(greeting, dict) or isinstance(greeting, str):
+                avatar_row["greeting"] = greeting
+            chat = row.get("chat")
+            if isinstance(chat, dict):
+                avatar_row["chat"] = dict(chat)
+            if row.get("interactionRangeMeters") is not None:
+                avatar_row["interactionRangeMeters"] = row.get("interactionRangeMeters")
+            if row.get("teleportDistanceMeters") is not None:
+                avatar_row["teleportDistanceMeters"] = row.get("teleportDistanceMeters")
+            nested = row.get("metadata")
+            if isinstance(nested, dict):
+                avatar_row["metadata"] = nested
+            _append_adapted_row(out_rows, row, avatar_row)
+            continue
+
         if kind == "environmentalSound":
             adapted_media: Dict[str, Any] = {}
             media_url = str(media.get("mediaUrl") or "").strip()

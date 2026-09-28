@@ -129,6 +129,10 @@ class PhysxBootstrap:
                     h._track_task(asyncio.ensure_future(
                         self.retry_bind_viewport_camera(cam_path, max_frames=180)
                     ))
+                else:
+                    clip_attr = camera_prim.GetAttribute("clippingRange")
+                    if clip_attr:
+                        clip_attr.Set(Gf.Vec2f(0.1, 4000.0))  # metres; leftover 100000 was 100 km
 
             vp = vp_utils.get_active_viewport()
             if vp:
@@ -655,7 +659,8 @@ class PhysxBootstrap:
 
             old_y = float(cur_pos[1])
             delta = abs(old_y - ground_y)
-            if delta < 1.0:
+            # 2 cm jitter guard (was 1.0 leftover centimetre → skipped snaps under 1 m).
+            if delta < 0.02:
                 return
 
             tr_op.Set(Gf.Vec3d(float(cur_pos[0]), float(ground_y), float(cur_pos[2])))
@@ -692,7 +697,7 @@ class PhysxBootstrap:
             # starts inside (i.e. the player capsule).
             origin = _carb_c.Float3(float(x), float(y), float(z))
             direction = _carb_c.Float3(0.0, -1.0, 0.0)
-            max_dist = 5000.0  # 50 m search
+            max_dist = 50.0  # metres; leftover 5000 was 50 m in centimetres
 
             hit = sqi.raycast_closest(origin, direction, max_dist, False)
             if not hit or not hit.get("hit", False):
@@ -733,7 +738,7 @@ class PhysxBootstrap:
             # find_nearest_point(position, search_extent) → Float3 | None
             if hasattr(navmesh, "find_nearest_point"):
                 pt = carb.Float3(float(x), float(y), float(z))
-                extent = carb.Float3(500.0, 1000.0, 500.0)
+                extent = carb.Float3(5.0, 10.0, 5.0)
                 nearest = navmesh.find_nearest_point(pt, extent)
                 if nearest is not None:
                     try:
@@ -890,6 +895,26 @@ class PhysxBootstrap:
             player_xform.SetXformOpOrder([translate_op, rotate_op, scale_op])
 
             print(f"[player_core] Created PlayerCharacter at {player_path}")
+
+            try:
+                from younite.usd_viewer_stage_core_extension.services.core_services.camera_height import (
+                    DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M,
+                    apply_first_person_camera_height_m,
+                    camera_height_to_m,
+                )
+                from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
+                    get_world_state_sync_service,
+                )
+
+                height_m = DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M
+                wss = get_world_state_sync_service()
+                if wss is not None:
+                    raw = (wss.get_all() or {}).get("cameraHeight")
+                    if raw is not None:
+                        height_m = camera_height_to_m(float(raw))
+                apply_first_person_camera_height_m(height_m)
+            except Exception:
+                pass
 
             h._player_character_path = player_path
             return player_path

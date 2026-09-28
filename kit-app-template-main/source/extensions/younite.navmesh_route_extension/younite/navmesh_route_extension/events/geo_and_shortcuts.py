@@ -90,7 +90,7 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
 
             print(
                 f"[navmesh_route] geoTeleport applied TeleportService.teleport_to_coordinates "
-                f"(scene cm): lat/lon=({lat:.6f},{lon:.6f}) h_m={height} → xyz=({x:.2f},{y:.2f},{z:.2f})"
+                f"(scene m): lat/lon=({lat:.6f},{lon:.6f}) h_m={height} → xyz=({x:.2f},{y:.2f},{z:.2f})"
             )
             from younite.messaging_core_extension.message_utils import dispatch_to_events2
 

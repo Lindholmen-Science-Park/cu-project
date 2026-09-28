@@ -5,7 +5,9 @@
     "mainLandmark": "Vue principale"
   },
   "stream": {
-    "positionAdjustActive": "Ajuster la position — glissez vers le haut ou le bas"
+    "positionAdjustActive": "Ajuster la position — glissez vers le haut ou le bas",
+    "osmBridgeActive": "Connexion aux chemins OSM",
+    "osmPathActive": "Déplacement le long du chemin OSM"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",
@@ -211,6 +213,9 @@
     "findSeat": "Trouver ma place",
     "findToilet": "Trouver les toilettes les plus proches",
     "findQuietArea": "Trouver la zone calme la plus proche",
+    "cardFindSeat": "Trouver place",
+    "cardToilets": "Toilettes",
+    "cardQuietArea": "Zone calme",
     "quietFinding": "Recherche des zones calmes les plus proches…",
     "quietEmpty": "Aucune zone calme trouvée.",
     "quietDismissSheet": "Retour à la liste",
@@ -325,6 +330,10 @@
     "spectatorMode": "Mode spectateur",
     "readyToJoin": "Prêt à rejoindre la session",
     "joinSession": "Rejoindre la session",
+    "userAlreadyAssignedBadge": "Flux occupé",
+    "userAlreadyAssigned": "Un utilisateur est déjà assigné à ce flux",
+    "userAlreadyAssignedHint": "Fermez l’autre onglet du navigateur ou attendez la fin de cette session, puis réessayez.",
+    "userAlreadyAssignedRetry": "Réessayer",
     "viewOnlyDescription": "Vous serez connecté en tant que spectateur sans contrôle",
     "switchingFirstPerson": "Passage en vue subjective…",
     "changingEvent": "Changement d'événement…",
@@ -361,6 +370,7 @@
     "waitingForStream": "En attente de l'initialisation du flux",
     "waitingForStreamBegin": "En attente du début du flux",
     "loadingAsset": "Chargement de la ressource...",
+    "loadingMedia": "Chargement du média...",
     "assetLoaded": "Ressource chargée",
     "changingSeason": "Changement de saison…",
     "changingWeather": "Changement de météo…",
@@ -484,12 +494,6 @@
       "quickAction_navigate_help": "Comment naviguer",
       "quickAction_horseshow_info": "Parlez-moi du Gothenburg Horseshow"
     },
-    "avatar_oliv": {
-      "greeting": "Bonjour ! Ravi de vous voir ici."
-    },
-    "avatar_vera": {
-      "greeting": "Bonjour ! Ravi de vous voir ici."
-    },
     "icon_ipad": {
       "bubbleLine1": "Regardez le Vidéobook :"
     },
@@ -575,6 +579,22 @@
     "languageSwitchDone": "Nous pouvons maintenant parler français.",
     "languageSwitchYes": "Oui",
     "languageSwitchNo": "Non",
+    "setVolume": "Régler le volume sur {{value}}",
+    "volumeIs": "Le volume est {{value}}",
+    "setTextSize": "Régler la taille du texte sur {{value}} %",
+    "textSizeIs": "La taille du texte est {{value}} %",
+    "setCameraHeight": "Régler la hauteur de caméra sur {{value}} m",
+    "cameraHeightIs": "La hauteur de caméra est {{value}} m",
+    "setTimeOfDay": "Régler l'heure sur {{value}}",
+    "timeOfDayIs": "L'heure est {{value}}",
+    "showPeople": "Afficher les personnes",
+    "hidePeople": "Masquer les personnes",
+    "peopleShown": "Les personnes sont affichées",
+    "peopleHidden": "Les personnes sont masquées",
+    "setLanguage": "Régler la langue sur {{value}}",
+    "languageIs": "La langue est {{value}}",
+    "setEvent": "Régler l'événement sur {{value}}",
+    "eventIs": "L'événement est {{value}}",
     "typing": "{{name}} est en train d'écrire",
     "messageFrom": "{{name}} a dit : {{text}}"
   },

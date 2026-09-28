@@ -116,6 +116,12 @@ class MessagingCoreExtension(omni.ext.IExt):
             # Full active NavMesh debug overlay ack (dev Scene menu)
             "navmeshDebugStatus",
             "navmeshEdgeGuardianStatus",
+            # Dev Tools: PhysX collider overlay ack
+            "colliderDebugStatus",
+            # Dev Tools: arena ring spheres
+            "arenaRingsOverlayStatus",
+            # Dev Tools: free-fly / noclip
+            "playerFlyModeStatus",
             # Seat directions (bird-eye seat navigation flow)
             "seatDirectionsResolved",
             # Seat teleport preflight from bird-eye (validate before fade)

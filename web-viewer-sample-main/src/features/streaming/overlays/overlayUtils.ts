@@ -83,3 +83,33 @@ export function contentRectCenter(rect: ContentRect): { x: number; y: number } {
         y: rect.top + rect.height / 2,
     };
 }
+
+/** Map a client point on `#remote-video` to Kit NDC, or null if the video has no frame. */
+export function clientPointToStreamNdc(
+    video: HTMLVideoElement,
+    clientX: number,
+    clientY: number,
+): { ndcX: number; ndcY: number } | null {
+    const rect = computeVideoContentRect(video);
+    if (!rect) return null;
+    return clientPointToNdc(rect, clientX, clientY);
+}
+
+export function getRemoteVideo(): HTMLVideoElement | null {
+    return document.getElementById('remote-video') as HTMLVideoElement | null;
+}
+
+/** Map a client point on an overlay host to NDC (−1…1). */
+export function clientPointToElementNdc(
+    el: HTMLElement,
+    clientX: number,
+    clientY: number,
+): { ndcX: number; ndcY: number } | null {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    return clientPointToNdc(
+        { left: r.left, top: r.top, width: r.width, height: r.height },
+        clientX,
+        clientY,
+    );
+}

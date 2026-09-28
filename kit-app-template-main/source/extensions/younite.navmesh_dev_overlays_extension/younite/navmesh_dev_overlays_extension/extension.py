@@ -21,10 +21,11 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         )
         from .services.accessibility_diff_service import AccessibilityDiffService
         from .services.active_navmesh_overlay_service import ActiveNavMeshOverlayService
-        from .services.bowl_connectivity_overlay_service import BowlConnectivityOverlayService
         from .services.navigation_graph_overlay_service import get_navigation_graph_overlay
         from .services.navigation_graph_service import get_navigation_graph_service
+        from .services.collider_debug_overlay_service import ColliderDebugOverlayService
         from .services.navmesh_edge_guardian_service import NavMeshEdgeGuardianService
+        from .services.arena_rings_overlay_service import get_arena_rings_overlay
 
         mode_cache = get_navmesh_mode_cache_for_dev()
         if mode_cache is None:
@@ -35,10 +36,11 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
 
         self._diff_service = AccessibilityDiffService(mode_cache)
         self._navmesh_overlay = ActiveNavMeshOverlayService(mode_cache)
-        self._bowl_connectivity_overlay = BowlConnectivityOverlayService()
         self._navigation_graph_overlay = get_navigation_graph_overlay()
         self._navigation_graph_service = get_navigation_graph_service()
         self._edge_guardian = NavMeshEdgeGuardianService()
+        self._collider_debug = ColliderDebugOverlayService()
+        self._arena_rings_overlay = get_arena_rings_overlay()
 
         try:
             register_outbound_events(
@@ -46,10 +48,10 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                     "accessibilityDiffStatus",
                     "navmeshDebugStatus",
                     "navmeshEdgeGuardianStatus",
-                    "bowlConnectivityStatus",
-                    "bowlConnectivityNodeIdentified",
                     "navigationGraphStatus",
                     "nodePlannerState",
+                    "colliderDebugStatus",
+                    "arenaRingsOverlayStatus",
                 ]
             )
         except Exception as exc:
@@ -108,42 +110,6 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                         _after_enable(self._navmesh_overlay, "NAVMESH_DEBUG")
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] navmeshDebugShow failed: {exc}")
-
-            def _on_bowl_connectivity_show(evt):
-                try:
-                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    vis = bool(payload.get("visible", False))
-                    self._bowl_connectivity_overlay.set_feature_enabled(vis)
-                except Exception as exc:
-                    print(f"[navmesh_dev_overlays] bowlConnectivityShow failed: {exc}")
-
-            def _on_bowl_connectivity_labels(evt):
-                try:
-                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    vis = bool(payload.get("visible", False))
-                    self._bowl_connectivity_overlay.set_labels_enabled(vis)
-                except Exception as exc:
-                    print(f"[navmesh_dev_overlays] bowlConnectivityLabelsShow failed: {exc}")
-
-            def _on_pick_request_for_bowl_node(evt):
-                # Dev identify: bowl connectivity overlay only (nav graph uses pick.response).
-                try:
-                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    if str(payload.get("intent") or "") == "nodePlannerPick":
-                        return
-                    ndc_x = payload.get("ndcX")
-                    ndc_y = payload.get("ndcY")
-                    if ndc_x is None or ndc_y is None:
-                        return
-                    if self._navigation_graph_overlay.is_feature_enabled():
-                        return
-                    if not self._bowl_connectivity_overlay.is_feature_enabled():
-                        return
-                    self._bowl_connectivity_overlay.identify_from_ndc(
-                        float(ndc_x), float(ndc_y)
-                    )
-                except Exception as exc:
-                    print(f"[navmesh_dev_overlays] ray identify failed: {exc}")
 
             def _on_navigation_graph_show(evt):
                 try:
@@ -272,8 +238,12 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                     if not isinstance(pos, (list, tuple)) or len(pos) < 3:
                         draft = self._navigation_graph_service.create_draft_pos()
                         if draft is None:
+                            self._navigation_graph_service.report_pick_miss(
+                                "Click walkable ground first, then click Create node."
+                            )
                             return
                         pos = list(draft)
+                    # Section is optional. Main entrances omit it.
                     section = str(payload.get("section") or "").strip()
                     fields: dict = {
                         "kind": str(payload.get("kind") or "corridor"),
@@ -294,6 +264,12 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] nodePlannerCancelConnect failed: {exc}")
 
+            def _on_node_planner_cancel_move(evt):
+                try:
+                    self._navigation_graph_service.cancel_move()
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] nodePlannerCancelMove failed: {exc}")
+
             def _on_node_planner_clear_create(evt):
                 try:
                     self._navigation_graph_service.clear_create_draft()
@@ -307,6 +283,34 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                     self._edge_guardian.set_feature_enabled(vis)
                 except Exception as exc:
                     print(f"[navmesh_dev_overlays] navmeshEdgeGuardianShow failed: {exc}")
+
+            def _on_arena_rings_overlay_show(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._arena_rings_overlay.set_feature_enabled(vis)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] arenaRingsOverlayShow failed: {exc}")
+
+            def _on_collider_debug_show(evt):
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    vis = bool(payload.get("visible", False))
+                    self._collider_debug.set_feature_enabled(vis)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] colliderDebugShow failed: {exc}")
+
+            def _on_pick_response(evt):
+                if not self._collider_debug.is_feature_enabled():
+                    return
+                try:
+                    payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    intent = str(payload.get("intent") or "")
+                    if intent == "navTourProbe":
+                        return
+                    self._collider_debug.on_pick_response(payload)
+                except Exception as exc:
+                    print(f"[navmesh_dev_overlays] collider last-pick failed: {exc}")
 
             def _on_dual_bake_complete(evt):
                 try:
@@ -371,8 +375,6 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
 
             _observe("accessibilityDiffShow", _on_accessibility_diff_show)
             _observe("navmeshDebugShow", _on_navmesh_debug_show)
-            _observe("bowlConnectivityShow", _on_bowl_connectivity_show)
-            _observe("bowlConnectivityLabelsShow", _on_bowl_connectivity_labels)
             _observe("navigationGraphShow", _on_navigation_graph_show)
             _observe("nodePlannerSelect", _on_node_planner_select)
             _observe("nodePlannerToolMode", _on_node_planner_tool_mode)
@@ -386,29 +388,38 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
             _observe("nodePlannerReload", _on_node_planner_reload)
             _observe("nodePlannerAddNode", _on_node_planner_add_node)
             _observe("nodePlannerCancelConnect", _on_node_planner_cancel_connect)
+            _observe("nodePlannerCancelMove", _on_node_planner_cancel_move)
             _observe("nodePlannerClearCreate", _on_node_planner_clear_create)
-            _observe("younite.pick.request", _on_pick_request_for_bowl_node)
             _observe("navmeshEdgeGuardianShow", _on_edge_guardian_show)
+            _observe("colliderDebugShow", _on_collider_debug_show)
+            _observe("arenaRingsOverlayShow", _on_arena_rings_overlay_show)
+            _observe("younite.pick.response", _on_pick_response)
             _observe("navmeshDualBakeComplete", _on_dual_bake_complete)
             _observe("navmeshModeStatus", _on_navmesh_mode_status)
 
             def _on_scene_loaded(evt):
-                if not self._navigation_graph_overlay.is_feature_enabled():
-                    return
-                try:
-                    self._navigation_graph_overlay.on_stage_ready()
-                except Exception as exc:
-                    print(f"[navmesh_dev_overlays] nav graph recompute after scene.loaded failed: {exc}")
+                if self._navigation_graph_overlay.is_feature_enabled():
+                    try:
+                        self._navigation_graph_overlay.on_stage_ready()
+                    except Exception as exc:
+                        print(f"[navmesh_dev_overlays] nav graph recompute after scene.loaded failed: {exc}")
+                if self._arena_rings_overlay.is_feature_enabled():
+                    try:
+                        self._arena_rings_overlay.on_stage_ready()
+                    except Exception as exc:
+                        print(f"[navmesh_dev_overlays] arena rings recompute after scene.loaded failed: {exc}")
 
             def _on_stage_event(evt):
-                if not self._navigation_graph_overlay.is_feature_enabled():
-                    return
                 try:
                     payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    if str(payload.get("name") or "") == "opened":
+                    if str(payload.get("name") or "") != "opened":
+                        return
+                    if self._navigation_graph_overlay.is_feature_enabled():
                         self._navigation_graph_overlay.on_stage_ready()
+                    if self._arena_rings_overlay.is_feature_enabled():
+                        self._arena_rings_overlay.on_stage_ready()
                 except Exception as exc:
-                    print(f"[navmesh_dev_overlays] nav graph recompute after stage open failed: {exc}")
+                    print(f"[navmesh_dev_overlays] overlay recompute after stage open failed: {exc}")
 
             _observe("scene.loaded", _on_scene_loaded)
             _observe("omni.usd@stage_event", _on_stage_event)
@@ -433,8 +444,8 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
         except Exception:
             pass
         try:
-            if getattr(self, "_bowl_connectivity_overlay", None):
-                self._bowl_connectivity_overlay.set_feature_enabled(False)
+            if getattr(self, "_collider_debug", None):
+                self._collider_debug.set_feature_enabled(False)
         except Exception:
             pass
         try:
@@ -442,10 +453,16 @@ class NavMeshDevOverlaysExtension(omni.ext.IExt):
                 self._navigation_graph_overlay.set_feature_enabled(False)
         except Exception:
             pass
+        try:
+            if getattr(self, "_arena_rings_overlay", None):
+                self._arena_rings_overlay.set_feature_enabled(False)
+        except Exception:
+            pass
         self._subs.clear()
         self._diff_service = None
         self._navmesh_overlay = None
-        self._bowl_connectivity_overlay = None
         self._navigation_graph_overlay = None
         self._navigation_graph_service = None
         self._edge_guardian = None
+        self._collider_debug = None
+        self._arena_rings_overlay = None

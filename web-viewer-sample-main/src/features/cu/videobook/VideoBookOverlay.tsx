@@ -8,14 +8,12 @@ import PanelCloseButton from '../controls/PanelCloseButton';
 import VideoBookPlayer, { type PickedChapterSegment } from './VideoBookPlayer';
 import { VideoBookFloatingBackToVideoIcon, VideoBookFloatingChipIcon } from './VideoBookChipIcons';
 import VideoBookSettingsPanel from './VideoBookSettingsPanel';
+import { QuickLoadingOverlay } from '../../streaming/components/loading';
 import '../CUControls.css';
 import './VideoBookOverlay.css';
 
 /** Splash hero still — replace `assets/vbook-splash-bg.png` to update without code changes. */
 import splashBgUrl from './assets/vbook-splash-bg.png';
-
-/** After hero splash, auto-open player: full video from start with continuous autoplay (same as menu Autoplay). */
-const VIDEO_BOOK_SPLASH_MS = 4000;
 
 /** Chapter ids omitted from the chapter menu (`vbook-chapter-btn`); still in data for video / seek / player. */
 const VBOOK_MENU_HIDDEN_CHAPTER_IDS = new Set<string>(['find_your_seat']);
@@ -97,7 +95,12 @@ const VideoBookOverlayInner: React.FC = () => {
      * the chapter menu and the in-progress player without re-mounting per view.
      */
     const [settingsOpen, setSettingsOpen] = useState(false);
-    useModalAccessibility(overlayRef, { enabled: activeView === 'splash' || activeView === 'menu' });
+    const [readyVideoUrl, setReadyVideoUrl] = useState<string | null>(null);
+    /** Never skip the branded loader: empty URL used to jump straight to splash on 3D-icon open. */
+    const mediaReady = Boolean(entry?.videoUrl) && readyVideoUrl === entry.videoUrl;
+    useModalAccessibility(overlayRef, {
+        enabled: !mediaReady || activeView === 'splash' || activeView === 'menu',
+    });
     useModalAccessibility(playerRootRef, { enabled: activeView === 'playing' && !settingsOpen });
     /** Caption size (and other media prefs) from `VideoBookSettingsContext` / user prefs blob. */
     const { captionSizeIndex } = useVideoBookSettings();
@@ -124,24 +127,27 @@ const VideoBookOverlayInner: React.FC = () => {
         ctrl.setVideobookEntry(null);
     }, [ctrl]);
 
+    useEffect(() => {
+        if (mediaReady) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') dismiss();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [mediaReady, dismiss]);
+
     const goSplashToMenu = useCallback(() => {
         ctrl.setVideobookShowEntrySplash(false);
         setActiveView('menu');
     }, [ctrl]);
 
-    /** Same as menu “Autoplay”: start at 0, full-video continuous mode, video plays in player. */
+    /** Splash tap starts the player in this user gesture (mobile autoplay policy). */
     const goSplashToVideoAutoplay = useCallback(() => {
         ctrl.setVideobookShowEntrySplash(false);
         setPickedChapterSegment(null);
         setStartAtSeconds(0);
         setActiveView('playing');
     }, [ctrl]);
-
-    useEffect(() => {
-        if (activeView !== 'splash') return;
-        const id = window.setTimeout(goSplashToVideoAutoplay, VIDEO_BOOK_SPLASH_MS);
-        return () => window.clearTimeout(id);
-    }, [activeView, goSplashToVideoAutoplay]);
 
     const handleChapterClick = useCallback(
         (ch: VideoBookEntry['chapters'][number]) => {
@@ -180,11 +186,63 @@ const VideoBookOverlayInner: React.FC = () => {
     if (!localizedEntry) return null;
 
     const splashTitle = splitTitleForSplash(localizedEntry.title);
+    const markMediaReady = () => setReadyVideoUrl(localizedEntry.videoUrl);
+
+    if (!mediaReady) {
+        return (
+            <div
+                ref={overlayRef}
+                className="vbook-overlay vbook-overlay--loading"
+                role="dialog"
+                aria-modal="true"
+                aria-busy="true"
+                aria-label={localizedEntry.title}
+            >
+                {localizedEntry.videoUrl ? (
+                    <video
+                        className="vbook-media-preload"
+                        src={localizedEntry.videoUrl}
+                        preload="auto"
+                        playsInline
+                        muted
+                        crossOrigin="anonymous"
+                        aria-hidden
+                        onCanPlay={markMediaReady}
+                        onError={markMediaReady}
+                    />
+                ) : null}
+                <div className="vbook-floating-stack">
+                    <PanelCloseButton
+                        className="vbp-close-btn vbook-floating-close"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            dismiss();
+                        }}
+                        ariaLabel={t('common.close')}
+                        title={t('common.close')}
+                    />
+                </div>
+                <QuickLoadingOverlay active message={t('loading.loadingMedia')} />
+            </div>
+        );
+    }
 
     if (activeView === 'splash') {
         return (
             <div ref={overlayRef} className="vbook-overlay vbook-overlay--splash" role="dialog" aria-modal="true" aria-label={localizedEntry.title}>
-                <div className="vbook-splash" aria-hidden={false}>
+                <div
+                    className="vbook-splash"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${localizedEntry.title}. ${t('video.play')}`}
+                    onClick={goSplashToVideoAutoplay}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            goSplashToVideoAutoplay();
+                        }
+                    }}
+                >
                     <img className="vbook-splash-photo" src={splashBgUrl} alt="" draggable={false} />
                     <div className="vbook-splash-scrim" />
                     <div className="vbook-splash-center">
@@ -354,7 +412,11 @@ const VideoBookOverlayInner: React.FC = () => {
 const VideoBookOverlay: React.FC = () => {
     const ctrl = useControl();
     if (!ctrl.videobookOpen || !ctrl.videobookEntry) return null;
-    return <VideoBookOverlayInner />;
+    return (
+        <VideoBookOverlayInner
+            key={`${ctrl.videobookEntry.id}:${ctrl.videobookEntry.videoUrl}`}
+        />
+    );
 };
 
 export default VideoBookOverlay;

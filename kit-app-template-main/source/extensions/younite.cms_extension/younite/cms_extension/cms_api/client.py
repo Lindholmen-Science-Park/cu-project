@@ -1,7 +1,7 @@
 """Typed CMS API endpoints: events list/detail and signed upload URLs."""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from .http_client import get_json, join_url
 from .settings import CmsApiSettings

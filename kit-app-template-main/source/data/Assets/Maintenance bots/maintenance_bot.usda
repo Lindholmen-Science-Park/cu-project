@@ -2,22 +2,24 @@
 (
     defaultPrim = "MaintenanceBotModel"
     doc = "Placeholder maintenance bot model. Replace this file with a proper model asset."
+    metersPerUnit = 1
+    upAxis = "Y"
 )
 
 def Xform "MaintenanceBotModel"
 {
     def Capsule "Body"
     {
-        double height = 120
-        double radius = 30
+        double height = 1.20
+        double radius = 0.30
         token axis = "Y"
         color3f[] primvars:displayColor = [(0.2, 0.6, 1.0)]
     }
 
     def Sphere "Head"
     {
-        double radius = 20
-        double3 xformOp:translate = (0, 100, 0)
+        double radius = 0.20
+        double3 xformOp:translate = (0, 1.00, 0)
         uniform token[] xformOpOrder = ["xformOp:translate"]
         color3f[] primvars:displayColor = [(0.1, 0.4, 0.9)]
     }

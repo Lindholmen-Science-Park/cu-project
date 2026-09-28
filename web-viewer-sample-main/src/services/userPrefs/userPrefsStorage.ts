@@ -1,14 +1,29 @@
+import { CU_DEFAULT_CAMERA_HEIGHT_M } from '../../features/cu/constants';
 import { isPersistableCmsEventSelection } from '../../features/streaming/utils/cmsEventCatalog';
 
 export const USER_PREFS_STORAGE_KEY = 'goteverse.cu.userPrefs.v1';
 export const USER_PREFS_CHANGED_EVENT = 'goteverse.cu.userPrefs.changed' as const;
 export const USER_PREFS_SCHEMA_VERSION = 1 as const;
 
-/** 1m70 tick eye height (170 − 45). Must match `CU_DEFAULT_CAMERA_HEIGHT_CM` in `features/cu/constants.ts`. */
-const DEFAULT_CAMERA_HEIGHT_CM = 125;
+/** 1m70 tick. The label is the camera height. Same value as `CU_DEFAULT_CAMERA_HEIGHT_M`. */
+const DEFAULT_CAMERA_HEIGHT_M = CU_DEFAULT_CAMERA_HEIGHT_M;
 
-const MIN_CAMERA_HEIGHT_CM = 50;
-const MAX_CAMERA_HEIGHT_CM = 200;
+/** Older ticks that were below the label (45 cm, then 14 cm). Rewritten to the label. */
+const LEGACY_EYE_HEIGHT_M: Readonly<Record<number, number>> = {
+    0.55: 1,
+    0.75: 1.2,
+    0.86: 1,
+    0.95: 1.4,
+    1.06: 1.2,
+    1.25: 1.7,
+    1.26: 1.4,
+    1.5: 1.95,
+    1.56: 1.7,
+    1.81: 1.95,
+};
+
+const MIN_CAMERA_HEIGHT_M = 0.50;
+const MAX_CAMERA_HEIGHT_M = 2.00;
 
 export type CuThemeMode = 'light' | 'dark';
 
@@ -36,7 +51,7 @@ export type CuUserPrefsV1 = {
     mediaCaptionsOn: boolean;
     /** Videobook chapter-to-chapter continuous playback (settings panel; not 360°/spatial). */
     videobookAutoplayEnabled: boolean;
-    /** First-person eye height above player feet (cm). See `cu-camera-height.mdc`. */
+    /** First-person eye height above player feet (metres). See `cu-camera-height.mdc`. */
     cameraHeight: number;
     /**
      * Quick settings CMS event selection. Present only after the user picks once:
@@ -68,7 +83,7 @@ export const DEFAULT_CU_USER_PREFS: CuUserPrefsV1 = {
     mediaMuted: false,
     mediaCaptionsOn: false,
     videobookAutoplayEnabled: true,
-    cameraHeight: DEFAULT_CAMERA_HEIGHT_CM,
+    cameraHeight: DEFAULT_CAMERA_HEIGHT_M,
 };
 
 function readStorageString(key: string): string | null {
@@ -104,13 +119,16 @@ function normalizeLanguage(raw: string | null | undefined): string {
     return 'en';
 }
 
-function normalizeCameraHeightCm(raw: unknown): number {
-    if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_CAMERA_HEIGHT_CM;
-    const rounded = Math.round(raw);
-    if (rounded < MIN_CAMERA_HEIGHT_CM || rounded > MAX_CAMERA_HEIGHT_CM) {
-        return DEFAULT_CAMERA_HEIGHT_CM;
+function normalizeCameraHeightM(raw: unknown): number {
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_CAMERA_HEIGHT_M;
+    let metres = raw > 10 ? raw * 0.01 : raw;
+    metres = Math.round(metres * 100) / 100;
+    const migrated = LEGACY_EYE_HEIGHT_M[metres];
+    if (migrated != null) metres = migrated;
+    if (metres < MIN_CAMERA_HEIGHT_M || metres > MAX_CAMERA_HEIGHT_M) {
+        return DEFAULT_CAMERA_HEIGHT_M;
     }
-    return rounded;
+    return metres;
 }
 
 function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
@@ -169,7 +187,7 @@ function parseUserPrefs(raw: string): CuUserPrefsV1 | null {
                 typeof parsed.videobookAutoplayEnabled === 'boolean'
                     ? parsed.videobookAutoplayEnabled
                     : DEFAULT_CU_USER_PREFS.videobookAutoplayEnabled,
-            cameraHeight: normalizeCameraHeightCm(parsed.cameraHeight),
+            cameraHeight: normalizeCameraHeightM(parsed.cameraHeight),
             ...(Object.prototype.hasOwnProperty.call(parsed, 'selectedCmsEventId')
                 ? {
                       selectedCmsEventId:
@@ -203,25 +221,12 @@ export function writeUserPrefs(prefs: CuUserPrefsV1): void {
     }
 }
 
-/** Read theme for index.html anti-FOUC (before React). */
-export function readThemeForEarlyPaint(): CuThemeMode {
-    if (typeof window === 'undefined') return 'light';
-    const prefs = readUserPrefs();
-    return prefs.theme;
-}
-
-export function resetUserPrefsToDefaults(): CuUserPrefsV1 {
-    const defaults = { ...DEFAULT_CU_USER_PREFS };
-    writeUserPrefs(defaults);
-    return defaults;
-}
-
-export function readStoredCameraHeightCm(): number {
+export function readStoredCameraHeightM(): number {
     return readUserPrefs().cameraHeight;
 }
 
-export function writeStoredCameraHeightCm(cameraHeightCm: number): void {
-    const cameraHeight = normalizeCameraHeightCm(cameraHeightCm);
+export function writeStoredCameraHeightM(cameraHeightM: number): void {
+    const cameraHeight = normalizeCameraHeightM(cameraHeightM);
     writeUserPrefs({ ...readUserPrefs(), cameraHeight });
 }
 

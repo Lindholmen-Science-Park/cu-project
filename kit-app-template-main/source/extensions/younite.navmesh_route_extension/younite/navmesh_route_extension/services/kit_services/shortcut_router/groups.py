@@ -25,13 +25,6 @@ def build_shortcut_groups(
             wait_s = float(g.get("waitSeconds") or 0.0)
         except Exception:
             wait_s = 0.0
-        serves_raw = g.get("servesSections")
-        if isinstance(serves_raw, list):
-            serves_sections = frozenset(
-                str(s).strip().upper() for s in serves_raw if str(s).strip()
-            )
-        else:
-            serves_sections = frozenset()
         grp = ShortcutGroup(
             group_id=gid,
             type_=str(g.get("type") or "shortcut"),
@@ -40,7 +33,6 @@ def build_shortcut_groups(
             traversal_seconds=travel_s,
             wait_seconds=wait_s,
             edges=g.get("edges", "all"),
-            serves_sections=serves_sections,
         )
         for n in g.get("nodes") or []:
             nid = str(n.get("id") or "").strip()

@@ -124,7 +124,7 @@ DEFAULT_MODE = "walking"
 
 
 def _edge_cost(
-    dist_cm: float,
+    dist_m: float,
     edge_class: str,
     access: Optional[str],
     mode: str,
@@ -139,7 +139,7 @@ def _edge_cost(
     )
     if access_mult is None:
         return None
-    return float(dist_cm) * float(class_mult) * float(access_mult)
+    return float(dist_m) * float(class_mult) * float(access_mult)
 
 
 class OsmGraphService:
@@ -150,7 +150,7 @@ class OsmGraphService:
     def __init__(self):
         # id -> [x, y, z]
         self._nodes: dict[str, list[float]] = {}
-        # id -> [[nb, dist_cm, class, access_or_None], ...]
+        # id -> [[nb, dist_m, class, access_or_None], ...]
         self._adj: dict[str, list[list]] = {}
         # Per-mode connected-component labels. Each mode gets its own
         # labelling because the mode-filtered sub-graph can differ.
@@ -293,6 +293,8 @@ class OsmGraphService:
         *,
         mode: str = DEFAULT_MODE,
         component: Optional[int] = None,
+        prefer_classes: Optional[Iterable[str]] = None,
+        prefer_radius_m: float = 40.0,
     ) -> Optional[str]:
         """Return the graph node id closest to scene coords *(x, z)*.
 
@@ -300,6 +302,11 @@ class OsmGraphService:
         query never snaps onto a footway node, and a ``wheelchair`` query
         never snaps onto a stairs-only node). When *component* is given,
         only nodes in that mode-scoped component are considered.
+
+        ``prefer_classes`` (for example ``("pedestrian",)``) picks the
+        closest node that touches one of those classes, when one lies
+        inside ``prefer_radius_m``. Otherwise the unrestricted nearest
+        node is returned.
         """
         if not self._loaded:
             return None
@@ -309,8 +316,12 @@ class OsmGraphService:
         components = (
             self._components_by_mode.get(mode) if component is not None else None
         )
+        prefer = set(prefer_classes) if prefer_classes else set()
+        prefer_r2 = float(prefer_radius_m) * float(prefer_radius_m)
         best_id = None
         best_d2 = float("inf")
+        pref_id = None
+        pref_d2 = float("inf")
         for nid in valid:
             if components is not None and components.get(nid) != component:
                 continue
@@ -323,7 +334,21 @@ class OsmGraphService:
             if d2 < best_d2:
                 best_d2 = d2
                 best_id = nid
-        return best_id
+            if prefer and d2 <= prefer_r2 and d2 < pref_d2 and self._touches_class(
+                nid, mode, prefer,
+            ):
+                pref_d2 = d2
+                pref_id = nid
+        return pref_id or best_id
+
+    def _touches_class(self, nid: str, mode: str, classes: set) -> bool:
+        """True when ``nid`` has a mode-allowed edge in ``classes``."""
+        for _nb, dist, cls, access in self._adj.get(nid, []):
+            if cls not in classes:
+                continue
+            if _edge_cost(dist, cls, access, mode) is not None:
+                return True
+        return False
 
     def node_coords(self, nid: str) -> Optional[tuple[float, float, float]]:
         c = self._nodes.get(nid)
@@ -343,9 +368,9 @@ class OsmGraphService:
         *,
         mode: str = DEFAULT_MODE,
     ) -> tuple[list[str], float]:
-        """Mode-aware Dijkstra. Returns *(node_ids, total_distance_cm)*.
+        """Mode-aware Dijkstra. Returns *(node_ids, total_distance_m)*.
 
-        ``total_distance_cm`` is the **true metric distance** (unweighted
+        ``total_distance_m`` is the **true metric distance** (unweighted
         edge lengths summed along the chosen path), not the cost-adjusted
         Dijkstra weight — so walking-time estimates stay correct regardless
         of mode penalties.
@@ -389,14 +414,14 @@ class OsmGraphService:
 
         # True metric distance along the chosen path (mode-independent),
         # so walk-time estimates are always accurate.
-        total_cm = 0.0
+        total_m = 0.0
         for a, b in zip(path, path[1:]):
             for nb, ed, _c, _ac in self._adj.get(a, []):
                 if nb == b:
-                    total_cm += ed
+                    total_m += ed
                     break
 
-        return path, total_cm
+        return path, total_m
 
     def path_to_coords(self, path: list[str]) -> list[tuple[float, float, float]]:
         """Convert a list of node ids to scene coordinates."""
@@ -415,9 +440,8 @@ class OsmGraphService:
             out.append(cls or "residential")
         return out
 
-    def estimate_walk_time(self, distance_cm: float) -> float:
+    def estimate_walk_time(self, distance_m: float) -> float:
         """Return estimated walk time in seconds."""
-        distance_m = distance_cm / 100.0
         return distance_m / self.DEFAULT_WALK_SPEED_M_PER_S
 
     # ------------------------------------------------------------------

@@ -9,10 +9,44 @@ from .cms_api.catalog import CatalogEntry, pick_display_name
 
 _SOURCE = "cms:event_scene"
 _REGISTRY_FILENAME = "event_scene_layers.json"
-_BIND_RETRY_FRAMES = 90
+ENV_EVENT_SCENE_LAYERS_ENABLED = "EVENT_SCENE_LAYERS_ENABLED"
+_ENV_FALSE = frozenset({"0", "false", "no", "off"})
 _last_active_keys: Set[str] = set()
 _logged_missing_assets: Set[str] = set()
-_bind_task = None
+_logged_env_disabled = False
+
+
+def event_scene_layers_env_enabled() -> bool:
+    """``.env`` ``EVENT_SCENE_LAYERS_ENABLED``. Missing / empty / 1 → mount. ``0`` / false → skip.
+
+    Production omits the key so packs always show. A commented ``.env`` line does not
+    inherit a leftover Windows/shell value when the file exists.
+    """
+    from .cms_api.settings import repo_dotenv_assignment
+
+    assigned = repo_dotenv_assignment(ENV_EVENT_SCENE_LAYERS_ENABLED)
+    if assigned is None:
+        raw = str(os.getenv(ENV_EVENT_SCENE_LAYERS_ENABLED) or "").strip()
+    else:
+        raw = str(assigned or "").strip()
+    if not raw:
+        return True
+    return raw.lower() not in _ENV_FALSE
+
+
+def _registry_layer_enabled(cfg: Dict[str, Any]) -> bool:
+    """JSON ``enabled: false`` is a committed disconnect. Env ``0`` is a local vGPU skip."""
+    global _logged_env_disabled
+    if cfg.get("enabled") is False:
+        return False
+    if event_scene_layers_env_enabled():
+        return True
+    if not _logged_env_disabled:
+        _logged_env_disabled = True
+        print(
+            "[cms:event_scene] EVENT_SCENE_LAYERS_ENABLED=0 — skipping Nucleus event packs"
+        )
+    return False
 
 
 def _find_data_dir() -> Optional[str]:
@@ -82,6 +116,8 @@ def resolve_active_layer_keys(
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
             continue
+        if not _registry_layer_enabled(cfg):
+            continue
         ids = cfg.get("matchEventIds")
         if isinstance(ids, list) and event_id in {str(x).strip() for x in ids if str(x).strip()}:
             active.add(str(key))
@@ -111,14 +147,7 @@ def _resolve_data_asset(rel_path: str, data_dir: Optional[str] = None) -> Option
 
 def _payload_prim_paths(cfg: Dict[str, Any]) -> List[str]:
     primary = str(cfg.get("payloadPrimPath") or "/").strip() or "/"
-    paths = [primary]
-    extra = cfg.get("extraPayloadPrimPaths")
-    if isinstance(extra, list):
-        for raw in extra:
-            token = str(raw or "").strip()
-            if token and token not in paths:
-                paths.append(token)
-    return paths
+    return [primary]
 
 
 def _iter_existing_payloads(prim) -> List[Any]:
@@ -139,17 +168,23 @@ def _iter_existing_payloads(prim) -> List[Any]:
     return []
 
 
+def _payload_file_key(asset_path: str) -> Tuple[str, str]:
+    """Parent folder + filename. Same USD name in a sibling events/ folder is a different pack."""
+    norm = str(asset_path or "").replace("\\", "/").rstrip("/")
+    return (os.path.basename(os.path.dirname(norm)).lower(), os.path.basename(norm).lower())
+
+
 def _replace_stale_payloads(prim, asset_path: str, wanted_prims: List[str]) -> bool:
-    """Drop leftover event-pack arcs (old show file / ComposerSequences)."""
+    """Drop leftover event-pack arcs (old folder or extra prims such as ComposerSequences)."""
     from pxr import Sdf
 
-    want_name = os.path.basename(asset_path.replace("\\", "/")).lower()
-    wanted = {(want_name, str(Sdf.Path(p))) for p in wanted_prims}
+    want_file = _payload_file_key(asset_path)
+    wanted = {(want_file, str(Sdf.Path(p))) for p in wanted_prims}
     removed = False
     for item in list(_iter_existing_payloads(prim)):
         asset = str(getattr(item, "assetPath", "") or "").replace("\\", "/")
         path = str(getattr(item, "primPath", "") or "")
-        key = (os.path.basename(asset).lower(), path)
+        key = (_payload_file_key(asset), path)
         if key in wanted:
             continue
         try:
@@ -167,12 +202,12 @@ def _replace_stale_payloads(prim, asset_path: str, wanted_prims: List[str]) -> b
 def _has_payload(prim, asset_path: str, prim_path: str) -> bool:
     from pxr import Sdf
 
-    want_name = os.path.basename(asset_path.replace("\\", "/")).lower()
+    want_file = _payload_file_key(asset_path)
     want_prim = str(Sdf.Path(prim_path))
     for item in _iter_existing_payloads(prim):
         asset = str(getattr(item, "assetPath", "") or "").replace("\\", "/")
         path = str(getattr(item, "primPath", "") or "")
-        if os.path.basename(asset).lower() == want_name and path == want_prim:
+        if _payload_file_key(asset) == want_file and path == want_prim:
             return True
     return False
 
@@ -186,8 +221,12 @@ def ensure_event_scene_payloads(
     *,
     registry: Optional[Dict[str, Any]] = None,
     data_dir: Optional[str] = None,
+    only_keys: Optional[Set[str]] = None,
 ) -> bool:
     """Mount optional event payloads when pulled Nucleus files exist locally.
+
+    When ``only_keys`` is set, only those registry layers are mounted
+    (active CMS match). Inactive layers keep the empty Git shell.
 
     Returns True if at least one new payload arc was added.
     """
@@ -217,6 +256,10 @@ def ensure_event_scene_payloads(
 
     for key, cfg in layers.items():
         if not isinstance(cfg, dict):
+            continue
+        if not _registry_layer_enabled(cfg):
+            continue
+        if only_keys is not None and str(key) not in only_keys:
             continue
         payload_asset = cfg.get("payloadAsset")
         if not isinstance(payload_asset, str) or not payload_asset.strip():
@@ -276,140 +319,6 @@ def _set_prim_active(prim_path: str, *, visible: bool) -> None:
         unload_prim(path, Priority.LOW, source=_SOURCE)
 
 
-def _bind_baked_skel_animations(stage, mount_path: str) -> bool:
-    """Point horse/rider skeletons at Composer-baked SkelAnimation prims.
-
-    Wait until baked clips and skeletons have both composed. Extra unmatched
-    ``*BakedAnimation`` prims are skipped so bind can finish.
-    """
-    from pxr import Usd, UsdSkel
-    from younite.payload_orchestrator_core_extension import Priority, load_prim, show
-
-    mount = stage.GetPrimAtPath(mount_path)
-    if not mount or not mount.IsValid():
-        return False
-
-    baked: Dict[str, Any] = {}
-    skeletons: List[Any] = []
-    already = 0
-    for prim in Usd.PrimRange(mount):
-        type_name = prim.GetTypeName()
-        name = prim.GetName()
-        if type_name == "SkelAnimation" and name.endswith("BakedAnimation"):
-            baked[name] = prim.GetPath()
-        elif type_name == "Skeleton":
-            skeletons.append(prim)
-            rel = prim.GetRelationship("skel:animationSource")
-            if rel and rel.IsValid() and rel.GetTargets():
-                already += 1
-
-    if skeletons and already == len(skeletons) and not baked:
-        print(
-            f"[cms:event_scene] skeletons already bound on {mount_path} ({already})"
-        )
-        return True
-
-    if not baked or not skeletons:
-        return False
-
-    session = stage.GetSessionLayer()
-    if session is None:
-        return False
-
-    bound = 0
-    unmatched: List[str] = []
-    with Usd.EditContext(stage, session):
-        for anim_name, anim_path in baked.items():
-            needle = (
-                anim_name[: -len("_BakedAnimation")]
-                if anim_name.endswith("_BakedAnimation")
-                else anim_name
-            )
-            target = None
-            for skel in skeletons:
-                path_str = str(skel.GetPath())
-                if needle and f"/{needle}/" in path_str:
-                    target = skel
-                    break
-            if target is None:
-                unmatched.append(anim_name)
-                continue
-            rel = target.GetRelationship("skel:animationSource")
-            if not rel or not rel.IsValid():
-                rel = UsdSkel.Skeleton(target).GetAnimationSourceRel()
-            rel.SetTargets([anim_path])
-            bound += 1
-            try:
-                load_prim(str(anim_path), Priority.HIGH, source=_SOURCE)
-                show(str(anim_path), Priority.HIGH, source=_SOURCE)
-            except Exception:
-                pass
-    if bound:
-        print(f"[cms:event_scene] bound {bound} baked SkelAnimation(s) on {mount_path}")
-        if unmatched:
-            print(
-                f"[cms:event_scene] skipped unmatched baked clip(s): {', '.join(unmatched)}"
-            )
-    return bound > 0
-
-
-def _cancel_bind_task() -> None:
-    global _bind_task
-    task = _bind_task
-    _bind_task = None
-    if task is None:
-        return
-    try:
-        task.cancel()
-    except Exception:
-        pass
-
-
-def _schedule_baked_skel_bind(mount_paths: List[str]) -> None:
-    global _bind_task
-    _cancel_bind_task()
-
-    async def _retry() -> None:
-        import omni.kit.app
-        import omni.usd
-
-        app = omni.kit.app.get_app()
-        for _attempt in range(_BIND_RETRY_FRAMES):
-            await app.next_update_async()
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                continue
-            ok = True
-            for path in mount_paths:
-                if not _bind_baked_skel_animations(stage, path):
-                    ok = False
-            if ok:
-                return
-        print(f"[cms:event_scene] baked SkelAnimation bind timed out on {mount_paths}")
-
-    def _start_bind_task() -> None:
-        global _bind_task
-        try:
-            import asyncio
-
-            _bind_task = asyncio.ensure_future(_retry())
-        except Exception as exc:
-            print(f"[cms:event_scene] could not schedule skel bind: {exc}")
-
-    try:
-        import asyncio
-
-        asyncio.get_running_loop()
-        _start_bind_task()
-    except RuntimeError:
-        try:
-            import asyncio
-
-            asyncio.get_event_loop().call_soon_threadsafe(_start_bind_task)
-        except Exception as exc:
-            print(f"[cms:event_scene] could not schedule skel bind: {exc}")
-
-
 def _active_clip_layer(
     layers: Dict[str, Any],
     active_keys: Set[str],
@@ -452,17 +361,25 @@ def sync_event_scene_layers(
     except Exception:
         return
 
-    extras_added = False
-    try:
-        extras_added = bool(ensure_event_scene_payloads(stage, registry=reg))
-    except Exception as exc:
-        print(f"[cms:event_scene] optional payload mount skipped: {exc}")
-
     cat = list(catalog or [])
     active_keys = resolve_active_layer_keys(selected_event_id, cat, reg)
 
+    extras_added = False
+    try:
+        extras_added = bool(
+            ensure_event_scene_payloads(stage, registry=reg, only_keys=active_keys)
+        )
+    except Exception as exc:
+        print(f"[cms:event_scene] optional payload mount skipped: {exc}")
+
     if not force and active_keys == _last_active_keys and not extras_added:
         return
+
+    clip = _active_clip_layer(layers, active_keys, _find_data_dir())
+    if not clip:
+        from .event_clip_player import stop_event_clip
+
+        stop_event_clip()
 
     toggled: List[str] = []
     visible_mounts: List[str] = []
@@ -481,17 +398,25 @@ def sync_event_scene_layers(
             if not prim or not prim.IsValid():
                 print(f"[cms:event_scene] skip missing prim {path} (layer={key})")
                 continue
-            _set_prim_active(path, visible=visible)
-            toggled.append(f"{key}:{'on' if visible else 'off'}@{path}")
             if visible:
+                already = str(key) in _last_active_keys and bool(
+                    _iter_existing_payloads(prim)
+                )
+                if not already:
+                    _set_prim_active(path, visible=True)
+                    toggled.append(f"{key}:on@{path}")
                 visible_mounts.append(path)
+                continue
+            if not _iter_existing_payloads(prim):
+                continue
+            _set_prim_active(path, visible=False)
+            toggled.append(f"{key}:off@{path}")
 
     _last_active_keys = set(active_keys)
     if toggled:
         label = str(selected_event_id or "(none)")
         print(f"[cms:event_scene] synced event={label} — {', '.join(toggled)}")
 
-    clip = _active_clip_layer(layers, active_keys, _find_data_dir())
     if clip:
         from .event_clip_player import prepare_event_clip
 
@@ -501,15 +426,12 @@ def sync_event_scene_layers(
                 asset_path=asset_path,
                 mount_paths=visible_mounts,
                 payload_prim_paths=_payload_prim_paths(cfg),
+                clip_start=cfg.get("clipStartTimeCode"),
+                clip_end=cfg.get("clipEndTimeCode"),
+                clip_tps=cfg.get("clipTimeCodesPerSecond"),
             )
         except Exception as exc:
             print(f"[cms:event_scene] local clip prepare failed: {exc}")
-        _schedule_baked_skel_bind(visible_mounts)
-    else:
-        from .event_clip_player import stop_event_clip
-
-        _cancel_bind_task()
-        stop_event_clip()
 
 
 def event_scene_bootstrap_pending(
@@ -566,10 +488,10 @@ def event_scene_bootstrap_pending(
 
 def reset_event_scene_layer_cache() -> None:
     """Clear last-sync cache (stage reload)."""
-    global _last_active_keys, _logged_missing_assets
+    global _last_active_keys, _logged_missing_assets, _logged_env_disabled
     _last_active_keys = set()
     _logged_missing_assets = set()
-    _cancel_bind_task()
+    _logged_env_disabled = False
     from .event_clip_player import stop_event_clip
 
     stop_event_clip()

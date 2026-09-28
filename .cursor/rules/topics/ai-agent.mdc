@@ -1,5 +1,5 @@
 ---
-description: AI Agent — external API chat for avatar NPCs, per-avatar sessions, ai.agent.* events, .env credentials.
+description: AI Agent — external API chat for avatar NPCs, per-avatar sessions, ai.agent.* events, .env credentials. Search house chat is always Saga; local placeholder if Saga has no CMS icon.
 status: stable
 ---
 
@@ -15,20 +15,27 @@ External API-backed AI chat for NPC avatars. Kit handles the API connection; the
 - Kit owns the API connection; web sends/receives `ai.agent.*` over the livestream bridge. One session per `avatarId`.
 - Credentials live in repo-root `.env` — never hardcode. Hide/show NPC prims via payload orchestrator (`avatarPrim.hide` / `show`) **only when `chatOpenSource === 'npc'`** (chat). Immersive overlay NPC hide is `cmsIcons.hideOthers` / `restore` → `NpcImmersiveVisibility` in `interactions_extension` — not this extension.
 - `chatEnabled: false` (Oliv, Vera) never opens chat. TTS language follows `ai.agent.response.language`.
-- HTTP `POST /chat` sends `app_language` (`en`/`sv`). Web↔Kit events keep `language` (`ai.agent.request`, `ai.agent.setLanguage`, TTS on `ai.agent.response`).
-- `switch_language` UI: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
+- HTTP `POST /chat` sends `app_language` (`en`/`sv`) and this turn's settings snapshot (`persona_id`, `envVolume`, `textSizePct`, `cameraHeight`, `timeOfDayMinutes`, `peopleVisible`, `selected_event_id`, `events`). When the player prim's pose is known, the body also includes `player.position` as stage XYZ `[x, y, z]` (same space as CMS `placement.position`, 3 decimal places) and `player.rotation` as `[0, yaw, 0]` degrees, where `yaw` is the horizontal camera look on XZ (pitch omitted). Either field is omitted when unknown; omit `player` when both are unknown. Kit does not keep those settings between turns. Web↔Kit events keep `language` (`ai.agent.request`, `ai.agent.setLanguage`, TTS on `ai.agent.response`). The snapshot rides on `appContext`.
+- When `ai.agent.response` includes `actions`, that list wins over `proposedAction`. `propose_setting_change` applies only after the button press (then a receipt on that button). `show_setting_control` mounts the existing control in the bubble at the full text width (the 230px quick-settings track cap stays outside chat). Chat `LanguageDropdown` uses Settings colors; opening the list scrolls the message pane so the options clear the composer. `propose_find` opens the seat, toilet, or quiet card and closes chat. A seat payload with `section`, `row`, and `seat` fills Find my seat; `mode` `walk` / `wheelchair` selects that tab first. Toilet filters are ignored. `switch_language` remains only when `actions` is absent: picker vs Yes/No depends on `action_payload`; do not invent extra success copy.
+- CMS greeting and suggested prompts stay as locale maps on `welcomeAvatarChatConfig`. While that avatar's chat is open, a language change copies the live maps onto `avatarChatConfig`. The overlay resolves labels with the current UI language. Closing the chat is not required.
+- Search / house chat is always Saga (`avatar_saga`), even when Saga is absent from CMS avatar data. Portrait is Saga's CMS `iconUrl`, or `search_chat_placeholder.svg` when Saga is missing or has no icon. Another avatar's icon is never used on the search card or in chat opened from Open Chat. NPC-click chat uses that avatar's own CMS icon only.
 
 ## Key files
 - `younite.ai_agent_extension/` (`extension.py`, `agent_service.py`)
-- `AvatarChatOverlay.tsx`, `ChatContext.tsx`, `applyCuLanguageChange.ts`
+- `AvatarChatOverlay.tsx`, `AiChatActionBlock.tsx`, `ChatContext.tsx`, `aiChatActions.ts`, `applyCuLanguageChange.ts`
+- `npcPortraitIcons.ts` (`searchChatPortraitSrc`), `icons/figma/search_chat_placeholder.svg`
 
 ## Do not
 - Call `MakeVisible` / `MakeInvisible` for avatar hide — use orchestrator helpers.
 - Handle immersive overlay NPC hide here — spatial sound / 360° use `cmsIcons.*` in `interactions_extension` (`NpcImmersiveVisibility`).
 - Hide all NPC markers when opening one avatar (`npcMarkers.hide` with that `primPath` only).
 - Treat `ai.agent.command` / `suggestion` as implemented.
+- Auto-apply `propose_setting_change`. The user presses the button first.
 - Send HTTP `language` to the agent — the spec field is `app_language` only.
+- Cache the settings snapshot on Kit between turns. Copy `appContext` from the request that just arrived.
 - Rename web↔Kit `language` to `app_language` — that is our event contract, not the HTTP body.
+- Show another avatar's CMS icon on the search house chat when Saga is missing.
+- Make the NPC `{anchor}/Collider` visible when restoring the avatar. Chat show skips that cube and re-applies session-layer invisible. Stripping dangling visibility overs must skip `Collider` too.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -54,9 +61,9 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 
 | Event | Direction | Payload | Description |
 |-------|-----------|---------|-------------|
-| `ai.agent.request` | Web → Kit | `{ text, avatarId, [language], [quickActionId] }` | User sends a message. Optional `language` (`en`/`sv`) is the UI locale; Kit maps it to HTTP `app_language`. |
+| `ai.agent.request` | Web → Kit | `{ text, avatarId, [language], [quickActionId], appContext }` | User sends a message. Optional `language` (`en`/`sv`) is the UI locale; Kit maps it to HTTP `app_language`. `appContext` is the current settings snapshot (exact HTTP field names) and is not stored. |
 | `ai.agent.typing` | Kit → Web | `{ avatarId, sessionId }` | API call started, show typing indicator |
-| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [proposedAction, actionPayload, meta] }` | Successful API response — `language` is the reply language for TTS (API `response_language` when present, else request language). When `proposedAction` is `"switch_language"`, see § `switch_language` below (picker vs confirm depends on `action_payload`) |
+| `ai.agent.response` | Kit → Web | `{ avatarId, sessionId, text, language, results[], [actions], [proposedAction, actionPayload, meta] }` | Successful API response — `language` is the reply language for TTS. `actions` (Saga) wins when present, including `[]`. Otherwise `proposedAction: switch_language` uses the picker/confirm below. |
 | `ai.agent.error` | Kit → Web | `{ avatarId, sessionId, text, errorType }` | API call failed |
 | `ai.agent.done` | Kit → Web | `{ avatarId, sessionId }` | Request complete (always sent, after response or error) |
 
@@ -65,13 +72,21 @@ All events use Events 2.0 (`carb.eventdispatcher`). Outbound events are register
 | `npcMarkers.hide` | Web → Kit | `{ primPath? }` | Hide Kit 3D pyramid — per-prim when `primPath` set; all NPC markers when omitted |
 | `npcMarkers.show` | Web → Kit | `{ primPath? }` | Restore Kit 3D pyramid(s) — same semantics as hide |
 
+### Saga `actions`
+
+Parsed in `models.py` (`parse_chat_actions`) and again in `aiChatActions.ts`. `meta.response_limit_mode == upstream_failure` forces `actions: []`. After the CMS catalog is loaded, `selected_event_id` is sent as `null` when nothing valid is selected.
+
+- `propose_setting_change` — one button. Disabled when `from` no longer matches the live value, when `to` is not a legal value, or when a later message proposes or shows the same setting. Click calls the existing setter (`applyPeopleVisible` for the crowd, eye-height conversion for `cameraHeight`). The button then shows the receipt with `aria-pressed`.
+- `show_setting_control` — the same slider, dropdown, or crowd switch inside the bubble, spanning the bubble text width. Quick settings still hides the crowd row and keeps the 230px track.
+- `propose_find` — `seat`, `toilet` → restroom card, `quietArea` → quiet card, via `handleSearchChipNavigate`, then close chat. Seat `section`, `row`, and `seat` fill the card (`seatFindPrefillFromPayload`). `mode` `walk` or `walking` selects walking; `wheelchair` selects that tab. The route still starts when the user presses Get directions. Toilet filters stay ignored.
+
 ### `switch_language` proposed action
 
 When the API returns `proposed_action: "switch_language"`, Kit forwards `proposedAction` + `actionPayload` on `ai.agent.response`. The web frontend always shows the API `response_text` verbatim in the assistant bubble (with Listen). The interactive follow-up depends on `action_payload` (parsed by `parseLanguageSwitchPayload()` in `applyCuLanguageChange.ts`):
 
 #### Picker mode — no `action_payload`, or missing/empty `from` / `to`
 
-1. Bubble shows API `text` plus the shared **`LanguageDropdown`** (`variant="chat"`), initially reflecting the **current UI language**.
+1. Bubble shows API `text` plus the shared **`LanguageDropdown`** (`variant="chat"`), initially reflecting the **current UI language**. The closed and open control use the bubble text width and Settings option colors. Opening the list scrolls `.avatar-chat-messages` so the options sit above the composer.
 2. When the user picks a **different** language: **`applyCuLanguageChange`** runs immediately (no Yes/No). Dropdown is dismissed.
 3. Saga **greeting + preset quick actions** refresh in place via `ChatContext` (same `welcomeAvatarChatConfig` sync as Settings language change).
 
@@ -90,7 +105,7 @@ When the API returns `proposed_action: "switch_language"`, Kit forwards `propose
 
 ## NPC avatar visibility (chat only)
 
-When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its click indicators are hidden so the frontend can display a static avatar image in the chat overlay instead. **Oliv** and **Vera** (`chatEnabled: false`) do not open chat from click/bubble — only **Saga** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. Everything is shown again when the chat closes. This does **not** apply when the chat is opened from the search view.
+When the chat is opened by clicking an NPC avatar or its speech bubble (`chatOpenSource === 'npc'`), the 3D avatar prim and its click indicators are hidden so the frontend can display a static avatar image in the chat overlay instead. **Oliv** and **Vera** (`chatEnabled: false`) do not open chat from click/bubble — only **Saga** (and future chat-enabled NPCs) hit this path today; see `interactions-avatars.mdc` / `avatar-oliv-asset.mdc`. The mesh is shown again when the chat closes. The `{anchor}/Collider` pick cube stays invisible. If the open NPC disappears because the CMS event changed, release the hide immediately (do not wait for close). A show must also drop root-layer visibility overs when the session prim is already gone, or the next event that spawns that path stays invisible. Hide is a desired state (one hide, one show), not a stack. This does **not** apply when the chat is opened from the search view.
 
 **Spatial sound and 360° overlays** hide peer CMS icons, coins, and all NPC meshes via `cmsIcons.hideOthers` / `restore` (`NpcImmersiveVisibility` in `interactions_extension`) — do not route those through `avatarPrim.*` here.
 
@@ -133,9 +148,12 @@ When the WebRTC client disconnects (`omni.kit.livestream@disconnected`), a confi
 
 Thin `omni.ext.IExt` subclass. Subscribes to `ai.agent.request`, `avatarPrim.hide` / `avatarPrim.show`, `ui.ready`, and `omni.kit.livestream@connected` / `@disconnected` via Events 2.0. Delegates chat requests to `AgentService.process_request()`, avatar visibility to the payload orchestrator, and WebRTC connection state to the session grace timer. On `ui.ready`, restores any hidden avatar (handles browser refresh). On shutdown, any hidden avatar is automatically shown again.
 
-#### Player geolocation enrichment
+#### Player location enrichment
 
-On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 position (main thread — safe for USD queries) via `PlayerLocationService.get_player_geo_position()`. The lat/lon values (rounded to 6 decimal places, ~11 cm precision) are logged to the Kit terminal and passed through `AgentService` → `APIClient` into the HTTP payload as `latitude` / `longitude` fields. When the geo service or player position is unavailable, the fields are simply omitted from the payload.
+On each `ai.agent.request`, `_on_request()` resolves the player on the main thread (safe for USD queries):
+
+- WGS84 via `PlayerLocationService.get_player_geo_position()`. Lat/lon (rounded to 6 decimal places, ~11 cm) go on the HTTP body as `latitude` / `longitude`. Omitted when the geo service or player position is unavailable.
+- Stage pose under HTTP `player`. `position` is `get_player_world_position()` (composed world translation, same space as CMS `placement.position`), rounded to 3 decimal places. `rotation` is `[0, yaw, 0]`: `yaw` is the world horizontal look in degrees (`atan2` of the composed camera-on-body forward, −180..180, 3 decimal places). Pitch and roll are 0. The look yaw is `camRotY` on the camera child; body Euler is usually identity and is only composed in. Omit `rotation` when the horizontal forward is degenerate, and omit `player` when both position and rotation are unknown. Height from the geo tuple is not sent.
 
 ### `agent_service.py` — Orchestrator
 
@@ -150,8 +168,9 @@ On each `ai.agent.request`, `_on_request()` resolves the player's current WGS84 
 
 - Endpoint, credentials, timeout configured via environment variables
 - Optional HTTP Basic Auth when `AI_AGENT_USERNAME` and `AI_AGENT_PASSWORD` are both set
-- Sends `{"prompt": "...", "session_id": "...", "app_language": "en"|"sv"}`. OpenAPI required field is `session_id`; `app_language` is the frontend-selected UI language. Do not also send `language`.
+- Sends `{"prompt", "session_id", "app_language"}` plus this turn's settings from `appContext` (`persona_id`, `envVolume`, `textSizePct`, `cameraHeight` in displayed metres, `timeOfDayMinutes`, `peopleVisible`, `selected_event_id`, `events`). Field names are exact. Omit a field when its value is unknown (catalog not ready → omit `events` and `selected_event_id`; empty enabled catalog → `events: []`). Do not also send `language`. Do not keep the snapshot for the next turn.
 - Optionally includes `latitude` and `longitude` (WGS84, 6 decimal places) when the player's geo position is available — resolved in `extension.py` via `PlayerLocationService.get_player_geo_position()`
+- Optionally includes `player: { position: [x, y, z], rotation: [0, yaw, 0] }` (stage metres; `yaw` is horizontal camera look in degrees, 3 decimal places). Omit a missing field. Omit `player` when both are unknown. Do not replace this with lat/lon. Do not send pitch.
 - `close_session(session_id)` sends `{"action": "close_session", "session_id": "..."}` (best-effort, errors swallowed)
 - Raises `APIError(message, error_type, cause)` for all failure modes
 - `error_type` values: `offline`, `http_error`, `connection_error`, `timeout`, `parse_error`
@@ -207,7 +226,7 @@ Health: `{base}/health`. OpenAPI: `{base}/openapi.json`. No credentials required
 - `chatOpenSource` state tracks whether chat was opened from NPC interaction (`'npc'`) or search view (`'search'`)
 - Registers a child handler on `combinedHandleCustomEvent` to listen for `ai.agent.*` events
 - Passes `messages` and `typing` props to `AvatarChatOverlay`
-- `onSend` / `onQuickAction` call `sendCustomMessage('ai.agent.request', { text, avatarId })`
+- `onSend` / `onQuickAction` call `sendCustomMessage('ai.agent.request', { text, avatarId, language, appContext })`
 - `InteractionBoxesOverlay` hides `interactivePointer` when `avatarChatOpen` (see `ChatContext` for Kit pyramid per-prim hide)
 - Passes `showCharacterBackground={chatOpenSource === 'npc'}` to `AvatarChatOverlay` to show the full-body character image behind the chat
 - When chat opens from search view, `CUControls` stays mounted underneath with `AvatarChatOverlay` layered on top (no unmount/remount blink)

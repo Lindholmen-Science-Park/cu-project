@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppUI, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
-import { unlockSharedAudioContext } from '../../audio/sharedAudioContext';
-import { resolveInteractionConfigString, resolveMediaUrl, resolveCmsMediaUrl } from '../../utils/cmsLocalizedString';
+import { prepareImmersivePlaybackGesture } from '../../audio/prepareImmersivePlaybackGesture';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
+import {
+    openCoinPoiFromIconConfig,
+    openSpatialSoundFromIconConfig,
+    openVideo360FromIconConfig,
+    openVideobookFromIconConfig,
+} from '../../utils/openCmsRichMedia';
 import { resolvePoiLocalizedTitle } from '../../utils/poiLocalizedTitle';
 import './IconBubbleOverlay.css';
 import type { NearestIconInfo } from '../../hooks/useControlHandlers';
@@ -102,62 +108,21 @@ const IconBubbleOverlayInner: React.FC<{ icon: NearestIconInfo }> = ({ icon }) =
 
     const handleClick = () => {
         if (cfg.mediaType === 'coinPoi') {
-            ctrl.setCoinPoiPayload({
-                poiType: String(cfg.poiType || ''),
-                xformId: String(cfg.xformId || ''),
-                coinType: String(cfg.coinType || ''),
-                primPath: cfg.primPath ? String(cfg.primPath) : undefined,
-                displayName: coinTitle || undefined,
-                labelIcon,
-                metadata: (cfg.metadata && typeof cfg.metadata === 'object')
-                    ? (cfg.metadata as Record<string, unknown>)
-                    : {},
-            });
-            ctrl.setCoinPoiOpen(true);
+            openCoinPoiFromIconConfig(ctrl, cfg, t);
             return;
         }
         if (cfg.mediaType === 'spatialSound') {
-            void unlockSharedAudioContext();
-            spatialSound.open({
-                id: String(cfg.iconId || ''),
-                iconId: String(cfg.iconId || ''),
-                title: resolveConfigLine(cfg.title),
-                soundUrl: resolveCmsMediaUrl(cfg.soundUrl),
-                soundTitle: resolveConfigLine(cfg.soundTitle),
-                captionsUrl: resolveMediaUrl(cfg.captionsUrl, i18n.language) || undefined,
-                primPath: cfg.primPath || undefined,
-            });
+            /* Pill tap is a real user gesture — unlock audio / gyro here. 3D clicks cannot. */
+            prepareImmersivePlaybackGesture();
+            openSpatialSoundFromIconConfig(spatialSound.open, cfg, i18n.language, t);
             return;
         }
         if (cfg.mediaType === 'video360') {
-            void unlockSharedAudioContext();
-            video360.open({
-                id: String(cfg.iconId || ''),
-                iconId: String(cfg.iconId || ''),
-                title: resolveConfigLine(cfg.title),
-                videoUrl: resolveCmsMediaUrl(cfg.videoUrl),
-                videoTitle: resolveConfigLine(cfg.videoTitle),
-                captionsUrl: resolveMediaUrl(cfg.captionsUrl, i18n.language) || undefined,
-                primPath: cfg.primPath || undefined,
-            });
+            prepareImmersivePlaybackGesture();
+            openVideo360FromIconConfig(video360.open, cfg, i18n.language, t);
             return;
         }
-        /* Same flow as 3D ipad click (`videobook.open`): hero splash → auto-open player with full autoplay. */
-        ctrl.setVideobookShowEntrySplash(true);
-        const chapters = Array.isArray(cfg.chapters) ? cfg.chapters : [];
-        ctrl.setVideobookEntry({
-            id: String(cfg.iconId || ''),
-            iconId: String(cfg.iconId || ''),
-            title: resolveConfigLine(cfg.title),
-            videoUrl: resolveCmsMediaUrl(cfg.videoUrl),
-            captionsUrl: resolveMediaUrl(cfg.captionsUrl, i18n.language) || undefined,
-            chapters: chapters.map((ch: { id?: string; label?: unknown; timestampSeconds?: number }) => ({
-                id: String(ch.id || ''),
-                label: resolveConfigLine(ch.label),
-                timestampSeconds: Number(ch.timestampSeconds || 0),
-            })),
-        });
-        ctrl.setVideobookOpen(true);
+        openVideobookFromIconConfig(ctrl, cfg, i18n.language, t);
     };
 
     return (

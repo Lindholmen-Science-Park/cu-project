@@ -1,4 +1,4 @@
-"""Spawn NVIDIA Isaac People USDs on this Y-up / cm stage.
+"""Spawn NVIDIA Isaac People USDs on this Y-up / metre stage.
 
 No AnimGraph, BehaviorScript, or physics. Characters are HTTP references
 from Isaac 6.0; clips can be bound later.
@@ -17,8 +17,8 @@ CHARACTERS_PATH = "/World/PeopleAgents/Characters"
 CHARACTER_PREFIX = "Character_"
 SPAWN_RADIUS_M = 4.0
 SPAWN_RING_GAP_M = 3.0
+SPAWN_CLUSTER_JITTER_M = 0.30
 SPAWN_INNER_RING_COUNT = 8
-SPAWN_CLUSTER_JITTER_CM = 30.0
 
 
 def _ring_slots(ring_index: int) -> int:
@@ -64,12 +64,8 @@ def _stage():
 
 
 def units_resolve_scale(stage) -> float:
-    from pxr import UsdGeom
-
-    meters_per_unit = UsdGeom.GetStageMetersPerUnit(stage)
-    if not meters_per_unit or meters_per_unit <= 0:
-        return 1.0
-    return 1.0 / meters_per_unit
+    """Avatar spawn scale. Metre-native assets use identity."""
+    return 1.0
 
 
 def navmesh_handle():
@@ -241,7 +237,7 @@ def spawn_visual_agents(
     if count <= 0:
         return 0
     _ensure_parents(stage)
-    scale = units_resolve_scale(stage)
+    scale = 1.0
     mesh = navmesh_handle()
     max_dy = SIM_FLOOR_Y_MAX_M * scale
     max_xz = SIM_SNAP_XZ_MAX_M * scale
@@ -265,7 +261,7 @@ def spawn_visual_agents(
         prim.GetReferences().AddReference(usd_path)
 
         if origin_pt is not None and clustered:
-            jitter = 30.0
+            jitter = SPAWN_CLUSTER_JITTER_M
             pos = snap_navmesh(
                 mesh,
                 carb.Float3(
@@ -311,7 +307,7 @@ def relocate_agent(
         prim.GetReferences().ClearReferences()
         prim.GetReferences().AddReference(random.choice(ISAAC_CHARACTER_USDS))
         _uninstance_tree(prim)
-    _apply_spawn_xform(prim, translate, facing_deg, units_resolve_scale(stage))
+    _apply_spawn_xform(prim, translate, facing_deg, 1.0)
     return True
 
 

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Dict
 
-# Maximum horizontal distance (stage units = cm) from the click to the
-# nearest waypoint / named spawn magnet for an in-arena pin. Larger values
-# cover roof-centre → nearest entrance; smaller values reduce accidental
-# snaps when clicking plaza/street geometry near the arena.
-MAX_MAGNET_SNAP_XZ_CM: float = 2500.0  # 25 m
+# Maximum horizontal distance (metres) from the click to the nearest
+# waypoint / named spawn magnet for an in-arena pin. Larger values cover
+# roof-centre → nearest entrance; smaller values reduce accidental snaps
+# when clicking plaza/street geometry near the arena.
+MAX_MAGNET_SNAP_XZ_M: float = 25.0
 
 # Friendly display-name overrides for raw waypoints. `nav_waypoint_AB`
 # reads as "A / B" to users. Missing entries fall through to the

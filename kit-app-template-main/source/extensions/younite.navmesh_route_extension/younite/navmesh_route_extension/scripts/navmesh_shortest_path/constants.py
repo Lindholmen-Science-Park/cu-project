@@ -1,17 +1,17 @@
 """
 Tunables for NavMesh path visualization, route-end flag, smoothing, and straightening.
 
-Stage units are centimeters unless noted otherwise.
+Stage units are metres (`main_scene` metersPerUnit = 1).
 """
 
 # Path curve / waypoint group defaults (legacy API compat)
 PATH_PRIM = "/World/ShortestPathCurve"
-CURVE_WIDTH = 10.0
+CURVE_WIDTH = 0.10
 
 # Sphere waypoint visualization
-SPHERE_RADIUS = 8.0
-SPHERE_SPACING = 200.0
-SPHERE_Y_OFFSET = 30.0
+SPHERE_RADIUS = 0.08
+SPHERE_SPACING = 2.0
+SPHERE_Y_OFFSET = 0.30
 SPHERE_COLOR = (0.15, 0.95, 0.1)
 SPHERE_EMISSIVE_INTENSITY = 4.0
 
@@ -34,11 +34,11 @@ PING_MID_R0 = 0.70
 PING_MID_R1 = 1.00
 PING_OUTER_R0 = 1.22
 PING_OUTER_R1 = 1.50
-# Height steps (cm) above the ping origin — inner lowest, outer highest.
-PING_INNER_Y_CM = 0.0
-PING_MID_Y_CM = 12.0
-PING_OUTER_Y_CM = 26.0
-PING_RING_HEIGHT_CM = 1
+# Height steps (m) above the ping origin — inner lowest, outer highest.
+PING_INNER_Y_M = 0.0
+PING_MID_Y_M = 0.12
+PING_OUTER_Y_M = 0.26
+PING_RING_HEIGHT_M = 0.01
 # Same lime as InteractionMarkerService _GLOW_COLOR. Intensity is OmniEmissive
 # emission_intensity (self-lit; not a UsdPreviewSurface diffuse bake).
 PING_COLOR = (0.3, 1.0, 0.0)
@@ -56,12 +56,12 @@ ROUTE_END_BEACON_PRIM = "route_end_beacon"
 
 _FLAG_ASSET_PRIM = "/World"
 # Scaled visual height (uniform scale = TARGET / native bbox Y). Do not increase this to “raise” the flag.
-FLAG_ROUTE_END_TARGET_HEIGHT_CM = 100.0
-# World-space: top of flag ≈ anchor.y + this (cm). Base Y = anchor.y + TOP − TARGET (asset origin at base).
-FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_CM = 200.0
+FLAG_ROUTE_END_TARGET_HEIGHT_M = 1.0
+# World-space: top of flag ≈ anchor.y + this (m). Base Y = anchor.y + TOP − TARGET (asset origin at base).
+FLAG_ROUTE_END_TOP_ABOVE_ANCHOR_M = 2.0
 FLAG_ROUTE_END_ROT_X_DEG = 0.0
 FLAG_ROUTE_END_YAW_OFFSET_DEG = 180.0
-FLAG_ROUTE_END_OFFSET_CM = 35.0
+FLAG_ROUTE_END_OFFSET_M = 0.35
 
 ROUTE_FLAG_FILENAMES = ("flag.usd", "flag.usdc")
 
@@ -73,10 +73,10 @@ PATH_SMOOTH_MIN_POINTS = 4
 # NavMesh-validated straightening
 STRAIGHTEN_LENGTH_RATIO = 1.10
 STRAIGHTEN_TIME_BUDGET_SEC = 0.15
-PATHFIND_FAST_REJECT_XZ_CM = 400.0
+PATHFIND_FAST_REJECT_XZ_M = 4.0
 # Casual point-and-click: hit must lie on walkable NavMesh within this 3D
-# distance (cm). Rejects wall/counter collider hits whose closest walkable
+# distance (metres). Rejects wall/counter collider hits whose closest walkable
 # point is on the floor below (same XZ, large Y delta). Keep aligned with
-# route_composer ``NAVMESH_TOLERANCE_CM``.
-PATHFIND_CLICK_ON_MESH_CM = 50.0
-STRAIGHTEN_SNAP_TOLERANCE_CM = 50.0
+# route_composer ``NAVMESH_TOLERANCE_M``.
+PATHFIND_CLICK_ON_MESH_M = 0.50
+STRAIGHTEN_SNAP_TOLERANCE_M = 0.50

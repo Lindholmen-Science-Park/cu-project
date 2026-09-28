@@ -11,7 +11,7 @@ Parent: `interactions.mdc`. Coin spin (no pyramid): `poi-coins.mdc`.
 - Speech-bubble projectables anchor at Collider **top**; proximity still uses the prim root.
 - Kit pyramids live on the session layer (`InteractionMarkerService`). Coins use mode `"coin"` (spin only).
 - Icon/coin bob-spin session writes run only within **50 m** XZ of the player (`_ANIMATE_MAX_M`). Far markers stay at last pose. NPC pyramids always animate (few).
-- `npcMarkers.hide` / `show` — omitted `primPath` = all markers.
+- `npcMarkers.hide` / `show` — omitted `primPath` = all markers. Global show still skips anchors the player is standing inside (`proximity-near-cull.mdc`).
 
 ## Key files
 - `interaction_marker_service.py`, `InteractionBoxesOverlay.tsx`
@@ -19,6 +19,7 @@ Parent: `interactions.mdc`. Coin spin (no pyramid): `poi-coins.mdc`.
 ## Do not
 - Use Collider-top for proximity distance, or add pyramids on coin POIs.
 - Re-resolve icon marker world frame every tick — CMS placements are static; session spin/bob already dirties Hydra.
+- Call global `marker.show()` from a near-hidden click. That brings the pyramids back while the pill is the only opener (`proximity-near-cull.mdc`).
 
 ## Appendix — skip unless debugging this subsystem
 

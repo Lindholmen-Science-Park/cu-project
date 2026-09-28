@@ -11,7 +11,7 @@ from .corridor_graph_constants import Point
 from .graph_estimate_context import GraphEstimateContext, prepare_graph_context
 
 
-def _chain_length_cm(chain: List[Point]) -> float:
+def _chain_length_m(chain: List[Point]) -> float:
     total = 0.0
     for i in range(len(chain) - 1):
         total += dist_xz(chain[i], chain[i + 1])
@@ -61,10 +61,10 @@ def estimate_navigation_graph_route(
         if not vias:
             return None
         chain = [player_pos] + list(vias)
-        total_cm = _chain_length_cm(chain)
-        if total_cm <= 0.0:
-            total_cm = dist_xz(player_pos, dest_pos)
-        meters = total_cm / 100.0
+        total_m = _chain_length_m(chain)
+        if total_m <= 0.0:
+            total_m = dist_xz(player_pos, dest_pos)
+        meters = total_m
         seconds = meters / max(speed_m_per_s, 0.1)
         return {
             "distanceMetersGraph": round(meters, 1),
@@ -73,7 +73,7 @@ def estimate_navigation_graph_route(
             "corridorZone": "navigation_graph",
             "estimateSource": "navigation_graph",
             "graphViaShortcutHint": False,
-            "graphLiftHopCm": 0.0,
+            "graphLiftHopM": 0.0,
         }
     except Exception:
         return None
@@ -143,7 +143,7 @@ def estimate_graph_to_seat(
     )
 
 
-def estimate_graph_walk_leg_cm(
+def estimate_graph_walk_leg_m(
     ctx: GraphEstimateContext,
     a: Point,
     b: Point,
@@ -156,7 +156,7 @@ def estimate_graph_walk_leg_cm(
     return dist_xz(a, b)
 
 
-def estimate_graph_corridor_chain_cm(
+def estimate_graph_corridor_chain_m(
     ctx: GraphEstimateContext,
     chain: List[Point],
     *,
@@ -166,7 +166,7 @@ def estimate_graph_corridor_chain_cm(
         return 0.0
     total = 0.0
     for i in range(len(chain) - 1):
-        total += estimate_graph_walk_leg_cm(
+        total += estimate_graph_walk_leg_m(
             ctx,
             chain[i],
             chain[i + 1],
@@ -184,7 +184,7 @@ def make_graph_walk_len_fn(
     """Return a walk-length fn for ShortcutRouter graph pre-rank."""
 
     def fn(a: Point, b: Point) -> float:
-        return estimate_graph_walk_leg_cm(
+        return estimate_graph_walk_leg_m(
             ctx,
             a,
             b,

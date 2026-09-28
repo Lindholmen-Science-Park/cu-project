@@ -7,9 +7,9 @@ import math
 from typing import Dict, List, Optional, Set, Tuple
 
 from .constants import (
-    AT_JUNCTION_RADIUS_CM,
+    AT_JUNCTION_RADIUS_M,
     MAX_AUTO_ADVANCE_HOPS,
-    NEAR_ROUTE_RADIUS_CM,
+    NEAR_ROUTE_RADIUS_M,
 )
 from .polyline_math import dedupe_polyline, projection_is_forward, xz_dist
 from .spatial_queries import closest_visible_edge_endpoints
@@ -306,7 +306,7 @@ def plan_auto_advance_polyline(
             nearest_d2 = d2
             nearest_node = nid
 
-    radius2 = AT_JUNCTION_RADIUS_CM * AT_JUNCTION_RADIUS_CM
+    radius2 = AT_JUNCTION_RADIUS_M * AT_JUNCTION_RADIUS_M
     at_junction = (
         nearest_node is not None
         and nearest_d2 <= radius2
@@ -358,7 +358,7 @@ def plan_auto_advance_polyline(
     if proj is None:
         return None
     proj_xyz, proj_dist, na, nb, _t = proj
-    if proj_dist > NEAR_ROUTE_RADIUS_CM:
+    if proj_dist > NEAR_ROUTE_RADIUS_M:
         return None
     naw = node_world_pos(na, visible_node_pos, ox, oz)
     nbw = node_world_pos(nb, visible_node_pos, ox, oz)

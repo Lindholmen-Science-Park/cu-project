@@ -74,7 +74,7 @@ Defaults in `kind_defaults.json` for `spatialSound`, `video360`, `videobook`:
 | > 20 m | Ignored |
 
 - Stop distance is clamped so `distanceMeters + ApproachService.ARRIVAL_BUFFER_METERS` (1 m) ≤ pill radius — avoids a dead zone just outside pill range.
-- Pill tap / second icon click in range opens the overlay (unchanged web path).
+- Pill tap / in-range 3D click both call `openCmsRichMedia.ts` (same overlay). Medium-range click still walk-only.
 - Per-row CMS override: `"approach": { ... }` on the placement row (`cms_normalize.py`).
 
 ### Cancellation

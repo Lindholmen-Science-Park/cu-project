@@ -49,10 +49,10 @@ function loadOmnitone(): Promise<OmnitoneApi> {
  *     1 / 2 channels         -> AudioBufferSourceNode -> destination (no spatialization)
  *
  * `setRotation(yawDeg, pitchDeg)` rotates the sound field so the listener's
- * head tracks the same drag / device-orientation deltas that are sent to Kit
- * as `touchLookDelta`. The matrix passed to Omnitone is the **world-to-listener**
- * rotation in Three.js Y-up convention, flattened **column-major** — see the
- * comment in `buildRotationMatrix3` for the gotcha.
+ * head tracks overlay look (world-grab + FOV lock) and device-orientation.
+ * The matrix passed to Omnitone is the **world-to-listener** rotation in
+ * Three.js Y-up convention, flattened **column-major** — see the comment
+ * in `buildRotationMatrix3` for the gotcha.
  */
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -299,19 +299,18 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         await loadTask;
     }, [ensureContext, ensureFoa, loadCaptions]);
 
-    const play = useCallback(async () => {
-        // Files can be large (100+ MB); if a user clicks the start button before
-        // the fetch/decode has finished, wait for the in-flight load so we don't
-        // silently no-op and leave the user staring at a stuck pause button.
-        if (loadPromiseRef.current) {
-            try { await loadPromiseRef.current; } catch { /* errors already logged in load */ }
-        }
+    const startSourceNow = useCallback(() => {
         if (destroyedRef.current) return;
         const ctx = ctxRef.current;
         const buf = bufferRef.current;
         if (!ctx || !buf) return;
-        await unlockSharedAudioContext();
-        if (destroyedRef.current) return;
+
+        // Resume without awaiting — `await resume()` yields a microtask and
+        // Safari/Chrome mobile drop user activation. `start()` while suspended
+        // is queued on the context clock and audible once resume completes.
+        if (ctx.state === 'suspended') {
+            void unlockSharedAudioContext();
+        }
 
         stopCurrentSource();
 
@@ -342,7 +341,6 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
             stopRafLoop();
         };
         src.start(0, offset);
-        // Tear down immediately if cleanup ran during the await above.
         if (destroyedRef.current) {
             try { src.onended = null; src.stop(); src.disconnect(); } catch { /* ignore */ }
             return;
@@ -353,6 +351,15 @@ export function useAmbisonicPlayer(): AmbisonicPlayerApi {
         setIsPlaying(true);
         startRafLoop();
     }, [isSpatial, stopCurrentSource, startRafLoop, stopRafLoop]);
+
+    const play = useCallback(async () => {
+        // Intro/chrome only call this once `isReady`. Transport play() may still
+        // race a reload — wait only when the buffer is not here yet.
+        if (!bufferRef.current && loadPromiseRef.current) {
+            try { await loadPromiseRef.current; } catch { /* errors already logged in load */ }
+        }
+        startSourceNow();
+    }, [startSourceNow]);
 
     const pause = useCallback(() => {
         const ctx = ctxRef.current;

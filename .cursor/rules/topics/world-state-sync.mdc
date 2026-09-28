@@ -14,6 +14,7 @@ Centralised Kit-side registry that tracks resolved world settings and pushes the
 - Kit is authoritative for world knobs. Push via `WorldStateSyncService.set` / `set_many`; web applies `worldStateSync` on connect/reconnect.
 - Never persist world truth in React `useState` or `localStorage`. CU browser prefs (`cu-ui-prefs.mdc`) are **not** world state.
 - Snapshot on `ui.ready`. One outbound event, not per-knob reconnect floods.
+- `cmsEvents: []` is the pre-fetch default. Web CMS restore waits for `cmsCatalogReady` (or a nonempty `cmsEvents` list) — empty list ≠ zero events.
 
 ## Key files
 - `world_state_sync_service.py`, `worldStateHandlers.ts`
@@ -21,6 +22,7 @@ Centralised Kit-side registry that tracks resolved world settings and pushes the
 ## Do not
 - Mirror a Kit-backed setting in a second `useState` in CU and again in dev.
 - Put theme/language/text size on this service.
+- Treat empty `cmsEvents` as “zero CMS events” for restore (`cms-content-pipeline.mdc`).
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -69,12 +71,12 @@ These services receive a `world_state` reference in their constructor and call `
 
 - **`SkyControlService`**: after successful `_apply_with_retry`, publishes **resolved** state including preset-expanded values (cloudCoverage, cumulusEnabled, fog from weather presets)
 - **`FeatureCommandsService`**: publishes `fogEnabled`/`fogIntensity`, `cameraViewType`, `movementSpeed`, `cameraHeight`, `physicsState`
-- **`CmsContentApiService`** (`younite.cms_extension`): publishes `cmsEvents`, `selectedCmsEventId` via `get_world_state_sync_service().set_many()` after catalog load / event selection
-- **`UiStageService`**: calls `push_snapshot()` after dispatching `scene.loaded` on `ui.ready`
+- **`CmsContentApiService`** (`younite.cms_extension`): publishes `cmsEvents`, `selectedCmsEventId`, `cmsCatalogReady` via `get_world_state_sync_service().set_many()` after catalog load / event selection
+- **`UiStageService`**: calls `push_snapshot()` on every `ui.ready` (before any deferred `scene.loaded`) so CMS restore can start while the overlay is up
 
 ### State keys
 
-**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (int cm eye height above player feet; default **125** = 1m70 tick, calibrated to 168 cm Saga — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents` (array of `{ id, name }` from CMS `GET /events`), `selectedCmsEventId` (nullable UUID; Quick settings event selection), `environmentalSounds` (nullable v3 LOS bed catalog from selected event — not live gains)
+**CU-facing:** `weatherPreset`, `timeOfDay` (float hours), `dayOfYear` (int 1–365), `cameraHeight` (metres above player feet; default **1.70** = the 1m70 tick — see `cu-camera-height.mdc`), `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents` (array of `{ id, name }` from CMS `GET /events`; empty `[]` is pre-fetch default), `cmsCatalogReady` (bool; true after GET `/events` finishes, including empty/fail), `selectedCmsEventId` (nullable UUID; Quick settings event selection), `environmentalSounds` (nullable v3 LOS bed catalog from selected event — not live gains)
 
 **Dev/env-facing:** `fogEnabled`, `fogIntensity`, `movementSpeed`, `cameraViewType`, `cloudCoverage`, `cumulusEnabled`, `physicsState`
 
@@ -92,7 +94,7 @@ Handles `event_type === 'worldStateSync'` in the central event handler chain. Ma
 - `dayOfYear` → `SeasonOption` via `dayOfYearToSeason()` (spring 60–151, summer 152–243, autumn 244–334, winter rest)
 - `timeOfDay` (hours) → `timeOfDayMinutes` (`Math.round(hours * 60)`)
 - `cameraViewType` → `CameraType` (`firstPerson→first_person`, `birdEye→bird_eye`)
-- Direct passthrough for: `cameraHeight`, `fogIntensity`, `cloudCoverage`, `cumulusEnabled`, `physicsState`, `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents`, `selectedCmsEventId`
+- Direct passthrough for: `cameraHeight`, `fogIntensity`, `cloudCoverage`, `cumulusEnabled`, `physicsState`, `navmeshMode`, `navmeshBaking`, `peopleVisible`, `cmsEvents`, `cmsCatalogReady`, `selectedCmsEventId`
 - `environmentalSounds` → `applyEnvironmentalSoundsCatalogFromKit` (CMS signed URLs; null/disabled when no event beds)
 
 Those handlers update **`Environment`** / **`Control`** / **`Navigation`** context
@@ -130,6 +132,6 @@ The connect-time `skyControlRequest` in `useStreamConnection.ts` was **removed**
 World state is **never** persisted in browser storage. Kit is the single source of truth. CU **browser UI** preferences (theme, language, text size, narration/audio UI) use `goteverse.cu.userPrefs.v1` via `CuUiPrefsContext` — see `cu-ui-prefs.mdc`. Those are not world state.
 ## Related
 
-- `cu-camera-height.mdc` — slider steps, Kit apply, default 125 cm
+- `cu-camera-height.mdc` — slider steps, Kit apply, default 1.70 m
 - Browser prefs (not world state): `cu-ui-prefs.mdc`
 - React providers: `react-contexts.mdc`

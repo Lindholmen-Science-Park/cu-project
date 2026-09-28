@@ -16,7 +16,7 @@ NODE_KINDS: FrozenSet[str] = frozenset(
     }
 )
 
-CONN_TYPES: FrozenSet[str] = frozenset({"walk", "stair", "transfer"})
+CONN_TYPES: FrozenSet[str] = frozenset({"walk", "stair", "transfer", "wheelchair"})
 
 CORRIDOR_KINDS: FrozenSet[str] = frozenset(
     {"main_entrance", "section_entrance", "corridor"}

@@ -18,16 +18,16 @@ from ... import usd_helpers
 _MARKER_ROOT = "/World/_InteractionMarkers"
 _MARKER_MATERIAL = f"{_MARKER_ROOT}/_MarkerMaterial"
 
-_BASE_RADIUS = 10.0
-_PYRAMID_HEIGHT = 15.0
-_HOVER_OFFSET = 30.0
-_BOB_AMPLITUDE = 4.0
+_BASE_RADIUS = 0.10
+_PYRAMID_HEIGHT = 0.15
+_HOVER_OFFSET = 0.30
+_BOB_AMPLITUDE = 0.04
 _BOB_PERIOD = 2.5
 _ROTATION_PERIOD = 4.0
 _ICON_SELF_ROTATION_PERIOD = 12.0
 _COIN_SPIN_PERIOD = 6.0  # seconds per full spin around the arrow axis
-_ICON_MARKER_ABOVE = 50.0
-_ICON_MARKER_BELOW = 20.0
+_ICON_MARKER_ABOVE = 0.50
+_ICON_MARKER_BELOW = 0.20
 # Session-layer bob/spin dirties Hydra. Skip far icons/coins (same band as
 # coin far-cull). Nearby markers keep the authored motion.
 _ANIMATE_MAX_M = 50.0
@@ -102,6 +102,20 @@ class InteractionMarkerService:
     def __init__(self):
         self._markers: dict[str, dict] = {}
         self._start_time = time.time()
+        self._keep_hidden = None
+
+    def set_keep_hidden(self, predicate) -> None:
+        """``predicate(prim_path)`` — global show must not reveal near-culled anchors."""
+        self._keep_hidden = predicate
+
+    def _stays_hidden(self, prim_path: str) -> bool:
+        guard = self._keep_hidden
+        if not callable(guard):
+            return False
+        try:
+            return bool(guard(prim_path))
+        except Exception:
+            return False
 
     # ------------------------------------------------------------------
     # Public API
@@ -356,7 +370,7 @@ class InteractionMarkerService:
     def show_for_prim(self, prim_path: str) -> None:
         """Restore the tetrahedron above a single interactive prim."""
         path = str(prim_path or "").strip()
-        if not path:
+        if not path or self._stays_hidden(path):
             return
         self._set_visibility_for_prim(path, invisible=False)
 
@@ -398,7 +412,9 @@ class InteractionMarkerService:
                 return
             session = stage.GetSessionLayer()
             with Usd.EditContext(stage, session):
-                for info in self._markers.values():
+                for prim_path, info in self._markers.items():
+                    if self._stays_hidden(prim_path):
+                        continue
                     for key in ("top_path", "bot_path"):
                         path = info.get(key)
                         if not path:
@@ -418,7 +434,7 @@ class InteractionMarkerService:
     # Per-frame animation
     # ------------------------------------------------------------------
 
-    def update(self, player_pos=None, meters_per_unit: float = 0.01) -> None:
+    def update(self, player_pos=None, meters_per_unit: float = 1.0) -> None:
         if not self._markers:
             return
         try:
@@ -429,7 +445,7 @@ class InteractionMarkerService:
             if not stage:
                 return
 
-            mpu = float(meters_per_unit or 0.01)
+            mpu = float(meters_per_unit or 1.0)
             t = time.time() - self._start_time
             bob_y = _BOB_AMPLITUDE * math.sin(2.0 * math.pi * t / _BOB_PERIOD)
             rot_deg = (t / _ROTATION_PERIOD) * 360.0

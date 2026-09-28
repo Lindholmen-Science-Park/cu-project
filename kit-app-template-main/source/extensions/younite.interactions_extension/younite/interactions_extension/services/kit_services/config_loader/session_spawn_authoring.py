@@ -6,6 +6,8 @@ from typing import Optional
 
 from .... import usd_helpers
 
+from .cms_npc_registry import spawn_leaf_for_npc
+from .npc_body_forward import npc_body_forward_local_z
 from .tutorial_spawn_config import (
     TUTORIAL_SPAWN_PRIM_NAME,
     should_author_tutorial_spawn,
@@ -14,29 +16,16 @@ from .tutorial_spawn_config import (
 
 
 def _spawn_leaf_name(npc_cfg: dict) -> str:
-    import re
-
-    name_hint = str(npc_cfg.get("spawnPointPrimName") or "").strip()
-    if name_hint:
-        spawn_leaf = name_hint.split("/")[-1].strip()
-        if not spawn_leaf.startswith("PlayerSpawnPoint_"):
-            spawn_leaf = f"PlayerSpawnPoint_{spawn_leaf}"
-        return spawn_leaf
-    raw = str(npc_cfg.get("avatarName") or "NPC").strip()
-    suffix = re.sub(r"[^A-Za-z0-9_]+", "_", raw).strip("_") or "NPC"
-    return f"PlayerSpawnPoint_{suffix}"
+    return spawn_leaf_for_npc(npc_cfg)
 
 
-def _npc_spawn_step_cm(stage, npc_cfg: dict) -> tuple[float, float]:
-    mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 0.01)
+def _npc_spawn_step_m(stage, npc_cfg: dict) -> tuple[float, float]:
+    mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 1.0)
     if mpu <= 0.0:
-        mpu = 0.01
+        mpu = 1.0
     dist_m = float(npc_cfg.get("npcSpawnMeters", 1.0) or 1.0)
     step = dist_m / mpu
-    z_sign = float(npc_cfg.get("npcSpawnForwardLocalZ", 1.0) or 1.0)
-    if z_sign not in (-1.0, 1.0):
-        z_sign = 1.0
-    return step, z_sign
+    return step, npc_body_forward_local_z(npc_cfg)
 
 
 def _remove_session_prim(session_layer, path: str) -> None:
@@ -67,7 +56,7 @@ def _create_world_fixed_npc_spawn(
     """World-root spawn baked once from the avatar's initial pose — does not follow face-player yaw."""
     from pxr import Gf, Sdf, Usd, UsdGeom
 
-    step, z_sign = _npc_spawn_step_cm(stage, npc_cfg)
+    step, z_sign = _npc_spawn_step_m(stage, npc_cfg)
     world_path = f"/World/{spawn_leaf}"
 
     cache = UsdGeom.XformCache(Usd.TimeCode.Default())
@@ -134,7 +123,7 @@ def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> No
 
         spawn_leaf = _spawn_leaf_name(npc_cfg)
         session_layer = stage.GetSessionLayer()
-        step, z_sign = _npc_spawn_step_cm(stage, npc_cfg)
+        step, z_sign = _npc_spawn_step_m(stage, npc_cfg)
 
         if npc_cfg.get("npcSpawnFixedWorldFacing"):
             _create_world_fixed_npc_spawn(
@@ -173,6 +162,11 @@ def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> No
             xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
                 Gf.Vec3d(0.0, 0.0, z_sign * step)
             )
+            # Player camera looks local −Z. On wrapper +Z inheriting parent
+            # yaw faces the avatar. On wrapper −Z that inherit looks away —
+            # 180° Y turns the player back toward the mesh.
+            if z_sign < 0.0:
+                xf.AddRotateXYZOp().Set(Gf.Vec3d(0.0, 180.0, 0.0))
     except Exception as ex:
         print(f"[interactions] npc spawn point failed for {avatar_prim_path}: {ex}")
 
@@ -206,9 +200,9 @@ def create_or_update_tutorial_spawn_point(
         if not avatar_prim or not avatar_prim.IsValid():
             return
 
-        mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 0.01)
+        mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 1.0)
         if mpu <= 0.0:
-            mpu = 0.01
+            mpu = 1.0
         local_t = Gf.Vec3d(
             float(offset_m[0]) / mpu,
             float(offset_m[1]) / mpu,

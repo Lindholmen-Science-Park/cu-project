@@ -1,8 +1,8 @@
 /** v3 environmental sound types — Kit LOS audibility drives per-group gain. */
 
-import { CU_DEFAULT_CAMERA_HEIGHT_CM } from '../../cu/constants';
+import { CU_DEFAULT_CAMERA_HEIGHT_M } from '../../cu/constants';
 
-export const DEFAULT_LISTENER_HEIGHT_CM = CU_DEFAULT_CAMERA_HEIGHT_CM;
+export const DEFAULT_LISTENER_HEIGHT_M = CU_DEFAULT_CAMERA_HEIGHT_M;
 
 export type EnvironmentalSoundAnchor = {
     id: string;
@@ -20,11 +20,11 @@ export type EnvironmentalSoundDef = {
 export type EnvironmentalSoundsConfig = {
     enabled: boolean;
     schemaVersion: 3;
-    listenerHeightCm?: number;
+    listenerHeightM?: number;
     checkIntervalSec?: number;
-    losMaxRadiusCm?: number;
-    falloffStartCm?: number;
-    falloffEndCm?: number;
+    losMaxRadiusM?: number;
+    falloffStartM?: number;
+    falloffEndM?: number;
     zones: EnvironmentalSoundDef[];
 };
 

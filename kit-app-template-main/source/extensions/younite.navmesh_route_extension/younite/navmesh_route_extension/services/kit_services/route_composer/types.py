@@ -19,10 +19,10 @@ Vec3 = Tuple[float, float, float]
 # Tunables
 # ────────────────────────────────────────────────────────────────────
 
-# XZ tolerance (cm) for "is this position on the NavMesh?" in the
+# XZ tolerance (metres) for "is this position on the NavMesh?" in the
 # RouteComposer. Bird-eye pin placement uses nearest-magnet distance
 # instead; keep this aligned with walkable-surface checks only.
-NAVMESH_TOLERANCE_CM = 50.0
+NAVMESH_TOLERANCE_M = 0.50
 
 # Legacy entrances (`nav_waypoint_entrance_<idx>`) have no island token
 # and belong to Scandinavium, the first stadium we shipped. Future
@@ -32,12 +32,13 @@ DEFAULT_ISLAND = "scandinavium"
 ENTRANCE_PREFIX = "nav_waypoint_entrance_"
 
 # Per-segment speed multipliers applied to ComposedRoute.segment_speeds.
-# 1.0 is the auto-mover indoor base (`PointClickAutoMover.BASE_WALK_SPEED_CM_PER_S`
-# = 140 cm/s, ~1.4 m/s). OSM city legs stay at 15 m/s (1500 cm/s) so
-# crossings do not feel like indoor walking. Indoor NavMesh legs stay at 1.0.
-OSM_TARGET_SPEED_CM_PER_S = 1500.0
-AUTO_MOVER_BASE_WALK_CM_PER_S = 140.0
-OSM_SEGMENT_SPEED = OSM_TARGET_SPEED_CM_PER_S / AUTO_MOVER_BASE_WALK_CM_PER_S
+# 1.0 is the auto-mover indoor base (`PointClickAutoMover.BASE_WALK_SPEED_M_PER_S`
+# = 1.4 m/s). OSM street legs run at half the old 15 m/s city pace.
+# Pure indoor NavMesh legs stay at 1.0. Hybrid routes (any OSM leg)
+# run the NavMesh approach and the bridge handover at the street pace.
+OSM_TARGET_SPEED_M_PER_S = 7.5
+AUTO_MOVER_BASE_WALK_M_PER_S = 1.4
+OSM_SEGMENT_SPEED = OSM_TARGET_SPEED_M_PER_S / AUTO_MOVER_BASE_WALK_M_PER_S
 NAVMESH_SEGMENT_SPEED = 1.0
 
 # Shortcut segments (entrance → exit) are not walked: the
@@ -45,7 +46,7 @@ NAVMESH_SEGMENT_SPEED = 1.0
 # transition, fades, teleports the player to the exit, and resumes.
 # We still emit a tiny non-zero speed so that — in the unlikely event
 # the traversal service is unavailable — the auto-mover doesn't deadlock
-# on a zero-speed segment; instead it crawls (~14 cm/s) and the user
+# on a zero-speed segment; instead it crawls (~0.14 m/s) and the user
 # can cancel the route.
 SHORTCUT_SEGMENT_SPEED = 0.1
 
@@ -151,7 +152,7 @@ class ComposedRoute:
         return out
 
     @property
-    def distance_cm(self) -> float:
+    def distance_m(self) -> float:
         total = 0.0
         for i in range(1, len(self.polyline)):
             a = self.polyline[i - 1]
@@ -163,7 +164,7 @@ class ComposedRoute:
 
     @property
     def distance_meters(self) -> float:
-        return self.distance_cm / 100.0
+        return self.distance_m
 
     @property
     def estimated_time_seconds(self) -> float:
@@ -173,7 +174,7 @@ class ComposedRoute:
         scales by its multiplier (OSM city pace, NavMesh = 1×).
         """
         total = 0.0
-        base_cm_s = DEFAULT_WALK_SPEED_M_PER_S * 100.0
+        base_m_s = DEFAULT_WALK_SPEED_M_PER_S
         for i in range(1, len(self.polyline)):
             a = self.polyline[i - 1]
             b = self.polyline[i]
@@ -185,14 +186,14 @@ class ComposedRoute:
                 if (i - 1) < len(self.segment_speeds)
                 else 1.0
             )
-            speed = base_cm_s * max(0.001, mult)
+            speed = base_m_s * max(0.001, mult)
             total += length / speed
         return total
 
 
 __all__ = [
     "Vec3",
-    "NAVMESH_TOLERANCE_CM",
+    "NAVMESH_TOLERANCE_M",
     "DEFAULT_ISLAND",
     "ENTRANCE_PREFIX",
     "OSM_SEGMENT_SPEED",

@@ -2,11 +2,9 @@
 Nearby trees service — precomputes world-space tree positions from all
 tile VEG PointInstancers and provides fast proximity lookups.
 
-Scene composition note: city tiles use metersPerUnit=1, the main scene
-uses metersPerUnit=0.01 (centimeters). The city scene prim has a 100x
-unitsResolve scale, so 1 local tile unit = 100 world units.  All world
-positions returned by this module are in the main scene's centimetre
-coordinate system (matching GetLocalToWorldTransform on /World/PlayerCharacter).
+City tiles and the main scene both use metersPerUnit=1. World positions
+returned by this module are in metres (matching GetLocalToWorldTransform
+on /World/PlayerCharacter).
 """
 
 import math
@@ -19,8 +17,6 @@ _instancer_paths = None
 _TREE_SHADER_SUFFIX = (
     "VEG_10500_Traed_genericTree/_materials/Tree_material/Image_Texture"
 )
-
-WORLD_UNITS_PER_METRE = 100.0
 
 _get_stage = _shared.get_stage
 get_player_pos = _shared.get_player_pos
@@ -136,7 +132,6 @@ def initialize(shader_paths=None):
         return
 
     bands_m = [5, 10, 25, 50, 100, 500]
-    bands_wu = [b * WORLD_UNITS_PER_METRE for b in bands_m]
     counts = [0] * len(bands_m)
     min_dist = float("inf")
     nearest = None
@@ -148,7 +143,7 @@ def initialize(shader_paths=None):
         if d < min_dist:
             min_dist = d
             nearest = tp
-        for bi, limit in enumerate(bands_wu):
+        for bi, limit in enumerate(bands_m):
             if d <= limit:
                 counts[bi] += 1
 
@@ -156,7 +151,7 @@ def initialize(shader_paths=None):
         print(
             f"[nearby_trees] nearest tree: "
             f"({nearest[0]:.1f}, {nearest[1]:.1f}, {nearest[2]:.1f}) "
-            f"dist={min_dist:.0f} wu ({min_dist / WORLD_UNITS_PER_METRE:.1f} m)"
+            f"dist={min_dist:.1f} m"
         )
 
     band_str = ", ".join(

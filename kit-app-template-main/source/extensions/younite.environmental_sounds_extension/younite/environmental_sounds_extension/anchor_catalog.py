@@ -28,14 +28,18 @@ def _parse_anchor_name(name: str, known_group_ids: List[str]) -> Optional[Tuple[
             return group_id, rest[len(prefix) :]
     return None
 
-DEFAULT_LISTENER_HEIGHT_CM = 125.0
-DEFAULT_LOS_MAX_RADIUS_CM = 5500.0
-DEFAULT_FALLOFF_START_CM = 600.0
-DEFAULT_FALLOFF_END_CM = 5000.0
-DEFAULT_Y_SLAB_PADDING_CM = 175.0
-DEFAULT_LOS_MISS_CLEAR_MAX_CM = 2000.0
-DEFAULT_LATERAL_SKIP_DIST_CM = 2000.0
+DEFAULT_LISTENER_HEIGHT_M = 1.70
+DEFAULT_LOS_MAX_RADIUS_M = 55.0
+DEFAULT_FALLOFF_START_M = 6.0
+DEFAULT_FALLOFF_END_M = 50.0
+DEFAULT_Y_SLAB_PADDING_M = 1.75
+DEFAULT_LOS_MISS_CLEAR_MAX_M = 20.0
+DEFAULT_LATERAL_SKIP_DIST_M = 20.0
 DEFAULT_CHECK_INTERVAL_SEC = 2.0
+
+# Logged once per stretch with an empty CMS registry. Cleared when groups appear
+# so the next empty selection can log again without a 2s retry spam.
+_logged_no_cms_groups = False
 
 
 def get_tuning_config_path() -> str:
@@ -180,14 +184,19 @@ def _float_setting(raw: Dict[str, Any], key: str, default: float) -> float:
 
 def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
     """Build enabled v3 catalog from stage anchors + CMS event environmentalSound rows."""
+    global _logged_no_cms_groups
+
     raw = _load_tuning_config(stage)
     if not raw:
         return None
 
     sounds: Dict[str, Any] = _cms_sound_groups()
     if not sounds:
-        print("[environmental_sounds] no CMS environmentalSound groups — disabled")
+        if not _logged_no_cms_groups:
+            print("[environmental_sounds] no CMS environmentalSound groups — disabled")
+            _logged_no_cms_groups = True
         return None
+    _logged_no_cms_groups = False
 
     known_group_ids = list(sounds.keys())
     anchors = _discover_anchors(stage, known_group_ids) if stage else []
@@ -239,15 +248,15 @@ def build_zone_catalog(stage) -> Optional[Dict[str, Any]]:
     return {
         "enabled": True,
         "schemaVersion": 3,
-        "listenerHeightCm": _float_setting(raw, "listenerHeightCm", DEFAULT_LISTENER_HEIGHT_CM),
+        "listenerHeightM": _float_setting(raw, "listenerHeightM", DEFAULT_LISTENER_HEIGHT_M),
         "checkIntervalSec": _float_setting(los, "checkIntervalSec", DEFAULT_CHECK_INTERVAL_SEC),
-        "losMaxRadiusCm": _float_setting(los, "losMaxRadiusCm", DEFAULT_LOS_MAX_RADIUS_CM),
-        "falloffStartCm": _float_setting(los, "falloffStartCm", DEFAULT_FALLOFF_START_CM),
-        "falloffEndCm": _float_setting(los, "falloffEndCm", DEFAULT_FALLOFF_END_CM),
-        "ySlabPaddingCm": _float_setting(los, "ySlabPaddingCm", DEFAULT_Y_SLAB_PADDING_CM),
-        "losMissClearMaxCm": _float_setting(los, "losMissClearMaxCm", DEFAULT_LOS_MISS_CLEAR_MAX_CM),
-        "losLateralSkipDistCm": _float_setting(
-            los, "losLateralSkipDistCm", DEFAULT_LATERAL_SKIP_DIST_CM
+        "losMaxRadiusM": _float_setting(los, "losMaxRadiusM", DEFAULT_LOS_MAX_RADIUS_M),
+        "falloffStartM": _float_setting(los, "falloffStartM", DEFAULT_FALLOFF_START_M),
+        "falloffEndM": _float_setting(los, "falloffEndM", DEFAULT_FALLOFF_END_M),
+        "ySlabPaddingM": _float_setting(los, "ySlabPaddingM", DEFAULT_Y_SLAB_PADDING_M),
+        "losMissClearMaxM": _float_setting(los, "losMissClearMaxM", DEFAULT_LOS_MISS_CLEAR_MAX_M),
+        "losLateralSkipDistM": _float_setting(
+            los, "losLateralSkipDistM", DEFAULT_LATERAL_SKIP_DIST_M
         ),
         "zones": zones,
     }

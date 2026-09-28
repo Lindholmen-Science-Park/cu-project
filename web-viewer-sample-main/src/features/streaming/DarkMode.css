@@ -480,7 +480,7 @@ body[data-theme='dark'] .avatar-chat-bubble.user {
   }
 
   :root:not([data-theme='light']) .avatar-chat-input-dock {
-    border-radius: 16px 16px 0 0 !important;
+    border-radius: 24px 24px 0 0 !important;
     background: rgba(33, 23, 64, 0.9) !important;
     box-shadow: 0 -3px 15px 0 rgba(216, 207, 255, 0.2) !important;
     padding: 16px 16px 40px 16px !important;
@@ -660,7 +660,7 @@ body[data-theme='dark'] .avatar-chat-messages {
 
 :root[data-theme='dark'] .avatar-chat-input-dock,
 body[data-theme='dark'] .avatar-chat-input-dock {
-  border-radius: 16px 16px 0 0 !important;
+  border-radius: 24px 24px 0 0 !important;
   background: rgba(33, 23, 64, 0.9) !important;
   box-shadow: 0 -3px 15px 0 rgba(216, 207, 255, 0.2) !important;
   padding: 16px 16px 40px 16px !important;
@@ -1135,15 +1135,23 @@ body[data-theme='dark'] .cu-time-slider.cu-time-slider--camera-height::-moz-rang
     background: var(--Off-white, #f6f6f6) !important;
   }
 
-  :root:not([data-theme='light']) .cu-panel-close-btn:hover,
-  :root:not([data-theme='light']) .cu-round-icon-btn:hover,
-  :root:not([data-theme='light']) .cu-hamburger:hover,
-  :root:not([data-theme='light']) .cu-icon-btn:hover,
   :root:not([data-theme='light']) .cu-icon-btn.active {
     background: var(--Medium-Purple, #5421cc) !important;
     color: var(--Off-white, #f6f6f6) !important;
     border-color: transparent !important;
     transform: scale(1.03);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-theme='light']) .cu-panel-close-btn:hover,
+    :root:not([data-theme='light']) .cu-round-icon-btn:hover,
+    :root:not([data-theme='light']) .cu-hamburger:hover,
+    :root:not([data-theme='light']) .cu-icon-btn:hover {
+      background: var(--Medium-Purple, #5421cc) !important;
+      color: var(--Off-white, #f6f6f6) !important;
+      border-color: transparent !important;
+      transform: scale(1.03);
+    }
   }
 
   :root:not([data-theme='light']) .cu-panel-close-btn:focus-visible,
@@ -1214,20 +1222,28 @@ body[data-theme='dark'] .cu-hamburger span:not(.cu-hamburger-icon):not(.cu-setti
   background: var(--Off-white, #f6f6f6) !important;
 }
 
-:root[data-theme='dark'] .cu-panel-close-btn:hover,
-:root[data-theme='dark'] .cu-round-icon-btn:hover,
-:root[data-theme='dark'] .cu-hamburger:hover,
-:root[data-theme='dark'] .cu-icon-btn:hover,
 :root[data-theme='dark'] .cu-icon-btn.active,
-body[data-theme='dark'] .cu-panel-close-btn:hover,
-body[data-theme='dark'] .cu-round-icon-btn:hover,
-body[data-theme='dark'] .cu-hamburger:hover,
-body[data-theme='dark'] .cu-icon-btn:hover,
 body[data-theme='dark'] .cu-icon-btn.active {
   background: var(--Medium-Purple, #5421cc) !important;
   color: var(--Off-white, #f6f6f6) !important;
   border-color: transparent !important;
   transform: scale(1.03);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme='dark'] .cu-panel-close-btn:hover,
+  :root[data-theme='dark'] .cu-round-icon-btn:hover,
+  :root[data-theme='dark'] .cu-hamburger:hover,
+  :root[data-theme='dark'] .cu-icon-btn:hover,
+  body[data-theme='dark'] .cu-panel-close-btn:hover,
+  body[data-theme='dark'] .cu-round-icon-btn:hover,
+  body[data-theme='dark'] .cu-hamburger:hover,
+  body[data-theme='dark'] .cu-icon-btn:hover {
+    background: var(--Medium-Purple, #5421cc) !important;
+    color: var(--Off-white, #f6f6f6) !important;
+    border-color: transparent !important;
+    transform: scale(1.03);
+  }
 }
 
 :root[data-theme='dark'] .cu-panel-close-btn:focus-visible,
@@ -1537,39 +1553,6 @@ body[data-theme='dark'] .cu-controls-search-panel-title {
     background: var(--Off-white, #f6f6f6) !important;
   }
 
-  :root:not([data-theme='light']) .cu-controls-search-chip {
-    color: var(--Off-white, #f6f6f6) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip-label {
-    color: inherit !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--find-seat {
-    background: var(--Secondary-colours-Light-blue, #9ECDFF) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--find-seat:not(.cu-controls-search-chip--pressed) {
-    color: var(--Dark-Purple, #351A84) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--find-seat.cu-controls-search-chip--pressed {
-    background: var(--Secondary-colours-Electric-blue, #3731E5) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--toilet {
-    background: var(--Secondary-colours-Orange, #E06100) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-controls-search-chip--quiet {
-    background: var(--Secondary-colours-Blue-Green-dark, #00556D) !important;
-  }
-
-}
-
-:root[data-theme='dark'] .cu-controls-search-chip,
-body[data-theme='dark'] .cu-controls-search-chip {
-  color: var(--Off-white, #f6f6f6) !important;
 }
 
 :root[data-theme='dark'] .cu-seat-panel__title,
@@ -1970,7 +1953,7 @@ body[data-theme='dark'] .cu-controls-menu-search-voice-status--active {
 /*
  * Ibox — lukitut mitat (Figma 5750-14021):
  * Kupla: padding 10px, radius 12px, border 1px rgba(216,207,255,0.3), tausta Dark Purple.
- * Avatar: 32×32 (image_avatar_saga.svg). Rivi: gap 6px. Alareuna bottom 40px (+ safe area).
+ * Avatar: 32×32 (CMS iconUrl). Rivi: gap 6px. Alareuna bottom 40px (+ safe area).
  */
 /* Ibox interaction speech bubble — dark mode only (Figma 5750-14021) */
 @media (prefers-color-scheme: dark) {

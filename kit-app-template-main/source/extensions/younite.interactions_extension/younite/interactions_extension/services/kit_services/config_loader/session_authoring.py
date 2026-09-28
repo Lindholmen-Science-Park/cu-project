@@ -9,6 +9,7 @@ from .session_cms_placement import (
     mount_cms_session_asset,
     position_offset_tuple,
     prune_cms_placements,
+    repair_cm_icon_payload_scales,
 )
 from .session_icon_authoring import (
     attach_icon_payload,
@@ -39,6 +40,7 @@ __all__ = [
     "mount_cms_session_asset",
     "position_offset_tuple",
     "prune_cms_placements",
+    "repair_cm_icon_payload_scales",
     "sync_cms_rich_media_mounts",
     "sync_cms_session_mounts",
 ]

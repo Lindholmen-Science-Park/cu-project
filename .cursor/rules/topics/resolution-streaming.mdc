@@ -1,5 +1,5 @@
 ---
-description: Streaming resolution — resizeAppWindow, reconnect on resize, object-fit cover NDC, safeTerminateStream.
+description: Streaming resolution — resizeAppWindow, reconnect on resize, height-locked vertical FOV, iOS 18+ fixed 1280×720, object-fit cover NDC, safeTerminateStream.
 status: stable
 ---
 
@@ -8,9 +8,12 @@ status: stable
 How the web app matches the Kit renderer resolution to the browser viewport, and the constraints involved.
 
 ## Invariants
-- Primary control is livestream `resizeAppWindow` — do not fight it. Connect at encoder-aligned dims (`getAlignedResolution`).
+- Primary control is livestream `resizeAppWindow` — do not fight it. Connect at encoder-aligned dims (`getAlignedResolution`). Desktop resize and orientation change reconnect.
+- **Height-locked FOV:** vertical angle stays the camera's authored vertical aperture (~45.7°) on every aspect. Horizontal aperture is `vertical × (width / height)` on the session layer. `focalLength` is never modified. A wider window shows more to the sides; the vertical slice stays the same. Do not restore a width-locked horizontal FOV or the old portrait-only 55° cap.
+- **iOS 18+ Safari** (and Chrome device mode that sends an iPhone user agent) connects at a fixed **1280×720 @ 30 fps** (`getStreamConnectResolution`). Rotate does not reconnect. `object-fit: cover` crops that frame. Do not send the phone's true aspect — Safari rejects streams above H.264 Level 3.1, and odd tall sizes break NVST.
 - `object-fit: cover` for NDC / overlay mapping (`computeVideoContentRect`). Resize reconnects; `safeTerminateStream` before a new connect.
 - Bird-eye pins: `autoMove: true` only on the **first** `scene.loaded`; reconnect in bird-eye must send `autoMove: false` (`map-markers.mdc`).
+- Unfocused / background tab: `#remote-video` `play()` on `visibilitychange` / window `focus`; if `videoWidth` stays 0 after 1.5s while visible, reconnect (same 8s cooldown as resize). Overlay can drop on Kit `scene.loaded` while the decoder never started.
 
 ## Key files
 - `AppStream.tsx`, `AppStreamCore.tsx`, `streamUtils.ts` (`safeTerminateStream`)
@@ -18,6 +21,7 @@ How the web app matches the Kit renderer resolution to the browser viewport, and
 
 ## Do not
 - Set `livestream.allowResize = 0`, or start Kit default above 640×360.
+- Lock horizontal FOV and let vertical FOV follow the window. Clear the session-layer apertures in landscape.
 - Dispatch high-frequency events before `/younite/client/connected`.
 
 ## Appendix — skip unless debugging this subsystem
@@ -73,26 +77,26 @@ Converts viewport dimensions to encoder-safe values:
 - Clamped to 640×360 – 1920×1440
 - Preserves the viewport's **true** aspect ratio where possible; **`MIN_W = 640`** can force a taller computed height on narrow viewports — **`getAlignedResolution` clamps height to `MAX_H` (1440)** so connect size matches Kit (e.g. 315×1010 → 640×1440, not 640×2048). `object-fit: cover` on `#remote-video` handles the slight aspect mismatch on display. Without this clamp, Kit stays at 1440 tall while the web connects taller → `kitViewportMatchesStream` fails and bird-eye map pins stay hidden (`map-markers.mdc`).
 
-## Portrait FOV cap (dynamic aperture)
+## Height-locked FOV
 
-In portrait orientation the true aspect ratio is preserved in the render buffer but the vertical FOV would become extreme (~103° for a typical phone) — producing a fish-eye look. The `ResolutionService` on Kit narrows the camera's `horizontalAperture` and `verticalAperture` on the **session layer** to cap vertical FOV at `MAX_VFOV_DEG` (default 55°). `focalLength` is never modified — this preserves perspective characteristics and avoids conflicts with `camera_placement_extension` lens controls.
+Vertical FOV stays the camera's authored vertical aperture (~45.7°) on every aspect. Horizontal aperture is `vertical × (width / height)` on the **session layer**. `focalLength` is never modified. A wider window shows more to the sides; the vertical slice (avatar, billboard) stays the same. A 16:9 frame is about 74° across. A tall phone is about 22° across. Resize the window so Kit reapplies it.
 
 **How it works:**
 1. `ResolutionService._adjust_portrait_fov()` is called on `changeResolutionRequest`, `younite.player.ready`, `scene.loaded`, `younite.camera.viewTypeChanged`, and `fixedCameraStatus`.
-2. It reads the active viewport camera's original `focalLength` and `horizontalAperture` (cached per camera path on first access).
-3. If the render target is portrait and vFOV > `MAX_VFOV_DEG`, it sets narrowed `horizontalAperture` and `verticalAperture` on the session layer (camera native aspect matches render target — no conform policy issues). In landscape, the overrides are cleared.
+2. It reads the active viewport camera's original `focalLength` and apertures (cached per camera path on first access).
+3. It sets `verticalAperture` to the authored value and `horizontalAperture` from the render aspect on the session layer.
 
 **Key math** (in `resolution_service.py`):
 ```
-new_v_ap = 2 × focalLength × tan(MAX_VFOV / 2)
+new_v_ap = authored vertical aperture
 new_h_ap = new_v_ap × (W / H)
 ```
 
-**Result for a typical phone (375×812, first-person camera 18mm focal):**
-- Landscape 16:9: hFOV ≈ 60°, vFOV ≈ 36° — no adjustment
-- Portrait 9:21.6: vFOV capped from 103° → 55°, hFOV narrows from 60° → 27°
+**Result (first-person camera, ~45.7° vertical):**
+- Landscape 16:9: hFOV ≈ 74°
+- Portrait 375×812: hFOV ≈ 22°
 
-**Timing**: The `changeResolutionRequest` fires before the camera exists during startup, so `_adjust_portrait_fov` silently returns (dimensions are cached; render size also falls back to `/app/renderer/resolution/*`). The `younite.player.ready` listener applies the cap as soon as the first-person camera is bound — well before the loading overlay hides. `_finalize_scene_load` dispatches `scene.loaded` **before** `loading.phase: ready` so any late cap on `scene.loaded` still runs before the web dismisses the overlay.
+**Timing**: The `changeResolutionRequest` fires before the camera exists during startup, so `_adjust_portrait_fov` silently returns (dimensions are cached; render size also falls back to `/app/renderer/resolution/*`). The `younite.player.ready` listener applies the lock as soon as the first-person camera is bound — well before the loading overlay hides. `_finalize_scene_load` dispatches `scene.loaded` **before** `loading.phase: ready` so any late lock on `scene.loaded` still runs before the web dismisses the overlay. `lookGrab.ts` uses the same ~45.7° vertical angle for every aspect so 360° and spatial-sound pointer look match the stream.
 
 **Interaction with other services**: `viewport_api.world_to_ndc` (used by `ProjectionService`) automatically reflects the session-layer aperture, so overlay positioning stays correct.
 
@@ -220,6 +224,7 @@ While viewport and stream pixels disagree, bird-eye pins are withheld and `reset
 4. **User resizes during init loading:** Queue latest aligned size; no reconnect until scene ready; then one flush reconnect if size changed
 5. **User resizes after loadout:** Instant hide → debounced resize → new `desiredResolution` → terminate → reconnect at new resolution → overlay visible throughout → stream reappears at new resolution
 6. **User refreshes:** Kit detects CLIENT_DISCONNECTED → new page load → same as scenario 2/3
+7. **Browser open but not focused during connect:** muted autoplay / decoder may never produce frames; overlay still hides on `scene.loaded` → black `<video>`. `AppStreamCore` retries `play()` on focus/visible; reconnects if still `videoWidth === 0` (8s cooldown). iOS skips the pause→play loop (flicker).
 
 ## Gotchas
 
@@ -234,6 +239,7 @@ While viewport and stream pixels disagree, bird-eye pins are withheld and `reset
 - Never set `livestream.allowResize = 0` — it prevents `resizeAppWindow` from matching the renderer to the client, leaving the renderer stuck at the Kit default
 - Never set the Kit default resolution higher than the minimum aligned resolution (640×360) — larger defaults would exceed the encoder max during startup transition
 - High-frequency outbound events (e.g. `uiInteractionBoxesUpdate`) must check `/younite/client/connected` before dispatching — see `stage-init.mdc` → "Client connectivity gate"
+- **Unfocused black stream (not black sky):** Kit finished, overlay gone, `#remote-video` has no frames until refresh. Resume `play()` on focus; reconnect only if still 0×0. Distinct from DomeLight IBL (`lighting-init.mdc`).
 ## Related
 
 - Client connectivity gate: `stage-init.mdc`

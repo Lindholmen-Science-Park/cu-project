@@ -6,6 +6,12 @@
   pointer-events: none;
 }
 
+.bird-eye-route-overlay--motion-hidden {
+  display: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .bird-eye-route-overlay__svg {
   position: absolute;
   inset: 0;

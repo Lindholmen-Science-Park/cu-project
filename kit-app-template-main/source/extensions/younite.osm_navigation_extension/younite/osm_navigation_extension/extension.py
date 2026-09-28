@@ -60,8 +60,8 @@ class OsmNavigationExtension(omni.ext.IExt):
     # ------------------------------------------------------------------
 
     def _load_pois(self):
-        """Load POI lat/lon from example_geo_data.json and convert to scene
-        coords using the GeoCoordinateService."""
+        """Load POI lat/lon from example_geo_data.json and convert to composed
+        city metres (Cesium ENU + CBO XZ when the tileset translate is unset)."""
         import json
         from pathlib import Path
 
@@ -88,6 +88,9 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         try:
             from younite.usd_viewer_stage_core_extension import get_geo_coordinate_service
+            from younite.usd_viewer_stage_core_extension.services.core_services.cbo_composed_world import (
+                latlon_to_city_aligned_usd,
+            )
 
             geo = get_geo_coordinate_service()
             if not geo or not geo.ready:
@@ -102,7 +105,7 @@ class OsmNavigationExtension(omni.ext.IExt):
                 lat = poi.get("lat")
                 lon = poi.get("lon")
                 if pid and lat and lon:
-                    result = geo.latlon_to_usd(lat, lon, 0.0)
+                    result = latlon_to_city_aligned_usd(lat, lon, 0.0, geo)
                     if result:
                         self._poi_scene_coords[pid] = result
                         print(f"[OSM Nav] POI '{pid}' at scene ({result[0]:.0f}, {result[1]:.0f}, {result[2]:.0f})")
@@ -286,7 +289,7 @@ class OsmNavigationExtension(omni.ext.IExt):
             self._send_result(False, 0, 0)
             return
 
-        path, dist_cm = self._graph.shortest_path(start_node, end_node, mode=mode)
+        path, dist_m = self._graph.shortest_path(start_node, end_node, mode=mode)
 
         if not path:
             print(f"[OSM Nav] No {mode} path found")
@@ -295,8 +298,7 @@ class OsmNavigationExtension(omni.ext.IExt):
 
         coords = self._graph.path_to_coords(path)
         shifted = [(x + ox, y, z + oz) for x, y, z in coords]
-        dist_m = dist_cm / 100.0
-        time_s = self._graph.estimate_walk_time(dist_cm)
+        time_s = self._graph.estimate_walk_time(dist_m)
 
         stage = omni.usd.get_context().get_stage()
         if stage:

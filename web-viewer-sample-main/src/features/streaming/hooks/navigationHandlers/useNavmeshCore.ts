@@ -139,10 +139,12 @@ export function useNavmeshCore(
     const [accessibilityDiffVisible, setAccessibilityDiffVisible] = useState(false);
     /** Dev Tools: full active NavMesh triangulation overlay. */
     const [navmeshDebugOverlayVisible, setNavmeshDebugOverlayVisible] = useState(false);
+    /** Dev Tools: PhysX collider overlay + last-pick highlight. */
+    const [colliderDebugOverlayVisible, setColliderDebugOverlayVisible] = useState(false);
+    /** Dev Tools: WASD noclip fly (no NavMesh / walls). */
+    const [playerFlyMode, setPlayerFlyMode] = useState(false);
     const [navmeshEdgeGuardianVisible, setNavmeshEdgeGuardianVisible] = useState(false);
-    const [bowlConnectivityOverlayVisible, setBowlConnectivityOverlayVisible] = useState(false);
-    const [bowlConnectivityLabelsVisible, setBowlConnectivityLabelsVisible] = useState(false);
-
+    const [arenaRingsOverlayVisible, setArenaRingsOverlayVisible] = useState(false);
     const navigationSpots: NavigationSpot[] = useMemo(() =>
         interactionPointDefs
             .filter((p) => p.category === 'navigation' && p.position?.primPath)
@@ -361,6 +363,22 @@ export function useNavmeshCore(
         } catch { /* noop */ }
     }, [navmeshDebugOverlayVisible]);
 
+    const handleColliderDebugOverlayToggle = useCallback(() => {
+        const next = !colliderDebugOverlayVisible;
+        setColliderDebugOverlayVisible(next);
+        try {
+            sendMessage('colliderDebugShow', { visible: next });
+        } catch { /* noop */ }
+    }, [colliderDebugOverlayVisible]);
+
+    const handlePlayerFlyModeToggle = useCallback(() => {
+        const next = !playerFlyMode;
+        setPlayerFlyMode(next);
+        try {
+            sendMessage('playerFlyModeSet', { enabled: next });
+        } catch { /* noop */ }
+    }, [playerFlyMode]);
+
     const handleNavmeshEdgeGuardianToggle = useCallback(() => {
         const next = !navmeshEdgeGuardianVisible;
         setNavmeshEdgeGuardianVisible(next);
@@ -369,27 +387,13 @@ export function useNavmeshCore(
         } catch { /* noop */ }
     }, [navmeshEdgeGuardianVisible]);
 
-    const handleBowlConnectivityOverlayToggle = useCallback(() => {
-        const next = !bowlConnectivityOverlayVisible;
-        setBowlConnectivityOverlayVisible(next);
-        if (!next) {
-            setBowlConnectivityLabelsVisible(false);
-            try {
-                sendMessage('bowlConnectivityLabelsShow', { visible: false });
-            } catch { /* noop */ }
-        }
+    const handleArenaRingsOverlayToggle = useCallback(() => {
+        const next = !arenaRingsOverlayVisible;
+        setArenaRingsOverlayVisible(next);
         try {
-            sendMessage('bowlConnectivityShow', { visible: next });
+            sendMessage('arenaRingsOverlayShow', { visible: next });
         } catch { /* noop */ }
-    }, [bowlConnectivityOverlayVisible]);
-
-    const handleBowlConnectivityLabelsToggle = useCallback(() => {
-        const next = !bowlConnectivityLabelsVisible;
-        setBowlConnectivityLabelsVisible(next);
-        try {
-            sendMessage('bowlConnectivityLabelsShow', { visible: next });
-        } catch { /* noop */ }
-    }, [bowlConnectivityLabelsVisible]);
+    }, [arenaRingsOverlayVisible]);
 
     return {
         navmeshActive, setNavmeshActive,
@@ -440,14 +444,17 @@ export function useNavmeshCore(
         navmeshDebugOverlayVisible,
         setNavmeshDebugOverlayVisible,
         handleNavmeshDebugOverlayToggle,
+        colliderDebugOverlayVisible,
+        setColliderDebugOverlayVisible,
+        handleColliderDebugOverlayToggle,
+        playerFlyMode,
+        setPlayerFlyMode,
+        handlePlayerFlyModeToggle,
         navmeshEdgeGuardianVisible,
         setNavmeshEdgeGuardianVisible,
         handleNavmeshEdgeGuardianToggle,
-        bowlConnectivityOverlayVisible,
-        setBowlConnectivityOverlayVisible,
-        handleBowlConnectivityOverlayToggle,
-        bowlConnectivityLabelsVisible,
-        setBowlConnectivityLabelsVisible,
-        handleBowlConnectivityLabelsToggle,
+        arenaRingsOverlayVisible,
+        setArenaRingsOverlayVisible,
+        handleArenaRingsOverlayToggle,
     };
 }

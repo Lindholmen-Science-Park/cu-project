@@ -1,4 +1,7 @@
 #usda 1.0
+(
+    defaultPrim = "World"
+)
 
 over "World"
 {
@@ -13,9 +16,3 @@ over "World"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
-
-over "OmniverseKit_Top"
-{
-    custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -50000.000000000015)
-}
-

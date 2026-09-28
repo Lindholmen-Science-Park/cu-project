@@ -1,4 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
+import {
+    beginDirectionsCover,
+    endDirectionsCover,
+} from '../../components/loading/directionsCoverRequest';
 import { sendMessage } from '../../messaging';
 import type { PoiResult } from '../../types';
 
@@ -16,6 +20,8 @@ export type ForceActivatePoiOpts = {
      * `mapMarkerDirectionsStart.startEndpointPath`).
      */
     useNavmeshPoiTeleport?: boolean;
+    /** Overlay / sheet world pos so directions framing can pan to the POI. */
+    worldPos?: { x: number; y: number; z: number };
 };
 
 /** Survives transient Kit clears of `activePoiRouteId` so the Directions UI stays open. */
@@ -34,6 +40,7 @@ export type MapMarkerDirectionsPreview =
          * resolving the prim's xform.
          */
         useNavmeshPoiTeleport?: boolean;
+        worldPos?: { x: number; y: number; z: number };
     }
     | {
         kind: 'seat';
@@ -118,6 +125,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     const lastPoiEndPosRef = useRef<[number, number, number] | null>(null);
 
     const enterRestroomTrackingScreen = useCallback(() => {
+        beginDirectionsCover();
         setRestroomTrackingScreen(true);
     }, []);
 
@@ -130,6 +138,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
     }, []);
 
     const clearPoiRouteState = useCallback(() => {
+        endDirectionsCover();
         if (movingToPoiId) {
             try { sendMessage('navigationStateSet', { movementMode: 'pointClick', autoMove: false }); } catch {}
             setMovingToPoiId(null);
@@ -196,7 +205,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         markRouteCalculating('poi_nav');
     }, [activePoiRouteId, movingToPoiId, markRouteCalculating, applyPoiRouteDisplayLabel]);
 
-    /** Restroom / quiet-zone sheet "Get directions" — draw `poi_nav` and enable the stream overlay. */
+    /** Restroom sheet "Get directions" — first NavMesh query, route id `poi_nav`. */
     const handlePoiGetDirections = useCallback((
         primPath: string,
         key: string,
@@ -212,6 +221,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         lastPoiEndPosRef.current = null;
         setPoiRouteSource('search');
         applyPoiRouteDisplayLabel(displayName);
+        beginDirectionsCover();
         dispatchPoiSearchRouteCalculate(primPath);
     }, [movingToPoiId, dispatchPoiSearchRouteCalculate, applyPoiRouteDisplayLabel]);
 
@@ -241,6 +251,12 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
         applyPoiRouteDisplayLabel(opts?.displayLabel);
         markRouteCalculating('poi_nav');
         if (src === 'mapMarker') {
+            beginDirectionsCover();
+            try {
+                sendMessage('birdEyeRouteClear');
+            } catch {
+                /* ignore */
+            }
             setMapMarkerDirectionsPreview({
                 kind: 'poi',
                 routeKey: key,
@@ -248,6 +264,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
                 displayLabel: String(opts?.displayLabel ?? ''),
                 spawnPoint: opts?.birdEyeEndSpawnPoint?.trim() || null,
                 useNavmeshPoiTeleport: opts?.useNavmeshPoiTeleport === true,
+                worldPos: opts?.worldPos,
             });
         } else {
             setMapMarkerDirectionsPreview(null);
@@ -308,6 +325,12 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             setPoiRouteSource('mapMarker');
             applyPoiRouteDisplayLabel(title);
             markRouteCalculating('poi_nav');
+            beginDirectionsCover();
+            try {
+                sendMessage('birdEyeRouteClear');
+            } catch {
+                /* ignore */
+            }
             setMapMarkerDirectionsPreview({
                 kind: 'pin',
                 routeKey: key,
@@ -446,6 +469,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
 
     /** Hide the map-marker directions panel without stopping the active route. */
     const clearMapMarkerDirectionsPreview = useCallback(() => {
+        endDirectionsCover();
         setMapMarkerDirectionsPreview(null);
         setMapMarkerDirectionsSwapped(false);
     }, []);
@@ -465,6 +489,7 @@ export function usePoiNavigation(markRouteCalculating: (routeId: string) => void
             // The seat preview is independent of any active `poi_nav` route —
             // we set it directly. The user has to press Start Navigation to
             // commit; until then no auto-move pill should appear.
+            beginDirectionsCover();
             setMapMarkerDirectionsPreview({
                 kind: 'seat',
                 routeKey,

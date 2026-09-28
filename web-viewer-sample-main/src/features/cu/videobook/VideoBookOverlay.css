@@ -9,6 +9,23 @@
     animation: vbook-fade-in 0.22s ease;
 }
 
+.vbook-overlay--loading {
+    background: transparent;
+}
+
+.vbook-overlay--loading .quick-loading-overlay {
+    position: absolute;
+    z-index: 1;
+}
+
+.vbook-media-preload {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
 @keyframes vbook-fade-in {
     from { opacity: 0; }
     to   { opacity: 1; }
@@ -349,6 +366,10 @@
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+    background: transparent;
 }
 
 .vbook-splash-photo {

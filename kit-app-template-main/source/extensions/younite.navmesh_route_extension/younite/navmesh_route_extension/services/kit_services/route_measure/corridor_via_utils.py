@@ -6,7 +6,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from .corridor_graph_constants import Point
 from .graph_estimate_context import prepare_graph_context
-from .graph_estimators import estimate_graph_walk_leg_cm
+from .graph_estimators import estimate_graph_walk_leg_m
 
 
 def corridor_anchor_ys_from_vias(
@@ -32,13 +32,13 @@ def corridor_lift_join_dest(
 def corridor_ring_anchor_ys(
     via_points: Optional[Sequence[Point]],
     *,
-    tolerance_cm: float = 250.0,
+    tolerance_m: float = 2.50,
 ) -> Optional[List[float]]:
     """Y tiers at the ring join (first via tier), excluding upper-bowl branch."""
     if not via_points:
         return None
     first_y = float(via_points[0][1])
-    tol = float(tolerance_cm)
+    tol = float(tolerance_m)
     ys = sorted({
         round(float(p[1]), 1) for p in via_points
         if abs(float(p[1]) - first_y) <= tol
@@ -49,13 +49,13 @@ def corridor_ring_anchor_ys(
 def split_corridor_vias_ring_branch(
     via_points: Sequence[Point],
     *,
-    tolerance_cm: float = 250.0,
+    tolerance_m: float = 2.50,
 ) -> Tuple[List[Point], List[Point]]:
     """Split a via-chain into ring segment vs upper-bowl branch (by Y tier)."""
     if not via_points:
         return [], []
     first_y = float(via_points[0][1])
-    tol = float(tolerance_cm)
+    tol = float(tolerance_m)
     ring: List[Point] = []
     branch: List[Point] = []
     for p in via_points:
@@ -87,7 +87,7 @@ def corridor_branch_join_dest(
     return (float(p[0]), float(p[1]), float(p[2]))
 
 
-def estimate_ring_join_baseline_cm(
+def estimate_ring_join_baseline_m(
     stage,
     player_pos: Point,
     lift_join: Point,
@@ -101,7 +101,7 @@ def estimate_ring_join_baseline_cm(
     if ctx is None:
         return None
     sec = str(corridor_section).strip() if corridor_section else None
-    return estimate_graph_walk_leg_cm(
+    return estimate_graph_walk_leg_m(
         ctx,
         player_pos,
         lift_join,

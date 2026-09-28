@@ -10,15 +10,15 @@ from .visualizer import clear_debug_visuals, draw_waypoint_markers
 
 _LOG_TAG = "[external_wayfind]"
 
-# World Y (cm) above which we treat the player as stadium-interior (Cesium RH2000 formula).
-_STADIUM_INTERIOR_Y_CM = 3000.0
-_CITY_TILE_BRIDGE_FALLBACK_Y_CM = 1699.86
-_WALKABLE_Y_MIN_CM = 600.0
-_MULTIFLOOR_SNAP_MAX_DROP_CM = 200.0
-_NAVMESH_FLOOR_HALF_HEIGHT_CM = 250.0
+# World Y (m) above which we treat the player as stadium-interior (Cesium RH2000 formula).
+_STADIUM_INTERIOR_Y_M = 30.0
+_CITY_TILE_BRIDGE_FALLBACK_Y_M = 0.0
+_WALKABLE_Y_MIN_M = 3.0
+_MULTIFLOOR_SNAP_MAX_DROP_M = 2.0
+_NAVMESH_FLOOR_HALF_HEIGHT_M = 2.50
 
 
-def _player_walkable_y_cm(x: float, y_raw: float, z: float) -> Tuple[float, str]:
+def _player_walkable_y_m(x: float, y_raw: float, z: float) -> Tuple[float, str]:
     """
     Walkable Y at the player's XZ without jumping to a basement / other-floor island.
 
@@ -31,13 +31,13 @@ def _player_walkable_y_cm(x: float, y_raw: float, z: float) -> Tuple[float, str]
     )
 
     y_nav = _navmesh_ground_y_near_height(
-        x, y_raw, z, _NAVMESH_FLOOR_HALF_HEIGHT_CM
+        x, y_raw, z, _NAVMESH_FLOOR_HALF_HEIGHT_M
     )
-    if y_nav is not None and y_nav >= _WALKABLE_Y_MIN_CM:
+    if y_nav is not None and y_nav >= _WALKABLE_Y_MIN_M:
         return float(y_nav), "navmesh@floor"
 
     _, y_snap, _ = snap_geo_scene_position_to_ground(x, y_raw, z, quiet=True)
-    if y_raw - y_snap > _MULTIFLOOR_SNAP_MAX_DROP_CM:
+    if y_raw - y_snap > _MULTIFLOOR_SNAP_MAX_DROP_M:
         return float(y_raw), "raw_y(multifloor)"
     return float(y_snap), "ground_snap"
 
@@ -52,7 +52,7 @@ def _camera_view_type() -> str:
         return "firstPerson"
 
 
-def _read_city_tile_bridge_y_cm() -> float:
+def _read_city_tile_bridge_y_m() -> float:
     """Composed-world Y (cm) where city-tile local RH2000=0 meets the scene bridge."""
     try:
         from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
@@ -60,7 +60,7 @@ def _read_city_tile_bridge_y_cm() -> float:
         )
 
         if not ensure_goteverse_geo_importable():
-            return _CITY_TILE_BRIDGE_FALLBACK_Y_CM
+            return _CITY_TILE_BRIDGE_FALLBACK_Y_M
         from goteverse_geo.config import load_georef_config
 
         prim_path = (load_georef_config().get("sceneComposition") or {}).get(
@@ -71,10 +71,10 @@ def _read_city_tile_bridge_y_cm() -> float:
 
         stage = omni.usd.get_context().get_stage()
         if not stage:
-            return _CITY_TILE_BRIDGE_FALLBACK_Y_CM
+            return _CITY_TILE_BRIDGE_FALLBACK_Y_M
         prim = stage.GetPrimAtPath(str(prim_path))
         if not prim or not prim.IsValid():
-            return _CITY_TILE_BRIDGE_FALLBACK_Y_CM
+            return _CITY_TILE_BRIDGE_FALLBACK_Y_M
         t = (
             UsdGeom.Xformable(prim)
             .ComputeLocalToWorldTransform(Usd.TimeCode.Default())
@@ -82,16 +82,16 @@ def _read_city_tile_bridge_y_cm() -> float:
         )
         return float(t[1])
     except Exception:
-        return _CITY_TILE_BRIDGE_FALLBACK_Y_CM
+        return _CITY_TILE_BRIDGE_FALLBACK_Y_M
 
 
 def _rh2000_from_cbo_inverse(
     x: float,
-    y_cm: float,
+    y_m: float,
     z: float,
     *,
     origin_height_m: float,
-    city_tile_bridge_y_cm: float,
+    city_tile_bridge_y_m: float,
 ) -> Tuple[float, str]:
     """
     Prefer pipeline A inverse (composed USD → tile-local RH2000).
@@ -104,42 +104,42 @@ def _rh2000_from_cbo_inverse(
             composed_world_usd_to_gate_rh2000,
         )
 
-        rh_cbo = composed_world_usd_to_gate_rh2000(x, y_cm, z)
+        rh_cbo = composed_world_usd_to_gate_rh2000(x, y_m, z)
     except Exception:
         rh_cbo = None
 
     if rh_cbo is not None:
         rh = float(rh_cbo)
-        if y_cm < _STADIUM_INTERIOR_Y_CM and 0.0 <= rh <= 25.0:
+        if y_m < _STADIUM_INTERIOR_Y_M and 0.0 <= rh <= 25.0:
             return rh, "cbo_inverse(exterior)"
-        if y_cm >= _STADIUM_INTERIOR_Y_CM and 35.0 <= rh <= 95.0:
+        if y_m >= _STADIUM_INTERIOR_Y_M and 35.0 <= rh <= 95.0:
             return rh, "cbo_inverse(interior)"
 
-    rh_heur = _scene_y_cm_to_gate_rh2000(
-        y_cm,
+    rh_heur = _scene_y_m_to_gate_rh2000(
+        y_m,
         origin_height_m=origin_height_m,
-        city_tile_bridge_y_cm=city_tile_bridge_y_cm,
+        city_tile_bridge_y_m=city_tile_bridge_y_m,
     )
     return rh_heur, "heuristic_bridge"
 
 
-def _scene_y_cm_to_gate_rh2000(
-    y_cm: float,
+def _scene_y_m_to_gate_rh2000(
+    y_m: float,
     *,
     origin_height_m: float,
-    city_tile_bridge_y_cm: float,
+    city_tile_bridge_y_m: float,
 ) -> float:
     """
     Map composed-world walkable Y to Gate's RH2000 ``z``.
 
     City tiles sit on a Cesium-calibrated bridge but were lifted above glitchy globe
-    terrain; exterior RH2000 ≈ (world_y − city_tile_bridge) / 100. Stadium interior
+    terrain; exterior RH2000 ≈ world_y − city_tile_bridge (stage metres). Stadium interior
     uses the same Cesium offset formula as EPSG:5845 seat placement.
     """
-    y = float(y_cm)
-    if y >= _STADIUM_INTERIOR_Y_CM:
-        return y / 100.0 + float(origin_height_m)
-    return max(0.0, (y - float(city_tile_bridge_y_cm)) / 100.0)
+    y = float(y_m)
+    if y >= _STADIUM_INTERIOR_Y_M:
+        return y + float(origin_height_m)
+    return max(0.0, y - float(city_tile_bridge_y_m))
 
 
 def _player_start_api_point() -> Dict[str, float]:
@@ -177,15 +177,15 @@ def _player_start_api_point() -> Dict[str, float]:
         raise RuntimeError("Could not convert player position to WGS84")
     lat, lon, h_ellipsoid = latlon
 
-    y_walk, y_mode = _player_walkable_y_cm(x, y_raw, z)
-    bridge_y = _read_city_tile_bridge_y_cm()
+    y_walk, y_mode = _player_walkable_y_m(x, y_raw, z)
+    bridge_y = _read_city_tile_bridge_y_m()
     origin_h = float(geo_svc.origin[2])
     rh2000, rh_mode = _rh2000_from_cbo_inverse(
         x,
         y_walk,
         z,
         origin_height_m=origin_h,
-        city_tile_bridge_y_cm=bridge_y,
+        city_tile_bridge_y_m=bridge_y,
     )
 
     print(
@@ -219,7 +219,7 @@ def _api_waypoints_to_usd(waypoints: List[Dict[str, Any]]) -> List[Tuple[float, 
     if not geo_svc or not geo_svc.ready:
         raise RuntimeError("GeoCoordinateService not ready")
 
-    _reasonable_y_min_cm = 600.0
+    _reasonable_y_min_m = 6.0
 
     out: List[Tuple[float, float, float]] = []
     for i, wp in enumerate(waypoints):
@@ -238,7 +238,7 @@ def _api_waypoints_to_usd(waypoints: List[Dict[str, Any]]) -> List[Tuple[float, 
             if hybrid:
                 x, y, z = hybrid
                 y_mode = "cesium_xz+cbo_y"
-                if y < _reasonable_y_min_cm:
+                if y < _reasonable_y_min_m:
                     _, y, _ = snap_geo_scene_position_to_ground(
                         float(x), float(y), float(z), quiet=True
                     )
@@ -259,8 +259,8 @@ def _api_waypoints_to_usd(waypoints: List[Dict[str, Any]]) -> List[Tuple[float, 
                     raise RuntimeError("latlon_to_usd returned None")
                 x, _, z = horizontal
                 full = geo_svc.latlon_to_usd(lat, lon, rh2000_m)
-                y_ellipsoid = float(full[1]) if full else rh2000_m * 100.0
-                if y_ellipsoid < _reasonable_y_min_cm:
+                y_ellipsoid = float(full[1]) if full else rh2000_m
+                if y_ellipsoid < _reasonable_y_min_m:
                     _, y, _ = snap_geo_scene_position_to_ground(
                         float(x), y_ellipsoid, float(z), quiet=True
                     )

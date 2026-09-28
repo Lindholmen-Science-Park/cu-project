@@ -42,10 +42,7 @@ def _pick_locale_string(value: Any, locale_default: str) -> str:
 
 
 def _scene_list(scene_id: str) -> Any:
-    sid = str(scene_id or "main_scene").strip() or "main_scene"
-    if sid == "main_scene":
-        return ["main_scene", "main_scene_light"]
-    return sid
+    return str(scene_id or "main_scene").strip() or "main_scene"
 
 
 CMS_PLACEMENTS_ROOT = "/World/CmsPlacements"
@@ -528,6 +525,8 @@ def normalize_manifest_placements(
     from younite.cms_extension.elevator_registry import clear_cms_elevators
     from younite.cms_extension.ticket_office_registry import clear_cms_ticket_offices
     from younite.cms_extension.toilet_registry import clear_cms_toilets
+    from .avatar_loader import build_avatar_cms_batch
+    from .cms_npc_registry import clear_cms_npc_prims
     from .elevator_loader import build_elevator_cms_batch
     from .emergency_exit_loader import build_emergency_exit_cms_batch
     from .kiosk_loader import build_kiosk_cms_batch
@@ -639,6 +638,22 @@ def normalize_manifest_placements(
             )
         )
 
+    avatar_template = kinds.get("avatar")
+    avatar_rows = [
+        row for row in rows
+        if isinstance(row, dict) and str(row.get("kind") or "").strip() == "avatar"
+    ]
+    clear_cms_npc_prims()
+    if avatar_rows:
+        out.extend(
+            build_avatar_cms_batch(
+                avatar_rows,
+                template_entry=copy.deepcopy(avatar_template) if avatar_template else None,
+                data_root=data_root,
+                scene_id=scene_id,
+            )
+        )
+
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -651,6 +666,7 @@ def normalize_manifest_placements(
             "ticketOffice",
             "elevator",
             "environmentalSound",
+            "avatar",
         ):
             continue
         pt = normalize_placement(

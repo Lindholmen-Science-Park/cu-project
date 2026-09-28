@@ -17,8 +17,9 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 ## Invariants
 - Separate from NavMesh: Dijkstra on a pre-baked OSM graph (highways + selected `railway=*`). City Navigate UI is walking / wheelchair / car on **road** edges; `tram` / `train` exist on `OsmGraphService` for Kit (e.g. transit overlay).
-- Graph is Cesium-aligned world cm. `/World/OSM_Roads` starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
-- Edge weight is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][tag]`; `None` hard-excludes. `shortest_path` returns **unweighted** metric cm.
+- Graph and visuals are composed **city metres** (Cesium ENU at city-tile `(0,0,0)`). Live tileset XZ is identity; `generate_roads.py` / `load_from_stage` add CBO XZ only when the Skandinavium pin does not already land (< 50 m). Do not ÷100 old cm graphs. `/World/OSM_Roads` lives on live `sublayers/osm_layer.usda` and starts `active = false`; the extension toggles `prim.SetActive` (not the payload orchestrator).
+- City Navigate POIs go through `GeoCoordinateService.latlon_to_usd` (extra CBO XZ is skipped when ENU already lands the pin). `latlon_to_city_aligned_usd` is a no-op-safe wrapper.
+- Edge weight is `dist_m × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][tag]`; `None` hard-excludes. `shortest_path` returns **unweighted** metric metres.
 - `nearest_node` snaps only to **mode-reachable** nodes (car cannot land on a footway-only node).
 - Composer OSM legs read `NavMeshModeCache.get_active_mode()`. Dev `osmNavigateSetMode` does **not** override production CU.
 - Identifiers `walking` / `wheelchair` / `car` are shared with dual-mode NavMesh — do not rename.
@@ -29,7 +30,8 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 - `osm_route_drawer.py` — session-layer `/World/OSM_Route` BasisCurves
 - `source/data/osm/generate_roads.py` / `bake_terrain_roads.py` / `bake_roads.bat` — Overpass → terrain Y
 - `source/data/osm/gothenburg_graph.json` — schema v3 adjacency + `terrain_baked`
-- `scenes/sublayers/osm_layer.usda` — deactivated `/World/OSM_Roads`
+- `scenes/sublayers/osm_layer.usda` — deactivated `/World/OSM_Roads` (live `main_scene`)
+- `cbo_composed_world.py` — `latlon_to_city_aligned_usd` (City Navigate POIs)
 - `OsmNavigateWidget.tsx` / `useOsmNavigation.ts` — City Navigate panel
 
 ## Events
@@ -42,9 +44,12 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 ## Do not
 - Run Kit `--exec bake_terrain_roads.py` from the repo parent — cwd must be the Kit app root (`bake_roads.bat`).
-- Skip `generate_roads.py --force` when Overpass filters change, or skip `bake_roads.bat` after generate (ellipsoid Y / floating routes).
+- Skip `generate_roads.py --force` when Overpass filters change, or skip `bake_roads.bat` after generate (placeholder Y / floating routes).
 - Hide `/World/OSM_Roads` via the payload orchestrator — `prim.SetActive` only.
+- Place OSM with pyproj EPSG:3006 / SWEREF (~175 km vs CBO) or raw `ecefToUsdTransform` without `GeoCoordinateService`. Live tileset XZ identity is correct — ENU origin *is* the city origin; do not treat that as “unset → roads at world origin”.
+- Divide the live graph or `gothenburg_roads.usda` by 100 — those files are already metres.
 - Let `osmNavigateSetMode` drive production CU OSM legs, or rename `walking` / `wheelchair` / `car`.
+- Expect pin-anywhere overlay while City Navigate has a destination selected — `osmNavigate` wins the pick.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -52,7 +57,7 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 **Two steps** (both are needed for production terrain-aligned routes):
 
-1. **`generate_roads.py`** — fetches Overpass data (highway ∪ railway), writes `osm_cache.json`, ellipsoid-height `gothenburg_roads.usda`, and `gothenburg_graph.json` with **flat Y** until step 2 runs. Use `python generate_roads.py --force` or set `OSM_FORCE_REFETCH=1` once when the Overpass query or filters change so the cache is not reused.
+1. **`generate_roads.py`** — fetches Overpass data (highway ∪ railway), writes `osm_cache.json`, `gothenburg_roads.usda`, and `gothenburg_graph.json` with **placeholder Y** (CBO pin height) until step 2 runs. Use `python generate_roads.py --force` or set `OSM_FORCE_REFETCH=1` once when the Overpass query or filters change so the cache is not reused.
 2. **`bake_roads.bat`** — from `kit-app-template-main/source/data/osm/` (or invoke that path from anywhere). The batch **`pushd`s to `kit-app-template-main` root**, runs `repo.bat build`, then launches Kit headlessly with `--exec source\data\osm\bake_terrain_roads.py`. **Working directory must be the Kit app root** so `repo.bat` and the `--exec` path resolve; do not run `--exec` from the repo parent folder alone or Kit reports *Can't find a file to execute*.
 
 `bake_terrain_roads.py` raycasts **every node** in `osm_cache.json` (roads and rail) onto terrain meshes; the graph meta gets `"terrain_baked": true`.
@@ -61,20 +66,20 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 **Script**: `kit-app-template-main/source/data/osm/generate_roads.py`  
 **Run**: `python generate_roads.py` from `source/data/osm/` (needs `pxr` / USD Python).  
-**Outputs**: `osm_cache.json`; `gothenburg_roads.usda` and `gothenburg_graph.json` at **WGS-84 ellipsoid Y** — routes float until the terrain bake updates Y.
+**Outputs**: `osm_cache.json`; `gothenburg_roads.usda` and `gothenburg_graph.json` at **placeholder Y** (CBO pin height) — routes sit on a flat plane until the terrain bake updates Y.
 
 ### Terrain-following bake (required for ground-aligned Y)
 
 **Script**: `source/data/osm/bake_terrain_roads.py` (Kit `--exec`)  
 **Run**: **`bake_roads.bat`** (recommended) as above; it sets cwd correctly.
 **What it does**:
-1. Opens the scene in Kit (headless via `--no-window`, RTX rendering disabled for speed)
+1. Opens the scene in Kit (headless via `--no-window`, RTX rendering disabled for speed). If Kit already opened `main_scene` (`--/app/auto_load_usd`), wait for that stage — do not `open_stage_async` again (`UsdContext busy`).
 2. Applies `PhysicsCollisionAPI` to all mesh prims under `*_Terrain` Xforms on the session layer (temporary colliders, batched in groups of 50 with pauses to avoid GPU cooking crashes)
 3. Disables all pre-existing non-terrain colliders (arena walls, etc.) on the session layer so raycasts only hit terrain surfaces
-4. Starts physics simulation and polls for PhysX readiness
-5. Reads Cesium `ecefToUsdTransform` from the live stage
+4. Starts physics simulation and polls for PhysX readiness (probe near Scandinavium city metres, not world origin)
+5. Builds the same Cesium ENU + CBO city XZ converter as `generate_roads.py` (`init_latlon_converter(stage=…)`)
 6. Loads `osm_cache.json`, converts all cached way nodes (highway + railway) to scene coords
-7. Raycasts each node downward via PhysX using **multi-pass penetration**: fires up to 5 `raycast_closest` calls per node, each starting below the previous hit, to find the **lowest** terrain surface (bypasses bridges/overpasses in favour of actual ground). Only accepts hits on prims with `Terrain` in their path.
+7. Raycasts each node downward via PhysX using **multi-pass penetration**: fires up to 5 `raycast_closest` calls per node, each starting below the previous hit, to find the **lowest** terrain surface (bypasses bridges/overpasses in favour of actual ground). Only accepts hits on prims with `Terrain` in their path. Aborts without overwriting OSM files if 0 terrain meshes or 0 raycast hits.
 8. **Iterative grade-based spike removal** (max 10% slope): flags consecutive road nodes whose Y difference implies >10% grade; the higher node is removed. Runs iteratively to erode elevated segments (bridges, ramps) from their edges inward. Removed nodes are then repaired by averaging surviving road-neighbor Y values (cascading repair fills in gaps).
 9. Subdivides long road segments (max 10 m) with **linear Y interpolation** between nodes (no runtime raycasts for subdivision points)
 10. Writes `gothenburg_roads.usda` and `gothenburg_graph.json` with terrain-following Y values
@@ -93,31 +98,32 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 ### Coordinate system
 
-**Graph data uses Cesium-aligned world-space coordinates (generated offline):**
-- WGS-84 lat/lon → ECEF → USD via `cesium:ecefToUsdTransform` from `/CesiumGeoreference`
-- +X = East, +Z = South (−North), +Y = Up, 1 unit = 1 cm
-- Y values are terrain ground-level height (from multi-pass PhysX raycast + grade-based spike filter) when terrain-baked, or ellipsoid height when flat
+**Graph and road USDA use composed city metres (generated offline):**
+- WGS-84 lat/lon → Cesium ENU (same math as `GeoCoordinateService`). Extra CBO city XZ from `cboWorkedExample.omniverseTileLocalM` only when the pin is still ≥ 50 m off (live `main_scene`: ENU origin is city `(0,0,0)`, so the delta is ~0)
+- +X = East, +Z = South (−North), +Y = Up, 1 unit = 1 m (`metersPerUnit = 1`)
+- Stadium neighbourhood is around **(4200, y, 2100)**; Cesium / city origin is **`(0, 0)`**; Skandinavium pin is **`(4263.838, 9.32236, 2215.47)`**
+- Y values are terrain ground-level height (from multi-pass PhysX raycast + grade-based spike filter) when terrain-baked, or CBO pin Y as a placeholder when flat
 
-**POI conversion** uses `GeoCoordinateService` from `younite.usd_viewer_stage_core_extension` — same WGS84 ENU tangent-plane math as all other extensions.
+**POI conversion** uses `GeoCoordinateService.latlon_to_usd`. `latlon_to_city_aligned_usd` stays as a wrapper that adds nothing when geo is already city-aligned. Offline `generate_roads.py` still compares the CBO pin itself (no Kit geo service).
 
 ### Road & rail categories (visual USDA)
 
 Defined in `ROAD_STYLES` / `RAILWAY_VALUE_TO_VISUAL` in `generate_roads.py`. Colours are approximate RGB descriptions.
 
-| Visual key | OSM source | Colour (approx) | Width (cm) | Y offset |
+| Visual key | OSM source | Colour (approx) | Width (m) | Y offset (m) |
 |---|---|---|---|---|
-| motorway | `highway=motorway` | Red | 1400 | 0 |
-| trunk | `trunk` | Orange | 1000 | 20 |
-| primary | `primary` | Yellow | 700 | 40 |
-| secondary | `secondary` | Blue | 600 | 60 |
-| tertiary | `tertiary` | Green | 500 | 80 |
-| residential | `residential`, `living_street`, `unclassified` | Grey | 400 | 100 |
-| pedestrian | `footway`, `pedestrian`, `path`, `cycleway` | Purple | 250 | 120 |
-| steps | `steps` | Brown | 150 | 130 |
-| rail_tram | `railway=tram` | Yellow-gold | 120 | 5 |
-| rail_light_rail | `railway=light_rail` | Cyan | 130 | 5 |
-| rail_subway | `railway=subway` | Purple | 200 | 0 |
-| rail_main | `railway=rail`, `narrow_gauge`, `preserved`, `monorail`, `construction`, … | Brown-grey | 220 | 0 |
+| motorway | `highway=motorway` | Red | 14.0 | 0 |
+| trunk | `trunk` | Orange | 10.0 | 0.20 |
+| primary | `primary` | Yellow | 7.0 | 0.40 |
+| secondary | `secondary` | Blue | 6.0 | 0.60 |
+| tertiary | `tertiary` | Green | 5.0 | 0.80 |
+| residential | `residential`, `living_street`, `unclassified` | Grey | 4.0 | 1.00 |
+| pedestrian | `footway`, `pedestrian`, `path`, `cycleway` | Purple | 2.50 | 1.20 |
+| steps | `steps` | Brown | 1.50 | 1.30 |
+| rail_tram | `railway=tram` | Yellow-gold | 1.20 | 0.05 |
+| rail_light_rail | `railway=light_rail` | Cyan | 1.30 | 0.05 |
+| rail_subway | `railway=subway` | Purple | 2.00 | 0 |
+| rail_main | `railway=rail`, `narrow_gauge`, `preserved`, `monorail`, `construction`, … | Brown-grey | 2.20 | 0 |
 
 Y offsets stagger categories to reduce z-fighting. Terrain-baked output adds a small hover above the mesh (see script constants).
 
@@ -138,7 +144,7 @@ Road visuals map to five **road** classes; rail visuals map to three **rail** cl
 
 ### Mode cost table
 
-Each edge weight in Dijkstra is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][wheelchair_tag]`. A `None` multiplier **hard-excludes** the edge.
+Each edge weight in Dijkstra is `dist_m × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][wheelchair_tag]`. A `None` multiplier **hard-excludes** the edge.
 
 | Class | walking | wheelchair | car | tram | train |
 |---|---|---|---|---|---|
@@ -165,10 +171,11 @@ Each edge weight in Dijkstra is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCE
 ### Scene integration
 
 Roads are in the scene composition but **deactivated** by default (`active = false`):
-- `source/data/scenes/sublayers/osm_layer.usda` is a sublayer of `main_scene.usda`
+- `source/data/scenes/sublayers/osm_layer.usda` is a sublayer of live `main_scene.usda`
 - `/World/OSM_Roads` has `active = false` — composed but not traversed/rendered at startup
 - The extension calls `prim.SetActive(True/False)` to toggle on demand
 - With terrain-baked roads, the prim translate is `(0, 0, 0)` — roads are already in world space
+- When the road map is on, bird-eye picks can hit `motorway` (etc.) ribbons before ground; pin-anywhere still snaps through the graph. Close City Navigate before placing a pin (`osmNavigate` wins the pick).
 
 ## Graph data (`gothenburg_graph.json`)
 
@@ -180,14 +187,14 @@ Current **`schema_version`: 3** with **`includes_railway`: true** when the Overp
     "schema_version": 3,
     "includes_railway": true,
     "terrain_baked": true,
-    "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]"
+    "adjacency_tuple": "[neighbour_id, dist_m, class, wheelchair_access_or_null]"
   },
   "nodes": { "<osm_node_id>": [x, y, z], ... },
   "adjacency": {
     "<osm_node_id>": [
-      ["<neighbour_id>", dist_cm, "pedestrian", null],
-      ["<neighbour_id>", dist_cm, "tram", null],
-      ["<neighbour_id>", dist_cm, "residential", "yes"],
+      ["<neighbour_id>", dist_m, "pedestrian", null],
+      ["<neighbour_id>", dist_m, "tram", null],
+      ["<neighbour_id>", dist_m, "residential", "yes"],
       ...
     ],
     ...
@@ -195,10 +202,10 @@ Current **`schema_version`: 3** with **`includes_railway`: true** when the Overp
 }
 ```
 
-- Coordinates are in scene units (cm)
+- Coordinates are composed city metres
 - Edges are bidirectional (each direction stored explicitly)
-- Edge weights are Euclidean distance in cm between connected nodes
-- Adjacency tuples are `[neighbour_id, dist_cm, class, access]`:
+- Edge weights are Euclidean XZ distance in metres between connected nodes
+- Adjacency tuples are `[neighbour_id, dist_m, class, access]`:
   - `class` ∈ road classes above **or** `tram` / `light_rail` / `rail_heavy`
   - `access` ∈ `yes` / `no` / `limited` / `null` (native OSM `wheelchair=*` on the way, mostly on highways)
 - `OsmGraphService.load()` remains backward-compatible with older 2- and 3-tuple adjacency rows (legacy warning once).
@@ -215,12 +222,12 @@ Core pathfinding service. Stateless after loading — safe to call from any cont
 
 - **`load(graph_path=None)`** — loads `gothenburg_graph.json`; auto-discovers path if None. Precomputes per-mode valid-node sets and connected-component labels (so `nearest_node` in car mode cannot snap onto a footway-only node, etc.).
 - **`nearest_node(x, z, *, mode='walking', component=None) -> str | None`** — brute-force nearest **mode-reachable** node by Euclidean XZ distance. When `component` is given, it is resolved against the mode-scoped labelling.
-- **`shortest_path(start_id, end_id, *, mode='walking') -> (list[str], float)`** — mode-aware Dijkstra. Edge weight is `dist_cm × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][access]`; `None` in either table skips the edge. The returned distance is **true metric distance in cm** (unweighted sum), so walking-time estimates stay accurate regardless of the cost multipliers.
+- **`shortest_path(start_id, end_id, *, mode='walking') -> (list[str], float)`** — mode-aware Dijkstra. Edge weight is `dist_m × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][access]`; `None` in either table skips the edge. The returned distance is **true metric distance in metres** (unweighted sum), so walking-time estimates stay accurate regardless of the cost multipliers.
 - **`edge_class(a, b) -> str | None`** — class string of the edge a→b (used by `OsmLegPlanner` to attach per-segment classes to the returned polyline).
 - **`path_to_coords(path) -> list[tuple[float,float,float]]`** / **`path_to_edge_classes(path) -> list[str]`** — parallel lists for the polyline and its per-edge class tags.
 - **`main_component_id(mode='walking') -> int | None`** / **`component_of(nid, mode='walking') -> int | None`** — connected-component queries, mode-scoped.
 - **`available_modes()`** — classmethod returning all modes from `MODE_COSTS` (includes `tram` and `train` after rail graph support).
-- **`estimate_walk_time(distance_cm) -> float`** — seconds at `DEFAULT_WALK_SPEED_M_PER_S = 1.3`
+- **`estimate_walk_time(distance_m) -> float`** — seconds at `DEFAULT_WALK_SPEED_M_PER_S = 1.3`
 - **`node_coords(nid) -> tuple | None`** — single node coordinate lookup
 - **`is_loaded`** — property, True after successful `load()`
 
@@ -231,8 +238,8 @@ Draws/clears the calculated route as a `UsdGeom.BasisCurves` ribbon on the **ses
 **Constants:**
 - `ROUTE_PRIM_PATH = "/World/OSM_Route"`
 - `ROUTE_COLOR = Gf.Vec3f(0.0, 0.95, 0.95)` — bright cyan
-- `ROUTE_WIDTH = 250.0` cm
-- `ROUTE_HOVER = 200.0` — route floats 2 m above terrain surface
+- `ROUTE_WIDTH = 2.50` m
+- `ROUTE_HOVER = 2.0` m above terrain surface
 
 **Terrain following:** Route points use the Y values from the graph (terrain-baked via `bake_terrain_roads.py`) plus a `ROUTE_HOVER` offset. No runtime raycasts needed — the graph already contains accurate terrain surface heights. Subdivision between graph nodes uses linear Y interpolation.
 
@@ -247,7 +254,7 @@ Orchestrates the full flow: loads graph + POIs, listens for events, calculates r
 **Startup:**
 1. Creates `OsmGraphService` instance (does **not** load the graph — deferred to first use)
 2. Subscribes to events
-3. Nothing else — roads are not in the scene, graph is not loaded, POIs are not converted
+3. Nothing else — `/World/OSM_Roads` is composed but `active = false`, graph is not loaded, POIs are not converted
 4. Graph (large node count — same order as `gothenburg_graph.json`) and POIs lazy-load on first `osmNavigateSetPoi` event (when user selects a POI in the city navigate widget)
 
 **Road network management (active/inactive):**
@@ -292,7 +299,7 @@ With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation i
 | `osmNavigateToggleMap` | Web → Kit | `{ visible: bool }` | Activate / deactivate road network prim |
 | `younite.pick.result` | Kit internal | `{ intent: "osmNavigate", hit: { world: {x,y,z} } }` | Click position for route start |
 | `osmRouteResult` | Kit → Web | `{ success, distanceMeters, estimatedTimeSeconds, poiId }` | Route calculation result |
-| `playerPathClassChange` | Kit → Web (outbound) | `{ prev, next, segIdx, routeId }` | Fired by `PointClickAutoMover` on every path-class transition as the player walks a route (navmesh → bridge → pedestrian → residential → …). Logged to the console behind `_LOG_PATH_CLASS = True` in `auto_mover.py`. Currently emitted but unsubscribed — the channel is pre-wired for future context-aware behaviours (street-traffic SFX, entrance affordances, mode-aware camera). |
+| `playerPathClassChange` | Kit → Web (outbound) | `{ prev, next, segIdx, routeId }` | Fired by `PointClickAutoMover` on every path-class transition as the player walks a route (navmesh → bridge → pedestrian → residential → …). The web shows the same lower-stream status pill as hold-to-nudge: `bridge` → `stream.osmBridgeActive`, OSM road/rail classes → `stream.osmPathActive`. Cleared when the class returns to `navmesh` or auto-move stops. |
 
 ## Frontend files
 
@@ -319,7 +326,7 @@ The existing production CU accessibility toggle (`By foot` / `Wheelchair`, wired
 Add entries to `source/data/geo_layer/example_geo_data.json` with `id`, `lat`, `lon`. Also add to the `POIS` array in `OsmNavigateWidget.tsx`.
 
 ### Extending the road or rail network
-Edit the Overpass query / `HIGHWAY_FILTER` / railway `RAILWAY_VALUE_TO_VISUAL` / `ROAD_STYLES` in `generate_roads.py`, then **`python generate_roads.py --force`** (or `OSM_FORCE_REFETCH=1`) and **`bake_roads.bat`**. Skipping the bake leaves ellipsoid Y in the graph.
+Edit the Overpass query / `HIGHWAY_FILTER` / railway `RAILWAY_VALUE_TO_VISUAL` / `ROAD_STYLES` in `generate_roads.py`, then **`python generate_roads.py --force`** (or `OSM_FORCE_REFETCH=1`) and **`bake_roads.bat`**. Skipping the bake leaves placeholder Y in the graph.
 
 ### Re-baking after terrain changes
 Run `bake_roads.bat` (optionally `<scene_name>`). The batch navigates to `kit-app-template-main`, builds, launches Kit headlessly, applies temporary terrain colliders, disables non-terrain colliders, raycasts all cached nodes with multi-pass penetration and grade-based spike removal, and writes `gothenburg_roads.usda` + `gothenburg_graph.json`. Reuses `osm_cache.json`. Runtime is typically a few minutes on a workstation (Kit may exit with a non-zero code on PhysX teardown while files are valid — see batch file notes).
@@ -334,10 +341,10 @@ graph.load()
 mode = "wheelchair"
 start = graph.nearest_node(scene_x, scene_z, mode=mode)
 end = graph.nearest_node(dest_x, dest_z, mode=mode)
-path, dist_cm = graph.shortest_path(start, end, mode=mode)
+path, dist_m = graph.shortest_path(start, end, mode=mode)
 coords = graph.path_to_coords(path)
 classes = graph.path_to_edge_classes(path)
-walk_seconds = graph.estimate_walk_time(dist_cm)
+walk_seconds = graph.estimate_walk_time(dist_m)
 ```
 
 ### Custom route visualization
@@ -355,6 +362,6 @@ osm_route_drawer.clear_route(stage)
 - NavMesh local pathfinding: `.cursor/rules/topics/navmesh-areas.mdc`
 - Route measurement (NavMesh-based): `.cursor/rules/topics/route-measurement.mdc`
 - Geo POI data: `younite.geo_poi_extension`, `source/data/geo_layer/example_geo_data.json`
-- Coordinate conversion: `GeoCoordinateService` in `younite.usd_viewer_stage_core_extension`
+- Coordinate conversion: `latlon_to_city_aligned_usd` / `GeoCoordinateService` in `younite.usd_viewer_stage_core_extension`
 - Payload orchestrator (visibility): `.cursor/rules/topics/payload-orchestrator.mdc`
 - Bird-eye pin anywhere (OSM bridge when user taps outside the arena NavMesh — reuses `OsmGraphService` for entrance-to-click routing and drives auto-move via synthetic `navmeshRouteWaypoints`): `.cursor/rules/topics/bird-eye-pin-anywhere.mdc`

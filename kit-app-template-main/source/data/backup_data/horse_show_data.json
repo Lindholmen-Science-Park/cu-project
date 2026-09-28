@@ -1,5 +1,5 @@
 {
-  "_comment": "CMS event data[] template — Gothenburg Horse Show rich media + environmental beds. Replace <generate-uuid> and media/<upload-id>/ with CMS values.",
+  "_comment": "CMS event data[] template — Gothenburg Horse Show rich media + environmental beds. placement.position is metre-native for main_scene (rebased from the old cm stage). Replace <generate-uuid> and media/<upload-id>/ with CMS values. Environmental beds have no placement (USD anchors).",
   "rowCount": 18,
   "rows": [
     {
@@ -7,7 +7,7 @@
       "kind": "videobook",
       "enabled": true,
       "placement": {
-        "position": [2568.2810000402915, 2460.0306797947032, -824.7920836704492],
+        "position": [4287.13927301, 7.60171793076, 2205.15887928],
         "rotation": [0, 0, 0],
         "offset": [0, 0, 0]
       },
@@ -84,7 +84,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [-5069.21630859375, 2332.102294921875, -5424.994140625],
+        "position": [4210.76429992, 6.32243408203, 2159.15685872],
         "rotation": [0, 298.93588, 0],
         "offset": [0, 0, 0]
       },
@@ -109,7 +109,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [-1215.3990478515625, 2369.800048828125, -4821.9970703125],
+        "position": [4249.30247253, 6.69941162109, 2165.18682942],
         "rotation": [0, 189, 0],
         "offset": [0, 0, 0]
       },
@@ -134,7 +134,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [-3766.523193359375, 2467.801025390625, 118.50434112548828],
+        "position": [4223.79123108, 7.67942138672, 2214.59184353],
         "rotation": [0, 0, 0],
         "offset": [0, 0, 0]
       },
@@ -159,7 +159,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [-2429.49560546875, 2467.801025390625, 739.9688720703125],
+        "position": [4237.16150695, 7.67942138672, 2220.80648884],
         "rotation": [0, -83, 0],
         "offset": [0, 0, 0]
       },
@@ -184,7 +184,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [-4172.1005859375, 3448.89990234375, 960.3067626953125],
+        "position": [4219.73545715, 17.4904101562, 2223.00986775],
         "rotation": [0, -75, 0],
         "offset": [0, 0, 0]
       },
@@ -209,7 +209,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [782.261474609375, 2471.801025390625, 4802.42041015625],
+        "position": [4269.27907776, 7.71942138672, 2261.43100422],
         "rotation": [0, 3, 0],
         "offset": [0, 0, 0]
       },
@@ -234,7 +234,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [-3389.1552734375, 2956.7998046875, 3539.3447265625],
+        "position": [4227.56491027, 12.5694091797, 2248.80024739],
         "rotation": [0, -67, 0],
         "offset": [0, 0, 0]
       },
@@ -259,7 +259,7 @@
       "kind": "spatialSound",
       "enabled": true,
       "placement": {
-        "position": [-1896.423095703125, 2301.801025390625, 603.6911926269531],
+        "position": [4242.49223205, 6.01942138672, 2219.44371205],
         "rotation": [0, -82, 0],
         "offset": [0, 0, 0]
       },
@@ -284,7 +284,7 @@
       "kind": "video360",
       "enabled": true,
       "placement": {
-        "position": [-5121.273767369036, 2330.486572265625, -5895.703556735977],
+        "position": [4210.24372534, 6.30627685547, 2154.44976455],
         "rotation": [0, 0, 0],
         "offset": [0, 0, 0]
       },
@@ -309,7 +309,7 @@
       "kind": "video360",
       "enabled": true,
       "placement": {
-        "position": [-1546.157407121112, 2371.7998046875, -4281.421250256303],
+        "position": [4245.99488894, 6.71940917969, 2170.59258762],
         "rotation": [0, 0, 0],
         "offset": [0, 0, 0]
       },
@@ -334,7 +334,7 @@
       "kind": "video360",
       "enabled": true,
       "placement": {
-        "position": [-2429.56103515625, 2471.7998046875, -242.53727260103906],
+        "position": [4237.16085266, 7.71940917969, 2210.9814274],
         "rotation": [0, 0, 0],
         "offset": [0, 0, 0]
       },
@@ -359,7 +359,7 @@
       "kind": "video360",
       "enabled": true,
       "placement": {
-        "position": [2885.64599609375, 2451.801025390625, 1375.1763916015625],
+        "position": [4290.31292297, 7.51942138672, 2227.15856404],
         "rotation": [0, 0, 0],
         "offset": [0, 0, 0]
       },
@@ -384,7 +384,7 @@
       "kind": "video360",
       "enabled": true,
       "placement": {
-        "position": [-1895.5583397823873, 2300.7705208425946, -357.1116968804116],
+        "position": [4242.50087961, 6.00911634124, 2209.83568315],
         "rotation": [0, 0, 0],
         "offset": [0, 0, 0]
       },

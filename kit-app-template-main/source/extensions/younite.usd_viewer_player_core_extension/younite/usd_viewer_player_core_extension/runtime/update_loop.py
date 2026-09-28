@@ -9,6 +9,42 @@ import carb.eventdispatcher
 _HUD_INTERVAL_S = 1.0
 # Ignore Kit's huge first-hitch ``dt`` in averages (startup / bake).
 _DT_STAT_CAP_S = 0.5
+# Drop only a real stall (alt-tab, resize hitch). 0.5 s is still one
+# polyline step at 2 FPS — a tighter cap makes a 10 FPS scene walk slower
+# than main, which applied the whole frame dt.
+_MAX_MOVEMENT_DT_S = 0.5
+_FALLBACK_MOVEMENT_DT_S = 1.0 / 60.0
+
+
+class MovementClock:
+    """Real-time step for USD-translate movement (point-and-click auto-move).
+
+    Kit's ``payload["dt"]`` matches wall clock while the renderer is healthy.
+    A streaming resolution reconnect can leave it a small fraction of the gap
+    since the previous update, so the same 1.4 m/s walk starts crawling in
+    either direction of a resize. Step from time since the last callback.
+    The first sample still uses the payload (no prior stamp).
+    """
+
+    def __init__(self) -> None:
+        self._last: Optional[float] = None
+
+    def reset(self) -> None:
+        self._last = None
+
+    def step(self, payload_dt: float) -> float:
+        now = time.perf_counter()
+        prev = self._last
+        self._last = now
+        if prev is None:
+            dt = float(payload_dt) if payload_dt > 0.0 else _FALLBACK_MOVEMENT_DT_S
+        else:
+            dt = now - prev
+            if dt <= 0.0:
+                dt = 0.0
+        if dt > _MAX_MOVEMENT_DT_S:
+            return _MAX_MOVEMENT_DT_S
+        return dt
 
 
 class _FpsWindow:
@@ -62,8 +98,10 @@ class PlayerUpdateLoop:
         self._h = host
         self._update_subscription: Optional[Any] = None
         self._fps = _FpsWindow()
+        self._clock = MovementClock()
 
     def start(self) -> None:
+        self._clock.reset()
         self._fps.reset()
         try:
             import omni.kit.app
@@ -80,6 +118,7 @@ class PlayerUpdateLoop:
 
     def stop(self) -> None:
         self._update_subscription = None
+        self._clock.reset()
         self._fps.reset()
 
     def _on_update(self, event) -> None:
@@ -101,9 +140,9 @@ class PlayerUpdateLoop:
             except Exception:
                 dt = 0.0
             payload_dt = dt
-            fallback = dt <= 0.0
-            if fallback:
-                dt = 1.0 / 60.0
+            # HUD keeps Kit's payload dt so dt/wall still shows a stalled sim clock.
+            # Movers use wall time so a bad payload cannot crawl the auto-move.
+            dt = self._clock.step(payload_dt)
             try:
                 self._fps.note(payload_dt)
             except Exception:
@@ -124,6 +163,13 @@ class PlayerUpdateLoop:
 
             h._set_manual_input_enabled(manual_enabled)
 
+            try:
+                grab = getattr(h, "_world_grab_handler", None)
+                if grab and hasattr(grab, "tick"):
+                    grab.tick(dt)
+            except Exception:
+                pass
+
             mc = getattr(h, "_movement_controller", None)
             if mc:
                 mc.update(dt)
@@ -141,31 +187,32 @@ class PlayerUpdateLoop:
                 pass
 
             try:
+                zoom_svc = getattr(h, "_bird_eye_zoom", None)
+                if zoom_svc and hasattr(zoom_svc, "update"):
+                    zoom_svc.update(dt)
+            except Exception:
+                pass
+
+            try:
                 yaw_svc = getattr(h, "_bird_eye_yaw", None)
                 if yaw_svc and hasattr(yaw_svc, "tick"):
                     yaw_svc.tick(dt)
             except Exception:
                 pass
 
-            # If manual movement is active, cancel any running point&click auto-move path.
+            fly_mode = bool(getattr(h, "_player_fly_mode", False))
             try:
                 manual_active = bool(getattr(h, "_manual_move_active", False))
-                if manual_active and pcm and hasattr(pcm, "is_active") and pcm.is_active():
+                if pcm and hasattr(pcm, "is_active") and pcm.is_active() and (manual_active or fly_mode):
                     pcm.stop()
-            except Exception:
-                pass
-
-            # Auto-move step (only when not interrupted by manual movement)
-            try:
-                manual_active = bool(getattr(h, "_manual_move_active", False))
-                if pcm and (not manual_active):
+                if pcm and (not manual_active) and (not fly_mode):
                     pcm.update(dt)
             except Exception:
                 pass
 
             try:
                 nudge = getattr(h, "_position_nudge_handler", None)
-                if nudge and hasattr(nudge, "tick"):
+                if nudge and hasattr(nudge, "tick") and (not fly_mode):
                     nudge.tick(dt)
             except Exception:
                 pass

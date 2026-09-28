@@ -1,0 +1,82 @@
+---
+description: Arena zone rings — authored arena_rings.json (outside / corridor / seating / bowl), Tools overlay, nearest-node attach.
+globs:
+  - "**/arena_rings.json"
+  - "**/arena_rings.py"
+  - "**/arena_rings_overlay_service.py"
+alwaysApply: false
+status: stable
+---
+
+# Arena zone rings
+
+Authored closed XZ rings for Scandinavium: plaza vs building, concourse vs seating vs pitch. **Source of truth:** `config/arena_rings.json` (world metres). Same idea as `navigation_graph.json` — hand-maintained, **no** bake/extract script.
+
+`classify_pos` / `player_zone` drive start/goal attach kinds and corridor-first so nearest-node does not snap through walls. 15 m bowl-proximity is fallback only if the JSON is missing.
+
+## Invariants
+- Indoor = `arena_cylinder` ∪ `foyer_wing`. Outside = beyond that union. Do not use `outer_footprint` alone for classify (hull visualisation of the whole building).
+- `inner_wall` = concourse vomitory (`arena_inner_*` at Y 6.546). **Omit** upper-bowl `arena_inner_E`, `H`, `P`, `S`.
+- Seating vs corridor-under-stands: XZ between `inner_wall` and `bowl_high`, Y near interpolated seat surface (`seating_y_margin_m` 2 m). Same XZ at concourse Y is corridor.
+- `foyer_wing` follows the restaurant/foyer outline **plus** the south `arena_cylinder` arc between the two mouth corners — never a convex-hull chord through the concourse.
+- Overlay: 1 m spheres on session layer `/World/ArenaRingsOverlay`; payload orchestrator `source="younite.navmesh_dev_overlays"`. Dev kit Tools only.
+- Attach kinds by zone: `outside` → `outside` / `main_entrance` only (never indoor `corridor_*` — Recast often leaks a short walk through the outer wall). Far plaza approaches walk `outer_footprint` (+4 m) to those door nodes. `corridor` → ring; `seating`/`bowl` → bowl/stair. Two-phase / `corridor_{sec}` only when dest attach is bowl/stair — door and foyer dests A* to their nearest ring node (main entrance is on the path). Trailing via U-turn trim (`trim_overshoot_path_ids`) drops a last node that overshoots dest on the same floor; never when dest is seating/pitch or the hop changes Y.
+
+## Key files
+- `config/arena_rings.json`
+- `navigation_graph/arena_rings.py` — `load_arena_rings`, `classify_xz`, `classify_pos`, `player_zone`, `attach_kinds_for_zone`, `outdoor_approach_vias`
+- `navigation_graph/nodemap_attach.py` — zone-gated `attach_start` / `attach_goal`
+- `navigation_graph/planner.py` — `use_corridor_first`
+- `navigation_graph/nodemap_route.py` — attach → A* → overshoot trim → plaza hull / plaza→seat stitch
+- `navigation_graph/spatial_index.py` — `infer_destination_section` (seating/pitch only)
+- `navigation_graph/via_utils.py` — `trim_overshoot_path_ids`
+- `navmesh_dev_overlays_extension/.../arena_rings_overlay_service.py`
+- Dev → Tools: `ToolsSubmenu.tsx`, `useNavmeshCore.ts`
+
+## Events
+- Web → Kit: `arenaRingsOverlayShow` `{ visible }`
+- Kit → Web: `arenaRingsOverlayStatus` `{ visible }`
+- World state: `arenaRingsOverlayVisible` (default off)
+
+## Do not
+- Restore `build_arena_rings.py` / usdcat mesh extract, or regenerate this JSON from USD.
+- Put upper vomitories E/H/P/S on `inner_wall`, or reconnect foyer mouth with a straight concourse chord.
+- Use 15 m bowl-node proximity (`is_near_bowl_graph`) when rings loaded — that is fallback only.
+- Infer a bowl section for plaza / foyer / concourse dests from a nearby `section_entrance` (`infer_destination_section` is seating/pitch only).
+- `MakeVisible` / `MakeInvisible` on overlay prims.
+
+## Appendix — skip unless debugging this subsystem
+
+### Rings
+
+| Key | Overlay | Meaning |
+|---|---|---|
+| `outer_footprint` | white | Convex hull of cylinder + foyer (visual building outline) |
+| `arena_cylinder` | orange | Takkant eaves, Y dropped to `ground_y` |
+| `foyer_wing` | yellow | Front-section slab; mouth spliced to cylinder wall |
+| `inner_wall` | blue | 14 concourse `arena_inner_*` |
+| `bowl_high` | magenta | Outermost seats per azimuth |
+
+`center_xz` ≈ `(4264.011, 2220.604)`. `ground_y` 5.341, `concourse_y` 6.546.
+
+### Classify
+
+`classify_xz` → `outside` / `bowl` / `corridor`. `classify_pos` upgrades corridor → `seating` when XZ is inside `bowl_high` and Y ≥ seat-surface − 2 m.
+
+### Routing attach
+
+| Zone | Start nodes | Corridor-first (two-phase via `corridor_{sec}`) |
+|---|---|---|
+| `outside` | `scandinavium_outside_*` then `main_entrance` (never indoor ring) | only when dest attach is bowl/stair (seat / stands) |
+| `corridor` | `corridor` / `section_entrance` / `main_entrance` | seats only |
+| `seating` / `bowl` | `bowl` / `stair` | **off** — dest seat letter vs dest section is the same, so seat→seat is always direct A* |
+
+`use_corridor_first` also requires dest attach kind ∈ `bowl` / `stair`. Plaza / foyer / concourse dests attach to door or ring nodes; A* walks `main_entrance` when it is on that path. `infer_destination_section` does not guess a section from a nearby vomitory (that forced foyer → `corridor_U` then back). After A*, `trim_overshoot_path_ids` drops a last via that overshoots dest on the **same floor** (foyer vs `corridor_UA`); dest seating/pitch or a Y hop is never trimmed. `is_outside_arena_bowl` is “not seating/pitch” via rings. Goal attach uses the dest position’s zone the same way (seat id still wins).
+
+Graph `scandinavium_outside_01`–`08` currently sit only at the **front plaza** (doors). Behind the arena, attach still uses those nodes, then `outdoor_approach_vias` walks `outer_footprint` (+4 m) the short way around so NavMesh does not stitch through the bowl. Add more `outside` nodes in Node Planner if a tighter street ring is needed.
+
+Stacked sections (P rows 27–39 above O rows 0–26) share two graph links at ~15.5 m (`stairs-P-26` ↔ `bowl_O_26_*`). Seat P → seat O is direct A* through the O bowl, not two-phase via `corridor_O`. The OP concourse stair tower is for ring travel.
+
+### Overlay colours / reload
+
+White hull, orange eaves, yellow foyer, blue inner, magenta seats. Toggle Hide/Show arena rings to reload JSON (`force_reload=True`). Related overlay pattern: `navmesh-dev-overlays.mdc`.

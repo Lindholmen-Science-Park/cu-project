@@ -82,10 +82,10 @@ class TransitOsmMixin:
         valid = getattr(g, "_valid_nodes_by_mode", {}).get(mode) or set()
         nodes: Dict[str, Any] = getattr(g, "_nodes", {}) or {}
         try:
-            cell = float(os.environ.get("TRANSIT_LIVE_OSM_GRID_CELL_CM", "").strip() or "30000")
+            cell = float(os.environ.get("TRANSIT_LIVE_OSM_GRID_CELL_M", "").strip() or "300")
         except (TypeError, ValueError):
-            cell = 30_000.0
-        self._osm_grid_cell_cm = max(8000.0, min(cell, 120_000.0))
+            cell = 300.0
+        self._osm_grid_cell_m = max(80.0, min(cell, 2000.0))
         main_comp: Optional[int] = None
         comps: Optional[Dict[str, int]] = None
         if self._osm_main_component_only():
@@ -95,7 +95,7 @@ class TransitOsmMixin:
                 main_comp = None
             if main_comp is not None:
                 comps = getattr(g, "_components_by_mode", {}).get(mode)
-        key = f"{mode}|{main_comp}|{self._osm_grid_cell_cm}"
+        key = f"{mode}|{main_comp}|{self._osm_grid_cell_m}"
         if self._osm_spatial_key_by_mode.get(mode) == key and mode in self._osm_spatial_by_mode:
             return
         if not valid or not nodes:
@@ -111,8 +111,8 @@ class TransitOsmMixin:
             if not c or len(c) < 3:
                 continue
             gx, gy, gz = float(c[0]), float(c[1]), float(c[2])
-            ix = int(gx // self._osm_grid_cell_cm)
-            iz = int(gz // self._osm_grid_cell_cm)
+            ix = int(gx // self._osm_grid_cell_m)
+            iz = int(gz // self._osm_grid_cell_m)
             bins.setdefault((ix, iz), []).append((str(nid), gx, gy, gz))
         self._osm_spatial_by_mode[mode] = bins
         self._osm_spatial_key_by_mode[mode] = key
@@ -125,7 +125,7 @@ class TransitOsmMixin:
         mode: str,
         main_comp: Optional[int],
     ) -> Optional[str]:
-        want = f"{mode}|{main_comp}|{self._osm_grid_cell_cm}"
+        want = f"{mode}|{main_comp}|{self._osm_grid_cell_m}"
         if self._osm_spatial_key_by_mode.get(mode) != want:
             self._build_osm_spatial_index(mode)
         bins = self._osm_spatial_by_mode.get(mode) or {}
@@ -133,7 +133,7 @@ class TransitOsmMixin:
             if main_comp is not None:
                 return graph.nearest_node(gx, gz, mode=mode, component=main_comp)
             return graph.nearest_node(gx, gz, mode=mode)
-        cell = self._osm_grid_cell_cm
+        cell = self._osm_grid_cell_m
         ix, iz = int(gx // cell), int(gz // cell)
         best_id: Optional[str] = None
         best_d2 = float("inf")
@@ -175,11 +175,11 @@ class TransitOsmMixin:
         raw = (os.environ.get("TRANSIT_LIVE_VEHICLE_Y_FROM_OSM") or "1").strip().lower()
         return raw not in ("0", "false", "no", "off")
 
-    def _osm_y_offset_cm(self) -> float:
-        raw = os.environ.get("TRANSIT_LIVE_VEHICLE_OSM_Y_OFFSET_CM", "").strip()
+    def _osm_y_offset_m(self) -> float:
+        raw = os.environ.get("TRANSIT_LIVE_VEHICLE_OSM_Y_OFFSET_M", "").strip()
         if raw:
             return float(raw)
-        return 90.0
+        return 0.90
 
     def _osm_terrain_y_at_world(self, stage, wx: float, wz: float) -> Optional[float]:
         if not self._ensure_osm_graph() or self._osm_graph is None:
@@ -268,9 +268,9 @@ class TransitOsmMixin:
         if horiz_sq < 4000.0 * 4000.0:
             return None
         horiz = math.sqrt(horiz_sq)
-        n_steps = int(min(8, max(2, horiz / 2000.0)))
+        n_steps = int(min(8, max(2, horiz / 20.0)))
         out: List[Tuple[float, float, float]] = [(x0, y0, z0)]
-        offset = self._osm_y_offset_cm()
+        offset = self._osm_y_offset_m()
         for k in range(1, n_steps):
             t = k / float(n_steps)
             ix = x0 + t * dx

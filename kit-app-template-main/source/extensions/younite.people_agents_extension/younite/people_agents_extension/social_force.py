@@ -1,8 +1,8 @@
 """Helbing social-force steering for people agents.
 
-Y-up / cm stage: callers pass XZ in centimetres and cm/s. The solver converts
-to metres, applies published-scale forces, and returns cm/s. No Omniverse
-imports — keep this file unit-testable.
+Y-up / metre stage: callers pass XZ in metres and m/s. The solver applies
+published-scale forces and returns m/s. No Omniverse imports — keep this
+file unit-testable.
 
 Ped–ped plus optional moving obstacles (the player). No PhysX sweeps, no
 group coherence / gaze (those need explicit group membership).
@@ -30,8 +30,6 @@ from .constants import (
     SFM_YIELD_SPEED,
 )
 
-CM_TO_M = 0.01
-M_TO_CM = 100.0
 _GOAL_STOP_M = 0.10
 
 
@@ -104,17 +102,17 @@ def compute_velocities(
     obstacles: Sequence[ObstacleInput],
     dt: float,
 ) -> Dict[str, Tuple[float, float]]:
-    """Return steered XZ velocity in cm/s for each mobile ped."""
+    """Return steered XZ velocity in m/s for each mobile ped."""
     import numpy as np
 
     if not peds or dt <= 0.0:
         return {}
 
     n = len(peds)
-    pos = np.array([(p.x * CM_TO_M, p.z * CM_TO_M) for p in peds], dtype=np.float64)
-    vel = np.array([(p.vx * CM_TO_M, p.vz * CM_TO_M) for p in peds], dtype=np.float64)
-    goal = np.array([(p.goal_x * CM_TO_M, p.goal_z * CM_TO_M) for p in peds], dtype=np.float64)
-    max_speed = np.array([p.max_speed * CM_TO_M for p in peds], dtype=np.float64)
+    pos = np.array([(p.x, p.z) for p in peds], dtype=np.float64)
+    vel = np.array([(p.vx, p.vz) for p in peds], dtype=np.float64)
+    goal = np.array([(p.goal_x, p.goal_z) for p in peds], dtype=np.float64)
+    max_speed = np.array([p.max_speed for p in peds], dtype=np.float64)
     mobile = np.array([p.mobile for p in peds], dtype=bool)
     max_speed = np.where(mobile, max_speed, 0.0)
 
@@ -144,8 +142,8 @@ def compute_velocities(
         force = force + np.sum(social, axis=1)
 
     if obstacles:
-        obs_pos = np.array([(o.x * CM_TO_M, o.z * CM_TO_M) for o in obstacles], dtype=np.float64)
-        obs_vel = np.array([(o.vx * CM_TO_M, o.vz * CM_TO_M) for o in obstacles], dtype=np.float64)
+        obs_pos = np.array([(o.x, o.z) for o in obstacles], dtype=np.float64)
+        obs_vel = np.array([(o.vx, o.vz) for o in obstacles], dtype=np.float64)
         obs_r = np.array([o.radius_m for o in obstacles], dtype=np.float64)
         pos_diff = pos[:, None, :] - obs_pos[None, :, :]
         vel_diff = vel[:, None, :] - obs_vel[None, :, :]
@@ -171,7 +169,7 @@ def compute_velocities(
     for i, ped in enumerate(peds):
         if not ped.mobile:
             continue
-        out[ped.ped_id] = (float(new_vel[i, 0] * M_TO_CM), float(new_vel[i, 1] * M_TO_CM))
+        out[ped.ped_id] = (float(new_vel[i, 0]), float(new_vel[i, 1]))
     return out
 
 

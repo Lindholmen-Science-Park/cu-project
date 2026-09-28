@@ -9,6 +9,10 @@ from .types import Vec3Ref
 if TYPE_CHECKING:
     from pxr import Gf
 
+# Stage units are metres (`main_scene` metersPerUnit = 1).
+_GROUND_RAY_START_OFFSET_M = 0.50
+_GROUND_RAY_MAX_DISTANCE_M = 5.0
+
 
 def _to_gf_vec3d(value: Vec3Ref) -> "Gf.Vec3d":
     from pxr import Gf
@@ -27,7 +31,7 @@ def resolve_spawn_prim_path_by_leaf_name(stage, leaf_name: str) -> Optional[str]
 
     Tries ``/World/<leaf>`` first (flat spawns). If missing, searches the
     ``/World`` subtree for a prim whose name equals ``leaf_name`` so nested
-    NPC meet points (e.g. ``/World/Saga/PlayerSpawnPoint_Saga``) resolve the
+    NPC meet points (e.g. ``/World/CmsPlacements/<id>/PlayerSpawnPoint_Saga``) resolve the
     same way as ``/World/PlayerSpawnPoint_Foyer``.
     """
     from pxr import Usd, UsdGeom
@@ -71,9 +75,11 @@ def get_world_translation(stage, prim_path: str) -> "Gf.Vec3d":
 
 
 def get_ground_position(stage, prim_path: str) -> "Gf.Vec3d":
-    """
-    Ground position by raycasting downward from the prim's origin.
-    Falls back to world translation if PhysX is unavailable.
+    """Ground under a prim via a short downward PhysX ray.
+
+    Start 0.50 m above the prim, max 5 m down. Longer leftover centimetre
+    values (50 / 500) start the ray above an indoor roof; the first hit is
+    the ceiling and Recast cannot connect roof→floor.
     """
     from pxr import Gf
 
@@ -89,19 +95,29 @@ def get_ground_position(stage, prim_path: str) -> "Gf.Vec3d":
 
         sqi = omni.physx.get_physx_scene_query_interface()
         if sqi:
-            ray_start_offset = 50.0
-            ray_origin = _carb_c.Float3(float(world_pos[0]), float(world_pos[1] + ray_start_offset), float(world_pos[2]))
+            ray_origin = _carb_c.Float3(
+                float(world_pos[0]),
+                float(world_pos[1] + _GROUND_RAY_START_OFFSET_M),
+                float(world_pos[2]),
+            )
             ray_direction = _carb_c.Float3(0.0, -1.0, 0.0)
-            max_distance = 500.0
-
-            hit_result = sqi.raycast_closest(ray_origin, ray_direction, float(max_distance), bool(True))
+            hit_result = sqi.raycast_closest(
+                ray_origin,
+                ray_direction,
+                float(_GROUND_RAY_MAX_DISTANCE_M),
+                bool(True),
+            )
 
             if hit_result and hit_result.get("hit", False):
                 hit_pos = hit_result.get("position")
                 if hit_pos:
                     try:
                         if isinstance(hit_pos, (list, tuple)) and len(hit_pos) >= 3:
-                            return Gf.Vec3d(float(hit_pos[0]), float(hit_pos[1]), float(hit_pos[2]))
+                            return Gf.Vec3d(
+                                float(hit_pos[0]),
+                                float(hit_pos[1]),
+                                float(hit_pos[2]),
+                            )
                         elif hasattr(hit_pos, "__getitem__"):
                             x = float(hit_pos[0]) if len(hit_pos) > 0 else world_pos[0]
                             y = float(hit_pos[1]) if len(hit_pos) > 1 else world_pos[1]

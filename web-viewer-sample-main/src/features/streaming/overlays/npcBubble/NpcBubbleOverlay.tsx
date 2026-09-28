@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppUI, useChat, useControl, useStream, useSpatialSound, useVideo360 } from '../../contexts';
 import { useNavTour } from '../../../cu/overlays/onboarding/navTour/NavTourContext';
 import './NpcBubbleOverlay.css';
-import { npcPortraitIconUrl } from '@icons/npcPortraitIcons';
+import { npcPortraitSrc } from '@icons/npcPortraitIcons';
 import type { NearestNpcInfo } from '../../hooks/useControlHandlers';
 import {
     speakText,
@@ -13,6 +13,7 @@ import {
     type TtsPlaybackStatus,
 } from '../../../../services/speechSynthesis';
 import TtsSpeakerIcon from '../TtsSpeakerIcon';
+import { resolveInteractionConfigString } from '../../utils/cmsLocalizedString';
 
 const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
     const { t, i18n } = useTranslation();
@@ -25,11 +26,14 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
 
     const cfg = npc.npcConfig;
     const chatEnabled = cfg.chatEnabled !== false;
-    const avatarIconSrc = npcPortraitIconUrl(cfg.avatarId);
+    const avatarIconSrc = npcPortraitSrc({
+        avatarId: cfg.avatarId,
+        avatarImage: cfg.avatarImage,
+    });
     const greeting =
         appUI.sagaWelcomeOnboardingVisible && npc.id === 'avatar_saga'
             ? t('onboarding.sagaGreeting')
-            : t(cfg.greeting || '');
+            : resolveInteractionConfigString(cfg.greeting, i18n.language, t);
 
     const ttsStatusText = ttsErrorKey
         ? t(ttsErrorKey)
@@ -89,7 +93,9 @@ const NpcBubbleOverlayInner: React.FC<{ npc: NearestNpcInfo }> = ({ npc }) => {
             appUI.streamNavOverlayActive ? ' npc-bubble-wrap--automove' : ''
         }${appUI.sagaWelcomeOnboardingVisible ? ' npc-bubble-wrap--saga-welcome' : ''}`}>
             <span className="npc-bubble-avatar-wrap" aria-hidden>
-                <img src={avatarIconSrc} alt="" draggable={false} />
+                {avatarIconSrc ? (
+                    <img src={avatarIconSrc} alt="" draggable={false} />
+                ) : null}
             </span>
             <div className="npc-bubble-body">
                 {chatEnabled ? (

@@ -96,12 +96,24 @@ viewport.noPadding = true  # Remove default frame around viewport
 # Navigation / NavMesh stability (persistent defaults)
 # `omni.anim.navigation.core` reads several defaults from `/persistent/...` at startup.
 # In the "light" profile you run with UJITSO disabled, so we must prevent navmesh
-# caching/baking from touching UJITSO by default. GPU is enabled for faster baking.
+# caching/baking from touching UJITSO by default. GPU is Kit 110 Recast default.
 [settings.persistent.exts."omni.anim.navigation.core"]
 navMesh.cache.enabled = false
 navMesh.cache.enableUjitso = false
 navMesh.config.autoRebakeOnChanges = false
 navMesh.useGpu = true
+# Agent lengths in Kit carb centimetres (USD navmeshSettings stay metres).
+# Healthy dual-bake: carb 30→5, baked handle reports 0.30 / 0.05 m.
+navMesh.config.agentMaxFloorSlope = 45
+navMesh.config.agentMaxRadius = 35
+navMesh.config.agentMaxStepHeight = 30
+navMesh.config.agentMinHeight = 150
+navMesh.config.agentMinIslandRadius = 200
+navMesh.config.agentMinRadius = 15
+navMesh.config.agentSamplingDistance = 25
+navMesh.config.voxelCeiling = 400
+navMesh.config.agentHeight = 150
+navMesh.config.agentRadius = 15
 
 [settings.persistent]
 metricsAssembler.showUnitsOverlay = false
@@ -109,6 +121,11 @@ omnigraph.useSchemaPrims = true
 omnigraph.disablePrimNodes = false
 rtx.mdltranslator.distillMaterial = false  # Render Preferences - Material Distilling OFF for better quality
 rtx-transient.resourcemanager.enableTextureStreaming = true  # Texture Streaming
+
+# Fallback for a new empty stage / sim paths that ask before USD metersPerUnit is read.
+# Does not rescale main_scene (stage label already 1). Do not set minFrameRate here — 30 is Kit default.
+[settings.persistent.simulation]
+defaultMetersPerUnit = 1
 
 [settings.younite.camera]
 defaultViewType = "firstPerson"  # "firstPerson" or "birdEye" — initial camera mode on startup
@@ -211,8 +228,19 @@ navMesh.cache.enabled = false
 navMesh.cache.enableUjitso = false
 # Disable automatic rebake on stage changes; we'll trigger baking explicitly when needed
 navMesh.config.autoRebakeOnChanges = false
-# Enable GPU baking for faster performance (GPU baking is now stable)
 navMesh.useGpu = true
+# Agent lengths in Kit carb centimetres (USD navmeshSettings stay metres).
+# Healthy dual-bake: carb 30→5, baked handle reports 0.30 / 0.05 m.
+navMesh.config.agentMaxFloorSlope = 45
+navMesh.config.agentMaxRadius = 35
+navMesh.config.agentMaxStepHeight = 30
+navMesh.config.agentMinHeight = 150
+navMesh.config.agentMinIslandRadius = 200
+navMesh.config.agentMinRadius = 15
+navMesh.config.agentSamplingDistance = 25
+navMesh.config.voxelCeiling = 400
+navMesh.config.agentHeight = 150
+navMesh.config.agentRadius = 15
 
 # Reduce messaging extension verbosity
 [settings.exts."omni.kit.livestream.messaging"]
@@ -254,7 +282,7 @@ filmGrain.enabled = false
 
 [settings.rtx]
 verifyDriverVersion.enabled = false
-reflections.maxBounces = 1  # Single bounce — saves significant ray cost with many lights; no visible difference in streamed output
+reflections.maxBounces = 0  # No bounces — saves significant ray cost with many lights; no visible difference in streamed output
 
 [settings.rtx.domeLight]
 upperLowerStrategy = 4  # Approximated IBL — artifact-free in real-time mode (default 0 causes sampling noise on sky)
@@ -341,8 +369,8 @@ useUsdAttributes = true
 # RTX Fog Settings - Using dotted keys (not slash format)
 [settings.rtx.fog]
 enabled = false  # Start disabled, user can enable via UI
-fogStartDist = 1000.0  # 10 meters in world units (metersPerUnit = 0.01)
-fogEndDist = 20000.0   # 200 meters in world units
+fogStartDist = 10.0  # 10 meters (metersPerUnit = 1)
+fogEndDist = 200.0   # 200 meters
 fogColor = [0.75, 0.75, 0.75]
 fogColorIntensity = 0.0  # Start at 0 intensity
 
@@ -351,10 +379,12 @@ maxFramesInFlight = 2  # Match rendergraph setting — lower = less input latenc
 
 # Suppress PhysX UI overlays — extensions are loaded at startup for CCT but
 # their visual UI is not wanted in a streaming viewer.
+# visualizationDisplayColliders is an int (0 off / 1 selected / 2 all).
+# Dev Tools → Show colliders flips this at runtime; keep 0 here.
 [settings.persistent.physics]
 showSimulationToolbar = false
 supportUiActionBarEnabled = false
-visualizationDisplayColliders = false
+visualizationDisplayColliders = 0
 visualizationDisplayJoints = false
 visualizationDisplayContacts = false
 mouseInteractionEnabled = false

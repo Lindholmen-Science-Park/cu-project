@@ -17,11 +17,17 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 - Overlay enter/exit pose: `spatial-audio-overlay-pose.mdc`. Captions: `spatial-audio-overlay-captions.mdc`. Point emitters (roadmap): `spatial-audio-ambient-emitters.mdc`. Former `icon_spatial_sound` fan-out: `spatial-audio-icongroup.mdc` (removed).
 - **Immersive overlay peer hide** — while spatial sound (or 360°) is open, web sends `cmsIcons.hideOthers` + global `npcMarkers.hide`. Kit hides peer CMS placements, coins, and **all engine.json NPC meshes** via `NpcImmersiveVisibility` in `interactions_extension` — **not** `avatarPrim.hide` (that path is **chat-only** in `ai_agent_extension`). **Future:** when coins + avatars are CMS placements under `/World/CmsPlacements/*`, consolidate to `CmsIconVisibility` only — see `cms-rollout-roadmap.mdc` § Immersive overlay visibility.
 - Kit does **not** stream audio over WebRTC. Overlay + LOS beds share one browser `AudioContext` (`getSharedAudioContext` / `unlockSharedAudioContext` on first gesture).
+- Pill tap and in-range 3D `spatialSound.open` both call `openSpatialSoundFromIconConfig` (`openCmsRichMedia.ts`). Kit payloads merge with nearest `iconConfig` when ids match.
+- Branded `QuickLoadingOverlay` (`loading.loadingMedia`) until `isReady`, then cinematic intro. **Play starts on the intro tap** (mobile unmuted autoplay). Pill tap may call `prepareImmersivePlaybackGesture()` (unlock AudioContext + gyro permission, **do not await**) before `open()`; 3D click is not a web gesture after the Kit round-trip.
 - New ambisonic spots: CMS `kind: spatialSound` row + signed `media.mediaUrl` (select event in Quick settings). No USD anchor sublayer, no `engine.json` iconGroup.
 
 ## Key files
 - `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts` — single AudioContext + unlock
-- `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` — overlay UI + drag/orientation
+- `web-viewer-sample-main/src/features/streaming/audio/prepareImmersivePlaybackGesture.ts` — pill-tap unlock + gyro permission (no await)
+- `web-viewer-sample-main/src/features/streaming/utils/openCmsRichMedia.ts` — shared pill + Kit `spatialSound.open`
+- `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` — overlay UI + world-grab / orientation
+- `web-viewer-sample-main/src/features/streaming/overlays/lookGrab.ts` — FOV look-grab session (`LOOK_GRAB_STREAM_YAW`)
+- `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useSpatialSoundLookDrag.ts` — overlay drag → world-grab + Omnitone
 - `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` — Omnitone FOA + VTT
 - CMS `spatialSound` rows → session `/World/CmsPlacements/<id>` (`cms-content-pipeline.mdc`)
 - `kit-app-template-main/source/extensions/younite.interactions_extension/.../cms_icon_visibility.py` — `CmsIconVisibility` (CMS/coins) + `NpcImmersiveVisibility` (engine.json NPCs)
@@ -42,6 +48,8 @@ Everything is free and runs locally in Web Audio. Kit does **not** stream audio 
 - Author rich-media anchors in USD sublayers — placements come from the CMS event (`cms-content-pipeline.mdc`).
 - Flatten `buildRotationMatrix3` row-major (Omnitone expects column-major world-to-listener).
 - Switch viewport to a per-Xform camera; teleport keeps the player camera bound.
+- Duplicate spatial entry construction in `IconBubbleOverlay` vs `ChatContext`.
+- Start unmuted playback from `useEffect` / `setTimeout`, or `await` gyro / `AudioContext.resume` on the play-gesture stack.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -70,16 +78,13 @@ fetch(url) → ArrayBuffer → ctx.decodeAudioData → AudioBuffer
 
 `useAmbisonicPlayer` owns the audio graph entirely — `SpatialSoundOverlay` is pure UI + gesture/orientation wiring. Channel-count detection drives the branch automatically: drop a stereo or mono file into the same `spatialSoundEntry.soundUrl` slot and it will just play.
 
-### Autoplay-when-ready
+### Load, branded loader, intro tap
 
-Ambisonic wavs are large (typically 80–300 MB). The overlay calls `load()` immediately on mount and the user can reach the onboarding "Start" button before the fetch + `decodeAudioData` finish. To keep the start button reliable, `useAmbisonicPlayer.load()` records the in-flight task in `loadPromiseRef`, and `play()` awaits it before touching the buffer:
+Ambisonic wavs are large (typically 80–300 MB). The overlay calls `load()` on mount. Branded `QuickLoadingOverlay` (`loading.loadingMedia`) stays until `isReady`, then the cinematic intro. **Unmuted play starts on the intro tap** — Safari/Chrome mobile require `play()` / `AudioContext.resume()` on a user-gesture stack. Do not start play from a `useEffect` after intro, and do not `await` gyro permission or decode on that tap.
 
-```
-load(url) → stash promise in loadPromiseRef → resolves when buffer + FOA ready
-play()   → await loadPromiseRef → start buffer source
-```
+Pill tap (web button) may call `prepareImmersivePlaybackGesture()` before `open()` so unlock + DeviceOrientation permission run while the gesture is still live. 3D icon click goes Kit → `spatialSound.open` and is **not** a web gesture; play still waits for the intro tap.
 
-This means clicking Start (or reopening the overlay via the bubble) reliably begins playback in one click — no second click on the play button required, even when the load is still in progress.
+`useAmbisonicPlayer` may start the buffer immediately when decode already finished (`startSourceNow`); if load is still in flight, keep decode off the play-gesture stack.
 
 ### Context — where state lives
 
@@ -89,47 +94,35 @@ Spatial-sound overlay state lives in `SpatialSoundContext`, not `ControlContext`
 useSpatialSound() returns:
   entry:         SpatialSoundEntry | null   ← the current spot's payload
   isOpen:        boolean                    ← derived (entry !== null)
-  hasOnboarded:  boolean                    ← per-session onboarding flag
-  open(entry):   void                       ← called from bubble click + Kit interaction
+  open(entry):   void                       ← pill and Kit `spatialSound.open` both via `openSpatialSoundFromIconConfig`
   close():       void                       ← called from overlay close button
-  markOnboarded(): void                     ← called when user clicks "Start"
 ```
 
 `SpatialSoundProvider` is nested between `ControlProvider` and `ChatProvider` in `StreamOnlyWindow`'s provider stack — see `react-contexts.mdc`. Consumers reading `useSpatialSound().isOpen`: `useEnvironmentalSoundEngine` (ducking), `CuViewLayer` (CU chrome hiding), `IconBubbleOverlay` (suppression), `ChatContext` (icon-prim hide side-effect).
 
-The Kit-side `spatialSound.open` interaction action is registered in `ChatContext` and dispatches into `useSpatialSound().open(entry)`.
+`IconBubbleOverlay` (pill) and `ChatContext` (`spatialSound.open`) both call `openSpatialSoundFromIconConfig` → `useSpatialSound().open(entry)`. Kit click payloads merge with nearest `iconConfig` when ids match.
 
-### Per-session onboarding
+### Teleport before mount
 
-`hasOnboarded` is React state on the provider — starts `false` when the provider mounts (once per streaming session), flips `true` the first time the user clicks "Start the experience". Subsequent opens skip the onboarding card:
-
-```ts
-const [phase, setPhase] = useState<'onboarding' | 'player'>(() =>
-    spatialSound.hasOnboarded ? 'player' : 'onboarding',
-);
-```
-
-- Survives overlay close → reopen (the provider stays mounted).
-- Resets on a full page reload (the provider re-mounts).
-- Not synced through `worldStateSync`. For cross-reload persistence use `sessionStorage`/`localStorage`.
-
-`Video360Context.hasOnboarded` follows the same pattern independently — onboarding one overlay does not skip the other.
+`open()` with a `primPath` waits for `playerEnterXformView` / `xformViewCameraReady` (`spatial-audio-overlay-pose.mdc`). Missing `primPath` mounts immediately. Not synced through `worldStateSync`. The old frosted "Start the experience" card and `hasOnboarded` / `markOnboarded` are gone — overlay flow is branded loader → cinematic intro → intro tap plays. `Video360Context.open()` uses the same teleport.
 
 ### Rotation
 
-Drag-to-look and `useDeviceOrientation` update **yaw only** (horizontal look). Vertical drag is ignored for both the Kit camera (`touchLookDelta` sends `dy: 0`) and Omnitone (`setRotation(yaw, 0)`). Ambisonic recordings are authored as horizontal soundfields — pitch look is intentionally locked.
+Pointer drag uses Kit **world-grab** (`worldGrabStart` / `Move` / `End` with stream NDC) so a world point stays under the finger — same as first-person `world-grab.mdc`. Omnitone yaw is FOV-locked in parallel (`LookGrabSession` + `LOOK_GRAB_STREAM_YAW` in `lookGrab.ts`) so the soundfield turns with the camera. Analog °/px is gone.
 
-`player.setRotation(yawDeg, pitchDeg)` builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`. The yaw deltas also go to Kit via `touchLookDelta`, so the in-viewport camera and the audio listener stay in lockstep without any extra Kit-side work.
+`useDeviceOrientation` still updates **yaw only** for Omnitone (`setRotation(yaw, 0)`). Gyro still posts analog `touchLookDelta` to Kit. Ambisonic recordings are authored as horizontal soundfields — listener pitch stays 0. Kit world-grab may pitch the camera so the grabbed world point stays locked.
+
+`player.setRotation(yawDeg, pitchDeg)` builds a 3×3 rotation matrix (`buildRotationMatrix3`) and forwards it to `FOARenderer.setRotationMatrix3`.
 
 **Headphones required for QA.** Omnitone FOA decodes to binaural (HRTF). Rotation is obvious on headphones; laptop/phone speakers often sound almost unchanged even when the matrix is correct. Verify assets are **4-channel** AmbiX — stereo/mono files skip FOA and do not rotate.
 
-**Intro guidance + drag (desktop pitfall).** The overlay uses `intro` → `player` phases (centered title + bottom swipe hint until interaction; then autoplay). Dismiss via tap/click or drag on `.ssp-visualization`.
+**Intro guidance + drag (desktop pitfall).** The overlay uses branded loader → `intro` → `player` (centered title + bottom swipe hint until tap; then play). Dismiss via tap/click or drag on `.ssp-visualization`. Intro drag calls `startFromIntroGesture` (play in that gesture) then world-grab look.
 
-- **Gesture wiring** — `handleVisDragDown` attaches window-level `pointermove` / `pointerup` listeners (not only React `onPointerMove`) and posts `touchLookEnd` on release. While any immersive media overlay is open, `useRemoteVideoPointerGestures` detaches `#remote-video` drag-look (`immersiveMediaOverlayOpen` in `AppStreamConnected.tsx`) so the stream cannot steal the second drag.
+- **Gesture wiring** — `handleVisDragDown` attaches window-level `pointermove` / `pointerup` listeners (not only React `onPointerMove`) and posts `worldGrabEnd` on release. While any immersive media overlay is open, `useRemoteVideoPointerGestures` detaches `#remote-video` drag-look (`immersiveMediaOverlayOpen` in `AppStreamConnected.tsx`) so the overlay owns the grab.
 - **Deferred headphone art** — `SspHeadphoneRings` (headphones SVG + pulse rings) mounts only when `playerChromeRevealed` is true. If the user enters `player` **mid-drag** (`advanceToPlayer({ revealChrome: false })`), chrome stays hidden until **pointer-up**; tap/click dismiss sets `revealChrome` immediately. **Why:** mounting an `<img>` under a held mouse button makes the browser treat the *next* press+drag as a native image drag — the icon slides on screen and look deltas never run. CSS/helpers: `pointer-events: none` on `.ssp-rings`, `-webkit-user-drag: none`, `preventDefault` on pointer down, `onDragStart` blocked on the visualization surface.
 - **Regression repro** — press → drag without releasing (guidance dismisses, look works) → release → press+drag again. Before the defer fix, desktop showed “icon drag” only; click-release-then-drag worked.
 
-If an axis feels inverted after swapping in a different AmbiX file, flip the `dx` sign in `applyLookDragDelta` (`SpatialSoundOverlay.tsx`) — keep `buildRotationMatrix3` as the canonical world-to-listener rotation. Pitch is fixed at 0; do not re-enable vertical look without revisiting ambisonic authoring expectations.
+If an axis feels inverted after swapping in a different AmbiX file, flip `LOOK_GRAB_STREAM_YAW.yawSign` in `lookGrab.ts` — keep `buildRotationMatrix3` as the canonical world-to-listener rotation. Listener pitch stays 0; do not re-enable vertical FOA look without revisiting ambisonic authoring expectations.
 
 
 ## Overlay enter/exit pose
@@ -180,7 +173,7 @@ Add a CMS `spatialSound` row to the event and upload media to CMS storage. See `
 
 ### Adjust ambisonic rotation axes
 
-Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching device-orientation yaw path in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too. Pitch stays locked at 0.
+Flip `LOOK_GRAB_STREAM_YAW.yawSign` in `lookGrab.ts` (and the matching device-orientation yaw path in `useDeviceOrientation`). Treat `buildRotationMatrix3` as fixed — it's the canonical Three.js world-to-listener matrix and changing it almost always means re-deriving the column-major flatten too. Listener pitch stays locked at 0.
 ---
 
 ## Key files
@@ -189,7 +182,9 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 |---|---|
 | `web-viewer-sample-main/src/features/streaming/audio/sharedAudioContext.ts` | Single `AudioContext` + unlock helper |
 | `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useAmbisonicPlayer.ts` | Ambisonic player (Omnitone FOA + fallback); `loadPromiseRef` keeps `play()` reliable while large wavs are still decoding; loads + active-cue tracks optional VTT captions and exposes `hasCaptions` / `activeCueText` |
-| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` | Overlay UI + drag / orientation → `setRotation`; renders `t(entry.soundTitle) \|\| t(entry.title)` in the header; renders the caption strip and wires the CC toggle |
+| `web-viewer-sample-main/src/features/streaming/overlays/lookGrab.ts` | `LookGrabSession` + `LOOK_GRAB_STREAM_YAW` (Omnitone yaw FOV lock) |
+| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/useSpatialSoundLookDrag.ts` | Overlay pointer session → Kit world-grab + Omnitone |
+| `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.tsx` | Overlay UI + world-grab / orientation → `setRotation`; renders `t(entry.soundTitle) \|\| t(entry.title)` in the header; renders the caption strip and wires the CC toggle |
 | `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/SpatialSoundOverlay.css` | Overlay styling, including `.ssp-captions` / `.ssp-caption-line` and the CC button's active / disabled states |
 | `web-viewer-sample-main/src/features/streaming/overlays/spatialSound/parseVtt.ts` | Minimal WebVTT parser + `findActiveCue` binary search; the overlay drives audio via Web Audio so we can't lean on the browser's native `<track>` machinery |
 | `web-viewer-sample-main/src/features/streaming/overlays/iconBubble/IconBubbleOverlay.tsx` | Renders the "Listen to spatial sound: …" bubble for `mediaType === 'spatialSound'` (uses `spatialSound.listenButton` i18n key); forwards `captionsUrl` into the spatial-sound entry |
@@ -211,7 +206,7 @@ Flip the `dx` sign in `SpatialSoundOverlay.applyLookDragDelta` (and the matching
 
 Overlay and environmental beds are live in production:
 
-- **Spatial Sound Overlay** — CMS event rows merge into `interactionPoints`; session `/World/CmsPlacements/<id>` Xforms get headphones + Collider; `spatialSound.open` when in pill range (≤3 m) or on pill tap; medium-range 3D click walks closer without auto-open — `interactions-approach.mdc`. Requires a selected CMS event with `spatialSound` rows.
+- **Spatial Sound Overlay** — CMS event rows merge into `interactionPoints`; session `/World/CmsPlacements/<id>` Xforms get headphones + Collider; in-range 3D click or pill tap both `openSpatialSoundFromIconConfig`; medium-range 3D click walks closer without auto-open — `interactions-approach.mdc`. Requires a selected CMS event with `spatialSound` rows.
 - **Environmental beds** — CMS `environmentalSound` rows + USD anchors; see `environmental-sounds.mdc`.
 - **Point emitters** — not shipped; roadmap in `spatial-audio-ambient-emitters.mdc`.
 
@@ -219,11 +214,11 @@ Overlay and environmental beds are live in production:
 
 ## Related topics
 
-- **360° video** (sibling overlay; same CMS placement, onboarding, captions — different render path) → `360-video.mdc`
+- **360° video** (sibling overlay; same CMS placement and captions — different render path) → `360-video.mdc`
 - **CMS content pipeline** → `cms-content-pipeline.mdc`
 - **React Contexts** (where `SpatialSoundProvider` sits) → `react-contexts.mdc`
 - **Interactions framework** (merge loader, coins-only iconGroup, projectable overlays) → `interactions.mdc`, `interactions-icongroup.mdc`, `interactions-approach.mdc`
 - **Localization** (fixed overlay chrome keys) → `localization.mdc`
-- **World state sync** (why `hasOnboarded` is **not** synced through Kit) → `world-state-sync.mdc`
+- **World state sync** (overlay open is React state, not a Kit world flag) → `world-state-sync.mdc`
 - **Point emitters (roadmap)** → `spatial-audio-ambient-emitters.mdc`
 - Overlay pose / captions / removed iconGroup: `spatial-audio-overlay-pose.mdc`, `spatial-audio-overlay-captions.mdc`, `spatial-audio-icongroup.mdc`

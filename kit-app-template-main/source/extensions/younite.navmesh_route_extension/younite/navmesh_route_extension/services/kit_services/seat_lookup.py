@@ -139,12 +139,12 @@ def get_seat_position(seat_number: str) -> Optional[Tuple[float, float, float]]:
     return None
 
 
-SEAT_NAV_AISLE_OFFSET_CM = 30.0
+SEAT_NAV_AISLE_OFFSET_M = 0.30
 
 
 def offset_toward_bowl_center_xz(
     pos: Tuple[float, float, float],
-    offset_cm: float = SEAT_NAV_AISLE_OFFSET_CM,
+    offset_m: float = SEAT_NAV_AISLE_OFFSET_M,
 ) -> Tuple[float, float, float]:
     """Nudge a seat world position inward (toward stadium center / aisle)."""
     import math
@@ -158,8 +158,8 @@ def offset_toward_bowl_center_xz(
     dist = math.hypot(dx, dz)
     if dist < 1e-3:
         return pos
-    nx = sx - (dx / dist) * float(offset_cm)
-    nz = sz - (dz / dist) * float(offset_cm)
+    nx = sx - (dx / dist) * float(offset_m)
+    nz = sz - (dz / dist) * float(offset_m)
     return (nx, sy, nz)
 
 

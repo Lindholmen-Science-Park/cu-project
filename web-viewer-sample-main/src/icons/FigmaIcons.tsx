@@ -13,6 +13,7 @@ import {
     FIGMA_ICON_CONTAINER_PX,
     FIGMA_EVENT_CALENDAR_WIDTH_PX,
     FIGMA_EVENT_CALENDAR_HEIGHT_PX,
+    FIGMA_SEARCH_CARD_ICON_PX,
 } from './cuSvgFromRaw';
 import personWalkingRaw from '@icons/figma/person_walking.svg?raw';
 import wheelchairMovingRaw from '@icons/figma/wheelchair_moving.svg?raw';
@@ -93,6 +94,9 @@ import quietAreaRaw from '@icons/figma/quiet_area.svg?raw';
 import creditCardRaw from '@icons/figma/credit_card.svg?raw';
 import cleanRaw from '@icons/figma/clean.svg?raw';
 import toiletSeatRaw from '@icons/figma/toilet_seat.svg?raw';
+import cardFindSeatRaw from '@icons/figma/card_find_seat.svg?raw';
+import cardQuietAreaRaw from '@icons/figma/card_quiet_area.svg?raw';
+import cardUnisexToiletsRaw from '@icons/figma/card_unisex_toilets.svg?raw';
 import skipRaw from '@icons/figma/skip.svg?raw';
 import captionsRaw from '@icons/figma/captions.svg?raw';
 import videoBookRaw from '@icons/figma/video_book.svg?raw';
@@ -505,6 +509,36 @@ export function CleanIcon(props: FigmaIconProps) {
 
 export function ToiletSeatIcon(props: FigmaIconProps) {
     return figmaIcon(toiletSeatRaw, 'figma-icon figma-icon--toilet_seat', props);
+}
+
+/** Search landing card — seated person (48×48). */
+export function CardFindSeatIcon(props: FigmaIconProps) {
+    return figmaIcon(cardFindSeatRaw, 'figma-icon figma-icon--card_find_seat', {
+        fit: 'contain',
+        width: FIGMA_SEARCH_CARD_ICON_PX,
+        height: FIGMA_SEARCH_CARD_ICON_PX,
+        ...props,
+    });
+}
+
+/** Search landing card — shush / quiet area (48×48). */
+export function CardQuietAreaIcon(props: FigmaIconProps) {
+    return figmaIcon(cardQuietAreaRaw, 'figma-icon figma-icon--card_quiet_area', {
+        fit: 'contain',
+        width: FIGMA_SEARCH_CARD_ICON_PX,
+        height: FIGMA_SEARCH_CARD_ICON_PX,
+        ...props,
+    });
+}
+
+/** Search landing card — unisex toilets (48×48). */
+export function CardUnisexToiletsIcon(props: FigmaIconProps) {
+    return figmaIcon(cardUnisexToiletsRaw, 'figma-icon figma-icon--card_unisex_toilets', {
+        fit: 'contain',
+        width: FIGMA_SEARCH_CARD_ICON_PX,
+        height: FIGMA_SEARCH_CARD_ICON_PX,
+        ...props,
+    });
 }
 
 // —— Bookmarks panel ——

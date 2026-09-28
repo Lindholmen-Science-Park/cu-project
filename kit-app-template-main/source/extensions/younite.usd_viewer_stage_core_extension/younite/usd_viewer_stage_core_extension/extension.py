@@ -10,6 +10,7 @@ from .stage_loading_phase import (
     PHASE_READY,
 )
 
+PRE_LIGHTS_EVENT = "younite.stage.preLights"
 PRE_SCENE_LOADED_EVENT = "younite.stage.preSceneLoaded"
 FINALIZE_WORLD_SETTLE_FRAMES = 8
 from .stage_management import StageManager
@@ -212,8 +213,8 @@ class StageCoreExtension(omni.ext.IExt):
 
     def _on_player_ready(self):
         # NOTE: mark_initialized() is deferred to the end of _finalize_scene_load
-        # (after MDL, lights, and navmesh) so ui_stage_service._on_ui_ready won't
-        # dispatch scene.loaded while the loading screen should still be up.
+        # so ui_stage_service._on_ui_ready won't dispatch scene.loaded while the
+        # loading screen should still be up.
 
         try:
             from .startup_timing import startup_timing
@@ -237,6 +238,13 @@ class StageCoreExtension(omni.ext.IExt):
             ed.dispatch_event("skyControlRequest", default_payload)
         except Exception as e:
             print(f"[stage_core] could not dispatch default sky control: {e}")
+
+        try:
+            from younite.weather_and_seasons_extension.sky_service import snap_sky_dome_to_camera
+
+            snap_sky_dome_to_camera()
+        except Exception as e:
+            print(f"[stage_core] sky dome snap at player ready failed: {e}")
 
         # Mark appReady (feature extensions are now loaded via .kit file dependencies with order=1200)
         try:
@@ -277,87 +285,159 @@ class StageCoreExtension(omni.ext.IExt):
         for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
             await app.next_update_async()
 
-    async def _finalize_scene_load(self):
-        """Wait for MDL compilation, cycle lights off/on, then reveal the scene.
+    async def _wait_cms_content_before_lights(self, app) -> None:
+        """Hold the IBL bake until CMS catalog/fetch/avatar apply has landed."""
+        import time
 
-        The CumulusLight procedural sky MDL compiles asynchronously.  If the
-        RTX renderer evaluates the DomeLight before compilation finishes it
-        caches a black environment texture.  We poll for sky MDL readiness
-        (with a timeout cap), then cycle every UsdLux light invisible ->
-        visible via ``MakeVisible()`` on the session layer.
-        """
-        import asyncio
-        import omni.kit.app as _kit
-        import omni.usd
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
+            pending = False
+            try:
+                from younite.cms_extension.extension import get_cms_api_service
 
-        from .mdl_readiness import wait_for_cumulus_sky_mdl_ready
+                svc = get_cms_api_service()
+                pending = bool(svc is not None and svc.is_pre_lights_content_pending())
+            except Exception:
+                pending = False
+            if not pending:
+                return
+            await app.next_update_async()
+        print("[stage_core] preLights CMS wait timed out — IBL bake may run before avatar mount")
+
+    async def _wait_startup_payloads_composed(self, app, stage) -> None:
+        """Hold overlay until CMS/event payloads are composed (not Hydra GPU-done)."""
+        import time
+
+        from younite.cms_extension.startup_payload_ready import startup_meshes_still_loading
+
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            if not startup_meshes_still_loading(stage):
+                for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
+                    await app.next_update_async()
+                return
+            await app.next_update_async()
+        print("[stage_core] CMS/event payload compose wait timed out")
+
+    async def _wait_connected_client_cms_restore(self, app) -> None:
+        """If a browser is already connected, apply its CMS restore before IBL."""
+        try:
+            import carb
+
+            if not bool(carb.settings.get_settings().get("/younite/client/connected")):
+                return
+            from younite.cms_extension.extension import get_cms_api_service
+
+            svc = get_cms_api_service()
+            if svc is None:
+                return
+            held = bool(svc.note_late_join())
+            if not held and not svc.is_bootstrap_pending():
+                return
+            stage_loading_phase.set_phase(PHASE_FINALIZING_WORLD, "Loading event content...")
+            await svc.wait_until_join_restore_composed(app)
+        except Exception as exc:
+            print(f"[stage_core] client CMS restore wait failed: {exc}")
+
+    async def _dispatch_pre_lights(self, app, ed) -> None:
+        """Let event-scene packs and CMS avatars mount before the UsdLux IBL bake."""
+        await self._wait_cms_content_before_lights(app)
+        try:
+            import omni.kit.app as _kit_app
+            import carb as _carb
+
+            _kit_app.register_event_alias(
+                _carb.events.type_from_string(PRE_LIGHTS_EVENT),
+                PRE_LIGHTS_EVENT,
+            )
+        except Exception:
+            pass
+        ed.dispatch_event(PRE_LIGHTS_EVENT, {"success": True})
+        print(f"[stage_core] {PRE_LIGHTS_EVENT} dispatched")
+        for _ in range(FINALIZE_WORLD_SETTLE_FRAMES):
+            await app.next_update_async()
+
+    async def _cycle_usdlux_ibl(self, app, stage) -> None:
+        """One IBL bake after mounts/navmesh. Do not remount payloads after this."""
         from .startup_timing import startup_timing
 
         FRAMES_OFF = 8
         FRAMES_ON = 8
+        if not stage:
+            print("[stage_core] no UsdLux lights found — skipping light init")
+            startup_timing.mark("lights_cycled", "0")
+            return
+        from pxr import Sdf, Usd, UsdGeom, UsdLux
+
+        session = stage.GetSessionLayer()
+        light_paths = []
+        for prim in stage.Traverse():
+            if prim.HasAPI(UsdLux.LightAPI):
+                light_paths.append(prim.GetPath())
+        if not light_paths:
+            print("[stage_core] no UsdLux lights found — skipping light init")
+            startup_timing.mark("lights_cycled", "0")
+            return
+
+        with Usd.EditContext(stage, session):
+            with Sdf.ChangeBlock():
+                for path in light_paths:
+                    prim = stage.GetPrimAtPath(path)
+                    if prim:
+                        UsdGeom.Imageable(prim).GetVisibilityAttr().Set(
+                            UsdGeom.Tokens.invisible
+                        )
+        for _ in range(FRAMES_OFF):
+            await app.next_update_async()
+        with Usd.EditContext(stage, session):
+            with Sdf.ChangeBlock():
+                for path in light_paths:
+                    prim = stage.GetPrimAtPath(path)
+                    if prim:
+                        UsdGeom.Imageable(prim).MakeVisible()
+        for _ in range(FRAMES_ON):
+            await app.next_update_async()
+        print(f"[stage_core] lights initialised — {len(light_paths)} UsdLux prims cycled")
+        startup_timing.mark("lights_cycled", str(len(light_paths)))
+
+    async def _snap_sky_dome_before_overlay(self, app) -> None:
+        """Keep the camera inside the ~100 m metre-stage sky dome before overlay drop."""
+        from younite.weather_and_seasons_extension.sky_service import snap_sky_dome_to_camera
+
+        for _ in range(12):
+            if snap_sky_dome_to_camera():
+                return
+            await app.next_update_async()
+
+    async def _finalize_scene_load(self):
+        """Mount world content, bake UsdLux IBL, snap the sky dome, then scene.loaded."""
+        import asyncio
+        import omni.kit.app as _kit
+        import omni.usd
+
+        from .startup_timing import startup_timing
 
         app = _kit.get_app()
 
         try:
-            stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
+            import carb
+            import carb.eventdispatcher as _ed
+
+            ed = _ed.get_eventdispatcher()
+            stage_loading_phase.set_phase(PHASE_FINALIZING_WORLD, "Loading event content...")
+            await self._dispatch_pre_lights(app, ed)
 
             stage = omni.usd.get_context().get_stage()
-            await wait_for_cumulus_sky_mdl_ready(app, stage, timing=startup_timing)
-
-            if stage is None:
-                stage = omni.usd.get_context().get_stage()
-
             try:
                 if self._geo_coordinate_service:
                     self._geo_coordinate_service.load_from_stage()
             except Exception as e:
                 print(f"[stage_core] geo coordinate service load failed: {e}")
 
-            if stage:
-                from pxr import Sdf, Usd, UsdGeom, UsdLux
-
-                session = stage.GetSessionLayer()
-
-                light_paths = []
-                for prim in stage.Traverse():
-                    if prim.HasAPI(UsdLux.LightAPI):
-                        light_paths.append(prim.GetPath())
-
-                if light_paths:
-                    with Usd.EditContext(stage, session):
-                        with Sdf.ChangeBlock():
-                            for path in light_paths:
-                                prim = stage.GetPrimAtPath(path)
-                                if prim:
-                                    UsdGeom.Imageable(prim).GetVisibilityAttr().Set(UsdGeom.Tokens.invisible)
-
-                    for _ in range(FRAMES_OFF):
-                        await app.next_update_async()
-
-                    with Usd.EditContext(stage, session):
-                        with Sdf.ChangeBlock():
-                            for path in light_paths:
-                                prim = stage.GetPrimAtPath(path)
-                                if prim:
-                                    UsdGeom.Imageable(prim).MakeVisible()
-
-                    for _ in range(FRAMES_ON):
-                        await app.next_update_async()
-
-                    print(f"[stage_core] lights initialised — {len(light_paths)} UsdLux prims cycled")
-                    startup_timing.mark("lights_cycled", str(len(light_paths)))
-                else:
-                    print("[stage_core] no UsdLux lights found — skipping light init")
-                    startup_timing.mark("lights_cycled", "0")
-
-            import carb
-            import carb.eventdispatcher as _ed
-            ed = _ed.get_eventdispatcher()
             scene_path = ""
             if stage:
                 root = stage.GetRootLayer()
                 scene_path = getattr(root, "identifier", "") or ""
-
             current_vt = str(carb.settings.get_settings().get("/younite/camera/viewType") or "firstPerson")
 
             # Block scene.loaded until both NavMesh modes (walking + wheelchair)
@@ -381,6 +461,24 @@ class StageCoreExtension(omni.ext.IExt):
                     print(f"[stage_core] navmesh wait failed: {e}")
 
             await self._finalize_world_before_scene_loaded(app, ed)
+
+            if stage is None:
+                stage = omni.usd.get_context().get_stage()
+            stage_loading_phase.set_phase(PHASE_FINALIZING_WORLD, "Loading event content...")
+            await self._wait_startup_payloads_composed(app, stage)
+
+            # Browser already connected: apply its CMS restore before the IBL bake
+            # so a late cmsEventSelect does not remount avatars after lights.
+            await self._wait_connected_client_cms_restore(app)
+            if stage is None:
+                stage = omni.usd.get_context().get_stage()
+            await self._wait_startup_payloads_composed(app, stage)
+
+            stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
+            if stage is None:
+                stage = omni.usd.get_context().get_stage()
+            await self._cycle_usdlux_ibl(app, stage)
+            await self._snap_sky_dome_before_overlay(app)
 
             try:
                 if not stage_readiness.is_initialized():

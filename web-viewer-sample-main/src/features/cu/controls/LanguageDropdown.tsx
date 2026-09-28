@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { SettingsLanguageId } from '../types';
 import { SETTINGS_LANGUAGES, settingsLanguageLabel, settingsLanguageCode } from '../constants';
 import { useTranslation } from 'react-i18next';
@@ -50,6 +50,17 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
         const raf = requestAnimationFrame(() => focusOption(selectedIdx));
         return () => cancelAnimationFrame(raf);
     }, [open, selectedIdx, focusOption]);
+
+    useLayoutEffect(() => {
+        if (!open) return;
+        const node = anchorRef.current;
+        if (!node) return;
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const frame = requestAnimationFrame(() => {
+            revealLanguageList(node, reduceMotion);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [open]);
 
     useEffect(() => {
         if (!open) return;
@@ -244,5 +255,38 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
         </div>
     );
 };
+
+function findScrollableParent(node: HTMLElement): HTMLElement | null {
+    let parent = node.parentElement;
+    while (parent) {
+        const overflowY = window.getComputedStyle(parent).overflowY;
+        const scrolls = overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay';
+        if (scrolls && parent.scrollHeight > parent.clientHeight + 1) return parent;
+        parent = parent.parentElement;
+    }
+    return null;
+}
+
+/** Keep the open list above the chat composer. Focus uses preventScroll, so this is separate. */
+function revealLanguageList(node: HTMLElement, reduceMotion: boolean): void {
+    const behavior: ScrollBehavior = reduceMotion ? 'auto' : 'smooth';
+    const scrollParent = findScrollableParent(node);
+    if (!scrollParent) {
+        node.scrollIntoView({ block: 'nearest', behavior });
+        return;
+    }
+    const margin = 12;
+    const nodeRect = node.getBoundingClientRect();
+    const parentRect = scrollParent.getBoundingClientRect();
+    const overflowBottom = nodeRect.bottom - parentRect.bottom + margin;
+    if (overflowBottom > 1) {
+        scrollParent.scrollBy({ top: overflowBottom, behavior });
+        return;
+    }
+    const overflowTop = parentRect.top + margin - nodeRect.top;
+    if (overflowTop > 1) {
+        scrollParent.scrollBy({ top: -overflowTop, behavior });
+    }
+}
 
 export default LanguageDropdown;

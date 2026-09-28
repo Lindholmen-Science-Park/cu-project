@@ -27,12 +27,16 @@ def _fmt_pos(p: Point) -> str:
     return f"({p[0]:.0f}, {p[1]:.0f}, {p[2]:.0f})"
 
 
-def _edge_cost_note(g: NavGraph, src: str, dst: str, dest_section: str) -> str:
+def _edge_cost_note(
+    g: NavGraph, src: str, dst: str, dest_section: str, *, wheelchair: bool = False,
+) -> str:
     conns = g.adj.get(src, [])
     conn = next((c for c in conns if str(c.get("id") or "") == dst), None)
     if conn is None:
         return "no edge"
-    _weighted, label = describe_edge_cost(g, src, dst, conn, dest_section=dest_section)
+    _weighted, label = describe_edge_cost(
+        g, src, dst, conn, dest_section=dest_section, wheelchair=wheelchair,
+    )
     tgt_kind = g.node_kind(dst)
     return f"{label} (target_kind={tgt_kind})"
 
@@ -49,6 +53,7 @@ def log_graph_plan(
     goals: Sequence[Tuple[str, float]],
     corridor_first: bool,
     two_phase: bool,
+    wheelchair: bool = False,
 ) -> None:
     """Explain graph-phase attach + A* result."""
     sec = str(target_section or "").strip().upper() or "-"
@@ -63,10 +68,10 @@ def log_graph_plan(
     print(
         f"[nav_graph_debug]   corridor_first={corridor_first} two_phase={two_phase}"
     )
-    start_s = ", ".join(f"{nid}({d:.0f}cm)" for nid, d in starts[:4]) or "none"
-    goal_s = ", ".join(f"{nid}({d:.0f}cm)" for nid, d in goals[:4]) or "none"
+    start_s = ", ".join(f"{nid}({d:.1f} m)" for nid, d in starts[:4]) or "none"
+    goal_s = ", ".join(f"{nid}({d:.1f} m)" for nid, d in goals[:4]) or "none"
     print(
-        "[nav_graph_debug]   cost model: weighted = xz_cm × json_cost × kind_mult "
+        "[nav_graph_debug]   cost model: weighted = xz_m × json_cost × kind_mult "
         f"(outside≈{_OUTSIDE_MULT}×, ring≈{_CORRIDOR_MULT}–{_SECTION_ENTRANCE_MULT}×, "
         f"bowl_entry≈{_BOWL_ENTRY_MULT}×, "
         f"bowl_interior≈{_BOWL_DEFAULT_MULT}–{_BOWL_CROSS_SECTION_MULT}×)"
@@ -106,16 +111,17 @@ def log_graph_plan(
         print(f"[nav_graph_debug]     [{i}] {nid} kind={kind} sec={sec_n} {pos_s}{note}")
         if i + 1 < len(path_ids):
             nxt = path_ids[i + 1]
-            ec = _edge_cost_note(g, nid, nxt, sec)
+            ec = _edge_cost_note(g, nid, nxt, sec, wheelchair=wheelchair)
             total_weighted += edge_traversal_cost(
                 g,
                 nid,
                 next(c for c in g.adj.get(nid, []) if c.get("id") == nxt),
                 dest_section=sec,
+                wheelchair=wheelchair,
             ) if any(c.get("id") == nxt for c in g.adj.get(nid, [])) else 0.0
             print(f"[nav_graph_debug]         → {nxt}: {ec}")
     print(
-        f"[nav_graph_debug]   graph weighted cost ≈ {total_weighted:.0f} cm "
+        f"[nav_graph_debug]   graph weighted cost ≈ {total_weighted:.1f} m "
         f"(lower than bowl shortcuts when corridor path is used)"
     )
 
@@ -138,12 +144,12 @@ def log_stitch_leg(
     if polyline and len(polyline) >= 2:
         for i in range(len(polyline) - 1):
             walk += dist_xz(polyline[i], polyline[i + 1])
-    ratio = (walk / xz) if xz > 50.0 else 1.0
+    ratio = (walk / xz) if xz > 0.50 else 1.0
     mode = "corridor_graph_subroute" if used_corridor_routing else "navmesh_shortest"
     print(
         f"[nav_graph_debug]   stitch leg {leg_index}/{leg_count} [{mode}] "
         f"{_fmt_pos(start)} → {_fmt_pos(end)} "
-        f"xz={xz:.0f}cm walk={walk:.0f}cm pts={pts} ratio={ratio:.1f} "
+        f"xz={xz:.1f} m walk={walk:.1f} m pts={pts} ratio={ratio:.1f} "
         f"section={corridor_section or '-'}"
     )
     if ratio >= _BOWL_DETOUR_RATIO:
@@ -166,11 +172,11 @@ def snap_nearest_corridor_label(pos: Point3, g: Optional[NavGraph] = None) -> st
             pos,
             graph,
             kinds=set(CORRIDOR_KINDS),
-            max_dist_cm=3000.0,
+            max_dist_m=30.0,
             limit=1,
         )
         if hits:
-            return f"{hits[0][0]}({hits[0][1]:.0f}cm)"
+            return f"{hits[0][0]}({hits[0][1]:.1f} m)"
     except Exception:
         pass
     return "?"

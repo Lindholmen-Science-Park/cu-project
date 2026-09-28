@@ -5,10 +5,9 @@
     right: 0;
     bottom: 0;
     z-index: 10052;
-    padding: 16px env(safe-area-inset-right, 0px) var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px))
-        env(safe-area-inset-left, 0px);
+    padding: 0;
     box-sizing: border-box;
-    /* Transparent — lift comes from shell box-shadow (avoid light gradient “white halo”) */
+    /* Transparent — the shell is the full-bleed bar (color runs to the screen edge). */
     background: transparent;
     pointer-events: none;
 }
@@ -26,15 +25,17 @@
     display: flex;
     width: 100%;
     max-width: 100%;
-    padding: 14px 14px 35px 14px;
+    padding: 16px max(16px, env(safe-area-inset-right, 0px))
+        max(40px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)))
+        max(16px, env(safe-area-inset-left, 0px));
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     align-self: stretch;
     margin: 0;
     box-sizing: border-box;
     border-radius: 24px 24px 0 0;
-    background: rgba(234, 231, 229, 0.9);
+    background: var(--Lighter-Purple, #d8cfff);
     box-shadow: 0 -3px 15px 0 #00000026;
     flex-shrink: 0;
     /* overflow visible so upward shadow is not clipped */

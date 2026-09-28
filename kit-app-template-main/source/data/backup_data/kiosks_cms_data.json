@@ -1,5 +1,5 @@
 {
-  "_comment": "CMS event data[] template — stadium kiosks (6 rows). Replace <generate-uuid> per row before publishing. kind: kiosk rows load from the selected CMS event only. icons[].type kiosk maps to coins_registry kiosk. placement and icons[].placement seeded from legacy engine positions. Same XYZ/rotation on both blocks initially — lower placement.position Y to floor nav height before enable; keep icons[].placement at sign height. CMS name is ignored — CU uses search.poiNameKiosk.",
+  "_comment": "placement.position is metre-native for main_scene (rebased from the old cm stage). CMS event data[] template — stadium kiosks (6 rows). Replace <generate-uuid> per row before publishing. kind: kiosk rows load from the selected CMS event only. icons[].type kiosk maps to coins_registry kiosk. placement and icons[].placement seeded from legacy engine positions. Same XYZ/rotation on both blocks initially — lower placement.position Y to floor nav height before enable; keep icons[].placement at sign height. CMS name is ignored — CU uses search.poiNameKiosk.",
   "rowCount": 6,
   "rows": [
     {
@@ -8,9 +8,9 @@
       "enabled": false,
       "placement": {
         "position": [
-          -1004.0602416992188,
-          2270.0,
-          -3911.7001953125
+          4248.906,
+          5.701411132812186,
+          2174.289798168184
         ],
         "rotation": [
           0.0,
@@ -28,9 +28,9 @@
           "type": "kiosk",
           "placement": {
             "position": [
-              -1004.0602416992188,
-              2381.7998046875,
-              -3911.7001953125
+              4248.906,
+              6.819409179687186,
+              2174.289798168184
             ],
             "rotation": [
               0.0,
@@ -58,9 +58,9 @@
       "enabled": false,
       "placement": {
         "position": [
-          -3655.984619140625,
-          2380.801025390625,
-          -1091.427734375
+          4224.896616817857,
+          6.809421386718436,
+          2202.492522777559
         ],
         "rotation": [
           0.0,
@@ -78,9 +78,9 @@
           "type": "kiosk",
           "placement": {
             "position": [
-              -3655.984619140625,
-              2501.801025390625,
-              -1091.427734375
+              4224.896616817857,
+              8.019421386718436,
+              2202.492522777559
             ],
             "rotation": [
               0.0,
@@ -108,9 +108,9 @@
       "enabled": false,
       "placement": {
         "position": [
-          -3038.594970703125,
-          2380.801025390625,
-          3361.052490234375
+          4231.070513302232,
+          6.809421386718436,
+          2247.017325023653
         ],
         "rotation": [
           0.0,
@@ -128,9 +128,9 @@
           "type": "kiosk",
           "placement": {
             "position": [
-              -3038.594970703125,
-              2511.801025390625,
-              3361.052490234375
+              4231.070513302232,
+              8.119421386718436,
+              2247.017325023653
             ],
             "rotation": [
               0.0,
@@ -158,9 +158,9 @@
       "enabled": false,
       "placement": {
         "position": [
-          3532.75537109375,
-          2379.801025390625,
-          -2122.819091796875
+          4296.784016720201,
+          6.7994213867184365,
+          2192.1786092033403
         ],
         "rotation": [
           0.0,
@@ -178,9 +178,9 @@
           "type": "kiosk",
           "placement": {
             "position": [
-              3532.75537109375,
-              2501.801025390625,
-              -2122.819091796875
+              4296.784016720201,
+              8.019421386718436,
+              2192.1786092033403
             ],
             "rotation": [
               0.0,
@@ -208,9 +208,9 @@
       "enabled": false,
       "placement": {
         "position": [
-          4139.095703125,
-          2378.801025390625,
-          2089.283935546875
+          4302.8474200405135,
+          6.789421386718436,
+          2234.299639476778
         ],
         "rotation": [
           0.0,
@@ -228,9 +228,9 @@
           "type": "kiosk",
           "placement": {
             "position": [
-              4139.095703125,
-              2511.801025390625,
-              2089.283935546875
+              4302.8474200405135,
+              8.119421386718436,
+              2234.299639476778
             ],
             "rotation": [
               0.0,
@@ -258,9 +258,9 @@
       "enabled": false,
       "placement": {
         "position": [
-          207.6009521484375,
-          2270,
-          -4110.6689453125
+          4263.532472530747,
+          5.701411132812186,
+          2172.300110668184
         ],
         "rotation": [
           0.0,
@@ -278,9 +278,9 @@
           "type": "kiosk",
           "placement": {
             "position": [
-              207.6009521484375,
-              2401.7998046875,
-              -4110.6689453125
+              4263.532472530747,
+              7.0194091796871865,
+              2172.300110668184
             ],
             "rotation": [
               0.0,

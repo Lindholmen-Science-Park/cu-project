@@ -37,7 +37,7 @@ SPAWN_POINT_PREFIX = "/World/maintenance_bot_spawn_"
 BOT_PRIM_PREFIX = "/World/MaintenanceBot_"
 MODEL_RELATIVE_PATH = "Assets/Maintenance bots/maintenance_bot.usda"
 ROUTE_ID_PREFIX = "mbot_"
-BOT_SPEED = 200.0  # cm/s (stage units per second)
+BOT_SPEED = 2.0  # m/s (stage units per second)
 RESOLVE_TIME_MIN = 5.0
 RESOLVE_TIME_MAX = 15.0
 RESOLVE_TIME_AVG = (RESOLVE_TIME_MIN + RESOLVE_TIME_MAX) / 2.0
@@ -220,7 +220,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
         try:
             from younite.navmesh_route_extension.scripts.navmesh_shortest_path import (
                 calculate_path_points,
-                path_length_cm,
+                path_length_m,
             )
 
             success, points_gf, _error = calculate_path_points(
@@ -231,7 +231,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
             )
             if not success or not points_gf:
                 return None
-            return path_length_cm(points_gf) / BOT_SPEED
+            return path_length_m(points_gf) / BOT_SPEED
         except Exception:
             return None
 
@@ -434,7 +434,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
             bot.mover.set_waypoints(waypoints)
             dist_m = payload.get("distanceMetersBase")
             if dist_m is not None:
-                bot.eta_seconds = (float(dist_m) * 100.0) / BOT_SPEED
+                bot.eta_seconds = float(dist_m) / BOT_SPEED
             print(f"{LOG_TAG} {bot_id} received {len(waypoints)} waypoints (ETA {bot.eta_seconds:.1f}s)")
         else:
             print(f"{LOG_TAG} {bot_id}: too few waypoints ({len(waypoints)})")
@@ -631,7 +631,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
                 xf.ClearXformOpOrder()
                 xf.AddTranslateOp().Set(Gf.Vec3d(
                     float(world_pos[0]),
-                    float(world_pos[1]) + 80.0,
+                    float(world_pos[1]) + 0.80,
                     float(world_pos[2]),
                 ))
                 xf.AddRotateXYZOp().Set(Gf.Vec3f(0, 0, 0))
@@ -640,7 +640,7 @@ class MaintenanceBotExtension(omni.ext.IExt):
                 self._bots[bot_id] = BotRecord(
                     bot_id=bot_id,
                     prim_path=bot_path,
-                    spawn_pos=(float(world_pos[0]), float(world_pos[1]) + 80.0, float(world_pos[2])),
+                    spawn_pos=(float(world_pos[0]), float(world_pos[1]) + 0.80, float(world_pos[2])),
                 )
                 count += 1
 
@@ -804,8 +804,8 @@ class MaintenanceBotExtension(omni.ext.IExt):
         if not prim or not prim.IsValid():
             prim = stage.DefinePrim(prim_path, "Capsule")
         capsule = UsdGeom.Capsule(prim)
-        capsule.CreateHeightAttr().Set(120.0)
-        capsule.CreateRadiusAttr().Set(30.0)
+        capsule.CreateHeightAttr().Set(1.20)
+        capsule.CreateRadiusAttr().Set(0.30)
         capsule.CreateAxisAttr().Set("Y")
         capsule.CreateDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(0.2, 0.6, 1.0)]))
 

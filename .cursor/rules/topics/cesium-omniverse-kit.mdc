@@ -82,15 +82,11 @@ Both call the same APIs; streaming applies via `stage_watcher.py` on stage OPENE
 
 ## Terrain clip (city hole)
 
-Satellite terrain is clipped under the city so local city tiles show through. Authored in **`sublayers/cesium_layer.usda`**:
+City tiles already ship a stadium hole (`CU_8km2_with_hole_v3` under `/World/CU_DT_8km2_Project_Scene`). Cesium world terrain is the `Cesium_World_Terrain` prim on `main_scene.usda` (georeference + Bing overlay). Tile-load limits (`maximumScreenSpaceError=16`, fog culling, no ancestor/sibling preload) live on that tileset prim.
 
-- `CesiumCartographicPolygons/cartographic_polygon` — `BasisCurves` with `CesiumGlobeAnchorSchemaAPI`
-- `Cesium_World_Terrain/City_Terrain_Clip` — `CesiumPolygonRasterOverlayPrim` with `overlayRenderMethod=clip`, `excludeSelectedTiles=true`, `invertSelection=false` (hole **inside** polygon)
-- Polygon binds via `cesium:cartographicPolygonBinding` on the overlay prim (not on the tileset roster)
+**Streaming:** `CesiumTileOrchestrator` loads tiles **only in bird's-eye view** (not during first-person startup after NavMesh bake — avoids vGPU device-lost crashes).
 
-**Composer:** set **`cesium_layer.usda`** as the edit target in the Layer panel before moving/resizing the polygon — `user_edits_layer.usda` is the default authoring layer and will capture stray overrides if used by mistake.
-
-**Streaming:** `CesiumTileOrchestrator` loads tiles **only in bird's-eye view** (not during first-person startup after NavMesh bake — avoids vGPU device-lost crashes). Tile-load limits (`maximumScreenSpaceError=32`, etc.) are in `cesium_layer.usda`.
+**Composer:** Cesium prims are on `main_scene.usda`. `user_edits_layer.usda` is the default authoring layer — set `main_scene.usda` as the edit target before changing tileset/georeference attrs, or stray overrides land on the user layer.
 
 ---
 
@@ -197,9 +193,8 @@ Production streaming base **does not** load `cesium.omniverse` (dev-only visual 
 | `composer_cesium_setup.py` | Composer stage-event listener for token apply |
 | `composer_menus.py` / `composer_layout.py` / `asset_generator.py` | Composer menu/layout/tools split from `extension.py` |
 | `cesium_tile_orchestrator.py` | Suspend tiles except in bird's-eye view |
-| `sublayers/cesium_layer.usda` | Terrain clip polygon + tile-load tuning |
 | `stage_watcher.py` | Applies token on OPENED (must reload tileset after apply) |
-| `main_scene.usda` | Cesium prims (empty token attrs — by design) |
+| `main_scene.usda` | Cesium prims (empty token attrs — by design); tileset load limits on `Cesium_World_Terrain` |
 | `startstream.bat` / `start_streaming.bat` | Streaming `.env` → process env |
 | `startcomposer.bat` / `start_composer.bat` | Composer `.env` → process env |
 | `auto_load_mastah.py` | Composer scene auto-load + post-open token apply |

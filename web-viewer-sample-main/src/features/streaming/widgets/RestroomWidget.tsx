@@ -265,8 +265,10 @@ const RestroomWidget: React.FC = () => {
                 <PanelCloseButton onClick={onClose} ariaLabel={t('people.closePanel')} />
             </header>
 
-            {poiRouteError ? (
-                <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
+            {poiRouteError && !sheetOpen ? (
+                <div className="cu-restroom-widget__route-error">
+                    <RouteErrorAlert id="cu-restroom-route-error" error={poiRouteError} />
+                </div>
             ) : null}
 
             <div className="cu-restroom-widget__main">
@@ -496,6 +498,11 @@ const RestroomWidget: React.FC = () => {
                             </div>
                         </div>
                         <div className="cu-restroom-widget__sheet-actions">
+                            {poiRouteError ? (
+                                <div className="cu-restroom-widget__route-error cu-restroom-widget__route-error--sheet">
+                                    <RouteErrorAlert id="cu-restroom-sheet-route-error" error={poiRouteError} />
+                                </div>
+                            ) : null}
                             <button
                                 type="button"
                                 className={`cu-primary-pill-btn cu-restroom-widget__btn ${isMoving ? 'cu-restroom-widget__btn--stop' : 'cu-restroom-widget__btn--go'}`}

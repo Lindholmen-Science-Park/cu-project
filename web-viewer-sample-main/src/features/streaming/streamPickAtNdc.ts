@@ -1,5 +1,7 @@
 import type { NavTourStep } from '../cu/overlays/onboarding/navTour/navTourConstants';
+import { resetBirdEyeOverviewMotion } from './birdEyeOverviewMotionStore';
 import { beginBirdEyePinPlacing } from './birdEyePinPlacingStore';
+import { clientPointToNdc, computeVideoContentRect } from './overlays/overlayUtils';
 
 export type StreamPickContext = {
     sendCustomMessage: (eventType: string, payload: Record<string, unknown>) => void;
@@ -79,9 +81,9 @@ export function dispatchStreamPickAtNdc(
         }
         if (ctx.nextClickPlacesIncident) {
             const sizeLookup: Record<string, { width: number; depth: number }> = {
-                '1x1': { width: 100, depth: 100 },
-                '2x2': { width: 200, depth: 200 },
-                '2x1': { width: 200, depth: 100 },
+                '1x1': { width: 1.0, depth: 1.0 },
+                '2x2': { width: 2.0, depth: 2.0 },
+                '2x1': { width: 2.0, depth: 1.0 },
             };
             const dims = sizeLookup[ctx.incidentSizePreset] || sizeLookup['1x1'];
             sendCustomMessage('younite.pick.request', {
@@ -137,6 +139,9 @@ export function dispatchStreamPickAtNdc(
             ndcY,
         });
         beginBirdEyePinPlacing();
+        // Cancel a tap/touch pulse so pins stay visible under the placing
+        // overlay until the sheet opens and cinematic framing hides them.
+        resetBirdEyeOverviewMotion();
         return;
     }
     sendCustomMessage('younite.pick.request', {
@@ -146,4 +151,17 @@ export function dispatchStreamPickAtNdc(
         ndcY,
         allowNavigation: ctx.pointClickEnabled,
     });
+}
+
+/** Map a client-pixel tap on `#remote-video` to NDC and dispatch the same pick intents. */
+export function dispatchStreamPickAtClient(
+    ctx: StreamPickContext,
+    video: HTMLVideoElement,
+    clientX: number,
+    clientY: number,
+): void {
+    const contentRect = computeVideoContentRect(video);
+    if (!contentRect) return;
+    const { ndcX, ndcY } = clientPointToNdc(contentRect, clientX, clientY);
+    dispatchStreamPickAtNdc(ctx, ndcX, ndcY);
 }

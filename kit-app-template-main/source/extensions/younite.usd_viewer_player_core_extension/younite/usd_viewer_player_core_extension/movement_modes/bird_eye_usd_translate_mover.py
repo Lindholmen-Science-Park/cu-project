@@ -3,11 +3,11 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Optional, Tuple
 
-# Bird-eye XZ translate tuning (cm/s scale via base_speed × mult × dt).
-BIRD_EYE_BASE_SPEED_CM = 10000.0
+# Bird-eye XZ translate tuning (m/s via base_speed × mult × dt).
+BIRD_EYE_BASE_SPEED_M = 100.0
 BIRD_EYE_SPEED_MULT_LEGACY = 8.0  # WASD / keyboard in bird-eye
-# Tuned default drag-pan: quarter of legacy gesture speed (halved again for touch precision).
-BIRD_EYE_GESTURE_PAN_SPEED_MULT = BIRD_EYE_SPEED_MULT_LEGACY * 0.25
+# Tuned default drag-pan: 0.175 of legacy gesture speed (was 0.25 / 2.0).
+BIRD_EYE_GESTURE_PAN_SPEED_MULT = BIRD_EYE_SPEED_MULT_LEGACY * 0.175
 
 
 class BirdEyeUsdTranslateMover:
@@ -112,22 +112,22 @@ class BirdEyeUsdTranslateMover:
 
             if f != 0.0 or r != 0.0:
                 mag = (f * f + r * r) ** 0.5
-                if mag > 0.0:
+                is_touch_pan = bool(movement_state.get("_bird_eye_touch_drag"))
+                # WASD: unit direction at constant speed. Touch/mouse: keep analog
+                # magnitude so a slow finger drag pans slowly (Google Maps 1:1-ish).
+                if mag > 0.0 and not is_touch_pan:
                     f /= mag
                     r /= mag
-                is_touch_pan = bool(movement_state.get("_bird_eye_touch_drag"))
                 bird_eye_speed_mult = (
                     BIRD_EYE_GESTURE_PAN_SPEED_MULT
                     if is_touch_pan
                     else BIRD_EYE_SPEED_MULT_LEGACY
                 )
                 move_speed = (
-                    float(BIRD_EYE_BASE_SPEED_CM)
+                    float(BIRD_EYE_BASE_SPEED_M)
                     * float(speed_multiplier)
                     * float(bird_eye_speed_mult)
                 )
-                # Touch/mouse drag-pan: analog forward/right are normalized to unit direction,
-                # so per-frame swipe size does not affect speed — only mult × move_speed does.
                 if is_touch_pan:
                     try:
                         move_speed *= max(0.1, min(3.0, float(pan_gesture_multiplier or 1.0)))

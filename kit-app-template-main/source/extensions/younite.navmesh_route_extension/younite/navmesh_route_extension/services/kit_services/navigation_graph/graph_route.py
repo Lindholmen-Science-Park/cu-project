@@ -59,7 +59,4 @@ def plan_route_vias(
     start = prune_from or player_pos
     end = prune_to or dest_pos
     pruned = prune_passed_via_points(start, list(vias), end)
-    from .via_utils import compact_stitch_vias
-
-    out = pruned if pruned else list(vias)
-    return compact_stitch_vias(out)
+    return pruned if pruned else list(vias)

@@ -8,7 +8,7 @@ status: stable
 Full-screen **2D schematic** (not bird-eye projection) opened from the CU controls menu. Shows `venue_map.svg` with **accessible / unisex toilet pins**, **emergency exit pins**, **kiosk pins**, **ticket office pins**, and **quiet-zone pins** from Kit POI xforms, plus a **live player arrow** (`location_arrow.svg`) while the panel is open.
 
 ## Invariants
-- Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG`.
+- Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG` (`svgUnitsPerWorldUnit` **2.67** px per USD metre). Plan origin is Kit seat-bbox only — do not hardcode a web fallback.
 - Live player arrow from `lastPlayerPose` while the panel is open. Find on map is a filter sheet, not a new Kit projector. Default filter: toilets only (`DEFAULT_VENUE_MAP_FIND_FILTER` — ephemeral React state, not user prefs).
 - Sensory toggle hides amenity pins and streams crowd heatmap on the schematic (`camera-data-visualization.mdc`).
 
@@ -18,6 +18,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 
 ## Do not
 - Project Kit bird-eye screen coords onto this SVG, or add a second transform table outside `venueMapConfig.ts`.
+- Hardcode a web world-origin fallback — if Kit omits `originXz`, leave pins and the player off the map.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -139,9 +140,9 @@ Pin click
      (skipped when transitioning to directions — same ref pattern as MapMarkerPoiSheet)
 
 Get directions
-  → FP: handlePoiGetDirections → close venue map → stream play FAB when poi_nav ready
+  → FP: handlePoiGetDirections → close venue map → **`QuickLoadingOverlay`** until `poi_nav` ready → stream play FAB
   → bird-eye: forceActivatePoiRoute (source mapMarker, useNavmeshPoiTeleport) → close venue map
-     → MapMarkerDirectionsPanel → Start navigation
+     → **`QuickLoadingOverlay`** until `birdEyeRouteOverlay` polyline → MapMarkerDirectionsPanel → Start navigation
 
 Teleport
   → handlePoiTeleport (poiTeleport / poiTeleportFromBirdEye) → close venue map
@@ -153,7 +154,7 @@ Teleport
 
 `venue_map_service.collect_venue_map_markers()`:
 
-1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (fallback in config: `VENUE_MAP_DEFAULT_ORIGIN_XZ`).
+1. **Origin** — seat-bbox centre XZ via `get_seat_positions_bbox_center_xz()` (required; no web fallback origin).
 2. **Restrooms** — `discover_cms_restroom_pois()`; pin types: `isAccessible` → accessible, `isUnisex` → unisex, women-only (`forWomen && !forMen && !isUnisex`) → `women`. Asset: `venue_map_pin_women.svg` (from `female_toilets.svg`).
 3. **Quiet zones** — `discover_cms_quiet_zone_pois()` → `pinType: "quiet"`, `poiType: "quiet_zone"` (CMS `kind: quietArea` only).
 4. **Emergency exits** — `discover_cms_emergency_exit_pois()` → `pinType: "emergencyExit"`, `poiType: "exit"` (CMS `kind: emergencyExit` only). Asset: `venue_map_pin_emergency_exit.svg` (same glyph as exit pills).

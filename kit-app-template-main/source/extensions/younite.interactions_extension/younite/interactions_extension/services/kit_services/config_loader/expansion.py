@@ -42,6 +42,10 @@ def expand_npc_entry(pt: dict) -> list:
     }
 
     chat_enabled = npc_cfg.get("chatEnabled", True)
+    web_cfg = npc_config_for_web(npc_cfg)
+    prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
+    if prim_path and not web_cfg.get("primPath"):
+        web_cfg["primPath"] = prim_path
     click_pt = {
         "id": f"{_id}__chat" if chat_enabled is not False else f"{_id}__click",
         "label": f"{npc_cfg.get('avatarName', _id)} Chat",
@@ -61,7 +65,7 @@ def expand_npc_entry(pt: dict) -> list:
                         {
                             "target": "web",
                             "action": "avatarChat.open",
-                            "payload": npc_config_for_web(npc_cfg),
+                            "payload": web_cfg,
                         }
                     ]
                 },

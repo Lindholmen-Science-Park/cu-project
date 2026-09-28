@@ -10,10 +10,10 @@ import omni.usd
 from ....scripts.navmesh_shortest_path import remove_path_curve, resolve_position
 from ..route_measure import RouteMeasure
 from .constants import (
-    ARRIVAL_AABB_HALF_XZ_CM,
-    ARRIVAL_AABB_HALF_Y_CM,
-    ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM,
-    ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM,
+    ARRIVAL_AABB_HALF_XZ_M,
+    ARRIVAL_AABB_HALF_Y_M,
+    ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_M,
+    ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_M,
     LIGHTWEIGHT_MEASURE_INTERVAL_SEC,
 )
 from .types import RouteConfig, Vec3
@@ -55,7 +55,7 @@ class RouteInstanceBase:
         self._player_calc_gen: int = 0
 
         self._nav_milestones: List[Dict[str, Any]] = []
-        self._nav_total_cm: float = 0.0
+        self._nav_total_m: float = 0.0
         self._nav_guide_public: Optional[Dict[str, Any]] = None
         self._seat_proximity_toast_sent: bool = False
         self._arrival_aabb_min: Optional[Vec3] = None
@@ -106,24 +106,24 @@ class RouteInstanceBase:
         rid = str(self._cfg.route_id)
         seat_manual = rid == "seat_nav" and not self._auto_move_active
         if seat_manual:
-            hx = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM
-            hy = ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_CM
-            hz = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_CM
+            hx = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_M
+            hy = ARRIVAL_SEAT_MANUAL_AABB_HALF_Y_M
+            hz = ARRIVAL_SEAT_MANUAL_AABB_HALF_XZ_M
         else:
-            hx = ARRIVAL_AABB_HALF_XZ_CM
-            hy = ARRIVAL_AABB_HALF_Y_CM
-            hz = ARRIVAL_AABB_HALF_XZ_CM
+            hx = ARRIVAL_AABB_HALF_XZ_M
+            hy = ARRIVAL_AABB_HALF_Y_M
+            hz = ARRIVAL_AABB_HALF_XZ_M
         self._arrival_aabb_min = (ex - hx, ey - hy, ez - hz)
         self._arrival_aabb_max = (ex + hx, ey + hy, ez + hz)
 
     def clear_navigation_runtime(self) -> None:
         self._nav_milestones = []
-        self._nav_total_cm = 0.0
+        self._nav_total_m = 0.0
         self._nav_guide_public = None
 
     def set_navigation_runtime(self, guide: Dict[str, Any]) -> None:
         self._nav_milestones = list(guide.get("milestones") or [])
-        self._nav_total_cm = float(guide.get("totalCm") or 0.0)
+        self._nav_total_m = float(guide.get("totalCm") or 0.0)
         self._nav_guide_public = {
             "destinationKind": guide.get("destinationKind") or "unknown",
             "steps": list(guide.get("steps") or []),
@@ -337,7 +337,7 @@ class RouteInstanceBase:
         end_pos: Optional[Tuple[float, float, float]] = None,
     ) -> List[Tuple[float, float, float]]:
         from ..navigation_graph.via_utils import (
-            VIA_POINT_REACHED_CM as _SHARED_REACHED_CM,
+            VIA_POINT_REACHED_M as _SHARED_REACHED_M,
             prune_passed_via_points as _shared_prune,
         )
 
@@ -346,7 +346,7 @@ class RouteInstanceBase:
             player_pos,
             list(via_points),
             end_pos,
-            reached_threshold_cm=_SHARED_REACHED_CM,
+            reached_threshold_m=_SHARED_REACHED_M,
         )
         dropped = original_count - len(pruned)
         if dropped > 0:
@@ -374,9 +374,9 @@ class RouteInstanceBase:
             return
 
         from ..route_measure.guided_route_progress import (
-            GUIDED_REJOIN_MAX_LATERAL_CM,
+            GUIDED_REJOIN_MAX_LATERAL_M,
             GUIDED_REJOIN_ROUTE_IDS,
-            player_lateral_error_cm,
+            player_lateral_error_m,
         )
 
         if (
@@ -390,12 +390,12 @@ class RouteInstanceBase:
                 return
             start_t, _end_t, err = self._resolve_endpoints()
             if not err and start_t is not None:
-                lateral = player_lateral_error_cm(start_t, self._last_path_points)
-                if lateral <= GUIDED_REJOIN_MAX_LATERAL_CM:
+                lateral = player_lateral_error_m(start_t, self._last_path_points)
+                if lateral <= GUIDED_REJOIN_MAX_LATERAL_M:
                     print(
                         f"[guided_route] Keeping committed polyline for "
                         f"{self._cfg.route_id} (rejoin skipped, "
-                        f"lateral={lateral:.0f} cm)"
+                        f"lateral={lateral:.1f} m)"
                     )
                     self._dispatch_waypoints(
                         self._cfg.route_id,

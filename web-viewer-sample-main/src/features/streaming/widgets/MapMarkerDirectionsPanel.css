@@ -24,7 +24,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  padding: 10px 16px max(28px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
+  padding: 12px 16px max(28px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)));
   border-radius: 32px 32px 0 0;
   background: rgba(234, 231, 229, 0.9);
   box-shadow: 0 -3px 15px 0 rgba(0, 0, 0, 0.15);
@@ -35,18 +35,19 @@
 }
 
 .map-marker-directions__drag-chrome {
-  gap: 0;
+  gap: 12px;
 }
 
+/* Visual bar sits 12px from the sheet top (sheet padding). Do not add
+ * handle margin/padding on top of that — it stacked to ~26px. Swipe hit
+ * is the whole drag chrome (handle + toolbar), not this 4px pill. */
 .map-marker-directions__handle {
   width: 80px;
   height: 4px;
-  margin: 6px auto 0;
-  padding: 10px 40px;
-  box-sizing: content-box;
+  margin: 0 auto;
+  padding: 0;
   border-radius: 8px;
   background: #351a84;
-  background-clip: content-box;
   flex-shrink: 0;
   align-self: center;
 }
@@ -60,6 +61,11 @@
 }
 
 .map-marker-directions__back-btn {
+  flex-shrink: 0;
+}
+
+.map-marker-directions__close-wrap {
+  display: flex;
   flex-shrink: 0;
 }
 
@@ -242,7 +248,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  flex: 1 0 0;
+  flex: 0 0 auto;
   min-width: 0;
   padding: 16px 12px;
   border-radius: 8px;
@@ -256,14 +262,19 @@
 
 /* Text CTA small — 15 / Lexend semibold; vertically centered in field, flush left */
 .map-marker-directions__field-text {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   flex: 1 1 auto;
   align-self: center;
   min-width: 0;
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   text-overflow: ellipsis;
+  white-space: normal;
   color: var(--Dark-Purple, #351a84);
   font-family: Lexend, system-ui, sans-serif;
   font-size: clamp(14px, 3.8vw, 15px);

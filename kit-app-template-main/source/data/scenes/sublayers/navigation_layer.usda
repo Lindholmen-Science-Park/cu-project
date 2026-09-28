@@ -1,5 +1,11 @@
 #usda 1.0
 
+over "Cesium_World_Terrain" (
+    prepend apiSchemas = ["NavMeshExcludeAPI"]
+)
+{
+}
+
 over "World"
 {
     def NavMeshVolume "NavMeshVolume" (
@@ -9,864 +15,1649 @@ over "World"
         float3[] extent = [(-50, -50, -50), (50, 50, 50)]
         string nav:area = "Walkable"
         token nav:volume:type = "Include"
-        float3 xformOp:rotateXYZ = (0, -0, 0)
-        float3 xformOp:scale = (139.97966, 53.09845, 186.24164)
-        double3 xformOp:translate = (-443.8220200474243, 2140.737304687571, -1184.9918568832873)
+        float3 xformOp:rotateXYZ = (0, 0, 0)
+        float3 xformOp:scale = (1.3997966, 0.5309845, 1.5626457)
+        double3 xformOp:translate = (4253.219054430296, 4.408784179687896, 2201.556881552476)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-    }
-
-    over "Skandinavium"
-    {
-        over "SC_Extension"
-        {
-            over "EXTENSION_NULL"
-            {
-                over "FLOOR1_NULL"
-                {
-                    over "SC_Linoleum_Extension_Flooring005"
-                    {
-                        token visibility = "inherited"
-                    }
-                }
-
-                over "EXTFACADE_NULL"
-                {
-                    over "SC_Metal_Extension_Frames"
-                    {
-                        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-6912.512207, 1694, 1579.159912, 1) )
-                    }
-                }
-            }
-        }
-
-        over "SM_MERGED_StaticMeshActor_64"
-        {
-            token visibility = "inherited"
-        }
-
-        over "SC_Foyer"
-        {
-            over "FOYER_NULL"
-            {
-                over "SC_Wood_Foyer_Thresholds" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "MEZZNORTH_NULL"
-                {
-                    over "SC_Concrete_Mezz_Ceiling000" (
-                        prepend apiSchemas = ["NavMeshExcludeAPI"]
-                    )
-                    {
-                    }
-                }
-
-                over "SC_Concrete_Arena_Flooring003" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Arena_Flooring007" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Arena_Flooring006" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Arena_Flooring002" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Arena_Flooring005" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Arena_Flooring001" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Arena_Flooring000" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Arena_Flooring004" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-            }
-        }
-
-        over "SC_Glass_Facade_2_67" (
-            delete apiSchemas = ["NavMeshExcludeAPI"]
-        )
-        {
-        }
-
-        over "The_roof" (
-            prepend apiSchemas = ["NavMeshExcludeAPI"]
-        )
-        {
-        }
-
-        over "SC_Roof"
-        {
-            over "ROOFEXTENSION_NULL"
-            {
-                over "SC_Metal_Roof_Extension" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Metal_Roof_Extension_2" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Metal_Grate_Extension" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-            }
-        }
-
-        over "SC_Facade"
-        {
-            over "FACADE_NULL"
-            {
-                over "NORTHFACADE_NULL"
-                {
-                    over "GolvBitGeneric_Nya_delen104" (
-                        prepend apiSchemas = ["NavMeshExcludeAPI"]
-                    )
-                    {
-                    }
-                }
-            }
-        }
-
-        over "SC_Landscape"
-        {
-            over "LANDSCAPE_NULL"
-            {
-                over "L_Metal_Exterior_Stairs" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-            }
-        }
-
-        over "SC_Basement"
-        {
-            over "BASEMENT_NULL"
-            {
-                over "SC_Concrete_Basement_Stair000" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "stairs"
-                }
-            }
-        }
-
-        over "SC_Arena"
-        {
-            over "ARENA_NULL"
-            {
-                over "SC_Linoleum_Arena_Stairs013" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs007" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Slabs006" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Concrete_Structure_Beams000" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams001" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams002" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams003" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams004" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams005" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams006" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams007" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams008" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams009" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams010" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams011" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams012" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams013" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams014" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams015" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams016" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams017" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams018" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Concrete_Structure_Beams019" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SC_Linoleum_Arena_Slabs008" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs014" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs009" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs000" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs010" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Slabs011" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs001" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Stairs002" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs012" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs003" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs013" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs004" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs014" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs005" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs015" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs006" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Stairs007" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs000" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Slabs001" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs008" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs002" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Slabs003" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs009" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Stairs010" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs004" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs011" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-
-                over "SC_Linoleum_Arena_Slabs005" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_row_floor"
-                }
-
-                over "SC_Linoleum_Arena_Stairs012" (
-                    prepend apiSchemas = ["NavMeshAreaAPI"]
-                )
-                {
-                    string nav:area = "arena_stairs"
-                }
-            }
-        }
-
-        over "ArenaStairs"
-        {
-            over "ArenaStairs"
-            {
-                over "ArenaStairs"
-                {
-                    over "Trappa_nedre_parkett011"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett010"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett009"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett008"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett001"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett002"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett003"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett004"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett005"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett006"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett007"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett013"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-
-                    over "Trappa_nedre_parkett012"
-                    {
-                        over "Trappa_nedre_parkett001" (
-                            prepend apiSchemas = ["NavMeshAreaAPI"]
-                        )
-                        {
-                            string nav:area = "arena_stairs"
-                        }
-                    }
-                }
-            }
-        }
-
-        over "NS_NULL"
-        {
-            over "SC_Linoleum_Arena_Bleachers000" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers002" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-
-                over "SC_Linoleum_Arena_Bleachers084"
-                {
-                    over "SC_Linoleum_Arena_Bleachers083"
-                    {
-                        over "SC_Linoleum_Arena_Bleachers082"
-                        {
-                            over "SC_Linoleum_Arena_Bleachers081"
-                            {
-                                over "SC_Linoleum_Arena_Bleachers080" (
-                                    delete apiSchemas = ["NavMeshAreaAPI"]
-                                )
-                                {
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            over "SC_Linoleum_Arena_Bleachers001" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers011" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers020" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers021" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers030" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers005" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers073" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers079" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers033" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers050" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers044" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-
-            over "SC_Linoleum_Arena_Bleachers054" (
-                prepend apiSchemas = ["NavMeshAreaAPI"]
-            )
-            {
-                string nav:area = "arena_row_floor"
-            }
-        }
-
-        over "SC_SVM"
-        {
-            over "SVM_NULL"
-            {
-                over "SVM_Slab007" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SVM_Slab006" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SVM_Frame" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SVM_Slab005" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SVM_Slab004" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-
-                over "SVM_Slab001" (
-                    prepend apiSchemas = ["NavMeshExcludeAPI"]
-                )
-                {
-                }
-            }
-        }
-
-        over "SC_Props"
-        {
-            over "PROPS_NULL"
-            {
-                over "FOYERPROPS_NULL"
-                {
-                    over "P_White_Entrance_Grate" (
-                        prepend apiSchemas = ["NavMeshExcludeAPI"]
-                    )
-                    {
-                    }
-                }
-            }
-        }
     }
 
     over "Symbolbyggnader" (
         prepend apiSchemas = ["NavMeshExcludeAPI"]
     )
     {
+        over "Symbolobjekt"
+        {
+            over "x149000y6398000_SymbolicObjects_010"
+            {
+                over "Svenska_Maessan_001"
+                {
+                    over "Svenska_Maessan"
+                    {
+                        over "Mesh_011" (
+                            prepend apiSchemas = ["NavMeshExcludeAPI"]
+                        )
+                        {
+                        }
+                    }
+                }
+            }
+        }
     }
 
     over "CU_DT_8km2_Project_Scene"
     {
-        over "_00129_CU_8km2_with_hole_v3_cutout"
+        over "_00130_CU_8km2_with_hole_v3_cutout"
         {
-            token visibility = "inherited"
-
-            over "_00129_CU_8km2_with_hole_v3_cutout_Buildings" (
+            over "_00130_CU_8km2_with_hole_v3_cutout_Buildings" (
                 prepend apiSchemas = ["NavMeshExcludeAPI"]
             )
             {
-                token visibility = "inherited"
             }
         }
+
+        over "_00088_CU_8km2_with_hole_v3"
+        {
+            over "_00088_CU_8km2_with_hole_v3_Terrain"
+            {
+                over "SBF_under_byggnad" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
+
+        over "_00129_CU_8km2_with_hole_v3_cutout"
+        {
+            over "_00129_CU_8km2_with_hole_v3_cutout_Buildings"
+            {
+                over "A4378a2327_1a472e77_b1b9_40f5_b989_1c208386db52" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
+
+        over "_00071_CU_8km2_with_hole_v3"
+        {
+            over "_00071_CU_8km2_with_hole_v3_Terrain"
+            {
+                over "VG_Kantsten" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
+    }
+
+    over "Skandinavium"
+    {
+        over "Scandinavium_lighting" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
+        over "mtl" (
+            prepend apiSchemas = ["NavMeshExcludeAPI"]
+        )
+        {
+        }
+
+        over "MASTERPARENT_Scandi"
+        {
+            over "_03_ArenaRoof" (
+                prepend apiSchemas = ["NavMeshExcludeAPI"]
+            )
+            {
+                over "SM_Skandi_Arena_Ceiling_SM_Ceiling_fack_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                    token visibility = "inherited"
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SkandinaviumRoofTop" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Truss_Jumbo" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Takdetaljer" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Betong_Takkant_Konstruktion_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RailClone002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro025" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_seg_arena_light_moving" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Gallerdurk_luftbroar" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_big_truss" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro026" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Stag_springbro_01" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Railing_Springbro" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_Gallerdurk_grey_springbro" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_LED_Teknik_bakom_svart" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Ceiling_SM_RC_Arena_Armaturer_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+
+            over "_04_FrontSection"
+            {
+                over "LOD597" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD581" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD2592" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD2464" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD61" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Takplat_gra_Nya_delen_01" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Takplat_gra_Nya_delen_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD1468" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD1502" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD1927" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD1520" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "FrontSectionFloor_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "Object116" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD413" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "LOD1888" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+
+            over "_05_Backsection"
+            {
+                over "SM_Golv_svenska_massan004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Golv_svenska_massan005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Golv_svenska_massan_006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "Svenska_massa_golv_01" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Golv_Kallare_Base008"
+                {
+                    over "SM_Golv_Kallare_Base008_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_Rough_Matte_floor"
+                {
+                    over "SM_Rough_Matte_floor_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_Golv_svenska_massan002"
+                {
+                    over "SM_Golv_svenska_massan002_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_Golv_svenska_massan003"
+                {
+                    over "SM_Golv_svenska_massan003_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_Foajegolv_Plastmatta_010"
+                {
+                    over "SM_Foajegolv_Plastmatta_010_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_Foajegolv_Plastmatta_011"
+                {
+                    over "SM_Foajegolv_Plastmatta_011_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_Foajegolv_Plastmatta_012"
+                {
+                    over "SM_Foajegolv_Plastmatta_012_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_Foajegolv_Plastmatta_013"
+                {
+                    over "SM_Foajegolv_Plastmatta_013_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "Foajegolv_Plastmatta_015" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Foajegolv_Plastmatta_014"
+                {
+                    over "SM_Foajegolv_Plastmatta_014_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "Casework_Fas___Ny001_011" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Golv_svenska_massan001"
+                {
+                    over "SM_Golv_svenska_massan001_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+
+                over "SM_ceiling_ovanfor_lastkaj"
+                {
+                    over "SM_ceiling_ovanfor_lastkaj_Shape" (
+                        prepend apiSchemas = ["NavMeshExcludeAPI"]
+                    )
+                    {
+                    }
+                }
+            }
+
+            over "_07_Surroundings"
+            {
+                over "SM_Skandi_Arena_SM_Rum_Nya_delen_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Foajegolv_Plastmatta_009" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+
+            over "_06_Basement"
+            {
+                over "SM_Skandi_Arena_SM_Line012" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_CONCRETE_GREEN_ROUGH" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_ROUGH_CONCRETE_MATTE_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_ROUGH_CONCRETE_MATTE_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Polished_grey_floor002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Floor_kallare_nya_delen_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_ROUGH_CONCRETE_MATTE_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Floor_break_3" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+
+            over "_01_Arena"
+            {
+                over "SM_Skandi_Arena_SM_Beton_Arena_S4" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Beton_Arena_S8" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Beton_Arena_S7" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Beton_Arena_S3" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Beton_Arena_S2" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Beton_Arena_S6" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Beton_Arena_S5" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Beton_Arena_S1" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tak_Exterior_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Floor_Bjalklag_200__10493568_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_foaje" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_Foajegolv_Plastmatta_007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Floor_Gallerdurk__10498627_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Assembled_Stair_Stair__10495160_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Default_Roof" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Gipsskiva_Tak_VIP_" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Line007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_floor_louge_BEIGE_VINYL" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Arena_ramp_betong_ismaskin" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_ROUGH_CONCRETE_MATTE_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_ROUGH_CONCRETE_MATTE_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Polished_grey_floor001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_omkladning_gaster" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Floor_Kallare_Bakom_legends" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Arena_ramp_betong_ismaskin001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_stair_basement" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_betong_kallare" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Plat_Trapetsplat_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Danger_zone_lager_GUL_SVART" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_Arena_Ramper" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Plat_Trapetsplat_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                # Hand-authored (keep): extra stadium NavMeshExcludeAPI.
+                # No script regenerates these; names are also in
+                # generate_scandinavium_collider_layer.py MANUAL_KEEP.
+                over "SM_Skandi_Arena_SM_Klinker_Grey_pressrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_Kallare_Base003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_ljus_betong" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_gra_betong" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_Arena_Ramper_01" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tak___ovre_golv_kontrollrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Golv_kontrollrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Trappa_kontrollrum" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Kakel_GREY_frolunda_duschar" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Tygmatta_Mork_VIP001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Betong_lougeer_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Blocks_Stairs" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_Inside_Blocks_Stairs_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+
+            over "_02_ArenaBleachers"
+            {
+                over "SM_Skandi_Arena_SM_RC_Entregaller_000" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_001" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_002" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_003" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_004" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_005" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_006" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_007" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_009" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_010" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_011" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_012" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "SM_Skandi_Arena_SM_RC_Entregaller_013" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                # Hand-authored (keep): exclude rebuilt bleacher meshes from bake.
+                over "Bleacher_rebuilt_1" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+
+                over "Bleacher_rebuilt_2" (
+                    prepend apiSchemas = ["NavMeshExcludeAPI"]
+                )
+                {
+                }
+            }
+        }
+
+        # Hand-authored (keep): walk-proxy stand-ins for excluded Bleacher_rebuilt_*.
+        # purpose=proxy keeps them out of the beauty Hydra; bake toggles
+        # displayPurpose/proxy so GPU Recast can gather them.
+        over "Bleacher_NavProxy01"
+        {
+            uniform token purpose = "proxy"
+        }
+
+        over "Bleacher_NavProxy02"
+        {
+            uniform token purpose = "proxy"
+        }
+    }
+
+    def NavMeshVolume "NavMeshVolume_01" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (22.056335, 2, 21.42288)
+        double3 xformOp:translate = (4191.196078300249, 4.758541107177734, 2129.9709352383425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_02" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (16.105417, 4.1873217, 76.147934)
+        double3 xformOp:translate = (4187.818898968622, 6.408167843590783, 2176.9677485409597)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_03" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (16.105417, 6.986964, 76.147934)
+        double3 xformOp:translate = (4188.1979590388555, 8.70851047921654, 2248.692307304126)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_04" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (16.105417, 4.1873217, 33.192184)
+        double3 xformOp:translate = (4193.365784037018, 4.6651895455550445, 2280.320370147034)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_05" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (8.692149, 4.1873217, 11.086194)
+        double3 xformOp:translate = (4196.507245680414, 4.6651895455550445, 2260.6300060704225)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_06" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (8.692149, 4.1873217, 11.086194)
+        double3 xformOp:translate = (4194.713842517749, 4.6651895455550445, 2252.276905713184)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_07" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (8.692149, 4.1873217, 11.086194)
+        double3 xformOp:translate = (4193.854422344704, 4.6651895455550445, 2242.9637670056013)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_08" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (8.692149, 4.1873217, 11.086194)
+        double3 xformOp:translate = (4193.524729640179, 4.6651895455550445, 2235.069446598168)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_09" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (12.289205, 2, 10.133649)
+        double3 xformOp:translate = (4190.839567665874, 4.758541107177734, 2150.9998492304967)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_10" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (10.033911, 2, 15.943167)
+        double3 xformOp:translate = (4202.869308672731, 4.758541107177734, 2130.5884674935146)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_11" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (10.033911, 2, 15.943167)
+        double3 xformOp:translate = (4208.618812764501, 4.758541107177734, 2129.201413593088)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_12" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (10.033911, 2, 15.943167)
+        double3 xformOp:translate = (4216.370738585451, 4.758541107177734, 2127.6371728793692)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_13" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (17.337494, 3.1288543, 15.943167)
+        double3 xformOp:translate = (4228.018106082663, 4.758541107177734, 2126.328210521069)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_14" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (17.337494, 3.6398232, 15.943167)
+        double3 xformOp:translate = (4243.40171778537, 5.662920488893004, 2123.385163669062)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_15" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (9.061606, 3.6160848, 7.5554748)
+        double3 xformOp:translate = (4264.324340284477, 4.8328789490114366, 2125.564583309624)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_16" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (17.337494, 2, 7.5554748)
+        double3 xformOp:translate = (4253.4160944740115, 4.758541107177734, 2126.395421745056)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_17" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (9.061606, 2, 7.5554748)
+        double3 xformOp:translate = (4272.490881131274, 4.7585411071777335, 2124.5793474166576)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_18" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (9.061606, 2, 7.5554748)
+        double3 xformOp:translate = (4279.7598078615565, 4.7585411071777335, 2123.486505435352)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_19" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (9.061606, 2, 4.1603975)
+        double3 xformOp:translate = (4287.920861624947, 4.7585411071777335, 2121.7786116522398)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_20" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (31.305254, 2, 16.59681)
+        double3 xformOp:translate = (4309.494670503949, 3.7958100558897687, 2165.341186032168)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_21" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (31.305254, 8.888997, 16.59681)
+        double3 xformOp:translate = (4314.68219230057, 2.068283614592306, 2179.783479705112)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_22" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (14.979513, -4.150729, 11.159223)
+        double3 xformOp:translate = (4319.2109999290615, 3.1044423147296127, 2188.916498703828)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_23" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (10.576562, 3.8666024, 9.290883)
+        double3 xformOp:translate = (4321.023940139456, 2.8592835484542496, 2198.0321340741807)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_24" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (10.576562, 2.6899807, 89.15753)
+        double3 xformOp:translate = (4321.023940139457, 2.485481944331974, 2245.2142341404615)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_25" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (10.576562, 2, 14.149758)
+        double3 xformOp:translate = (4317.2663707347465, 2.3406569463597364, 2269.720435378179)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_26" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Exclude"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (18.43251, 2, 14.149758)
+        double3 xformOp:translate = (4317.2663707347465, 7.77968467770345, 2279.1177263810523)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_27" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (46.278847, 10, 14.61479)
+        double3 xformOp:translate = (4346.39781954691, 3.5643188953399663, 2129.255780829407)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_28" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (22.224564, 10, 14.61479)
+        double3 xformOp:translate = (4361.096271842945, 3.564318895339966, 2124.5099536798775)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_29" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 16.90701)
+        double3 xformOp:translate = (4209.38822074375, 3.564318895339966, 2284.7131996207036)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_30" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4213.063605494714, 3.5643188953399663, 2295.9573027401993)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_31" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4214.814947240016, 3.5643188953399663, 2312.2234307151866)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_32" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4217.350468766749, 3.5643188953399663, 2329.2575379516156)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_33" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4219.233701279069, 3.5643188953399663, 2345.3476371647403)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_34" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4220.899730504068, 3.5643188953399663, 2360.2231057710537)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_35" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4223.892048703373, 3.5643188953399663, 2373.4724281651706)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_36" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4227.270946895702, 3.5643188953399663, 2388.9865503738715)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_37" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (13.95435, 10, 19.316189)
+        double3 xformOp:translate = (4228.626396335486, 3.5643188953399663, 2405.207348741494)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_38" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4236.798344124606, 3.564318895339966, 2415.5826886149894)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_39" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4241.386963285896, 3.564318895339966, 2422.2505901583118)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_40" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4247.691685393983, 3.564318895339966, 2428.671365957508)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_41" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4251.615792916861, 3.564318895339966, 2431.7500775100834)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_42" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4255.031750013726, 3.564318895339966, 2434.9290602036754)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_43" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4260.328117803082, 3.564318895339966, 2440.2747268768867)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_44" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4269.6137317101, 3.564318895339966, 2444.7398662930887)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_45" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4278.937658755314, 3.564318895339966, 2447.182839243761)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_46" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4293.784305899056, 3.564318895339966, 2448.186894390056)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_47" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (19.727089, 10, 17.798168)
+        double3 xformOp:translate = (4310.206046790927, 3.564318895339966, 2445.835581722629)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_48" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (20.080503, 10, 17.798168)
+        double3 xformOp:translate = (4326.031552120832, 3.5643188953399663, 2442.8961016673425)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_49" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (20.080503, 10, 17.798168)
+        double3 xformOp:translate = (4343.743423962866, 3.5643188953399663, 2440.9084160545954)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_50" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (20.080503, 10, 17.798168)
+        double3 xformOp:translate = (4361.066997444813, 3.5643188953399663, 2438.446514015971)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_51" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (20.080503, 10, 17.798168)
+        double3 xformOp:translate = (4375.023016275427, 3.5643188953399663, 2435.6969719178683)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+    }
+
+    def NavMeshVolume "NavMeshVolume_52" (
+        prepend apiSchemas = ["NavMeshAreaAPI"]
+    )
+    {
+        float3[] extent = [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)]
+        token nav:volume:type = "Include"
+        float3 xformOp:rotateXYZ = (0, -0, 0)
+        float3 xformOp:scale = (20.080503, 10, 17.798168)
+        double3 xformOp:translate = (4386.097650372464, 3.5643188953399663, 2432.1662602570927)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
     }
 }
 

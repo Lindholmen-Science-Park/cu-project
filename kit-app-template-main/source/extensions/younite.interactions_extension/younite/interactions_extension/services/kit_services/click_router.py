@@ -1,7 +1,7 @@
 """Routes viewport pick responses to registered clickables.
 
 ``younite.picking_extension`` emits PhysX raycast hits on ``younite.pick.response``.
-This router walks the hit prim path (e.g. ``/World/Saga/Collider`` → ``/World/Saga``)
+This router walks the hit prim path (e.g. CMS placement ``…/Collider`` → placement)
 and runs approach / onClick actions. Proximity near-cull blocks clicks on anchors
 that are too close.
 """
@@ -54,7 +54,7 @@ class ClickRouter:
 
     @staticmethod
     def _try_navigation_graph_pick(payload: dict, hit: dict) -> bool:
-        """Node Planner open — ray hits drawn sphere: select; Create on ground: draft; else walk."""
+        """Node Planner open — ray hits drawn sphere: select / connect / move; Create or Move on ground."""
         try:
             from younite.navmesh_dev_overlays_extension.services.navigation_graph_overlay_service import (
                 get_navigation_graph_overlay,
@@ -68,6 +68,18 @@ class ClickRouter:
                 return False
             svc = get_navigation_graph_service()
 
+            # Create always places on the ground, even when the ray also
+            # hits a nearby sphere (entrances sit close together).
+            if svc.tool_mode() == "add_node":
+                world = ClickRouter._extract_world_coord(hit)
+                if world is not None:
+                    svc.set_create_draft_pos(world)
+                    return True
+                svc.report_pick_miss(
+                    "No ground hit — click walkable ground to place a node."
+                )
+                return True
+
             ndc_x = payload.get("ndcX")
             ndc_y = payload.get("ndcY")
             node_id = None
@@ -77,12 +89,15 @@ class ClickRouter:
             if node_id:
                 svc.handle_node_pick(node_id)
                 return True
-
-            if svc.tool_mode() == "add_node":
+            if svc.tool_mode() == "move":
                 world = ClickRouter._extract_world_coord(hit)
                 if world is not None:
-                    svc.set_create_draft_pos(world)
-                    return True
+                    svc.move_armed_node_to(world)
+                else:
+                    svc.report_pick_miss(
+                        "No ground hit — click walkable ground to place the node."
+                    )
+                return True
             return False
         except Exception:
             return False
@@ -115,7 +130,10 @@ class ClickRouter:
 
         clickable, matched_path = self._resolve_clickable(prim_path)
         if clickable and matched_path and not self._is_anchor_pickable(matched_path):
-            clickable = None
+            # Too close: the proximity pill is the only opener. Do not treat the
+            # hit as a ground click — that calls marker.show() and brings the
+            # yellow pyramids back.
+            return
         world = self._extract_world_coord(hit)
 
         if clickable:
@@ -310,7 +328,7 @@ class ClickRouter:
         player_pos: Tuple[float, float, float],
         target_world: Tuple[float, float, float],
     ) -> float:
-        mpu = float(self._get_mpu() or 0.01)
+        mpu = float(self._get_mpu() or 1.0)
         dx = float(player_pos[0]) - float(target_world[0])
         dz = float(player_pos[2]) - float(target_world[2])
         return math.sqrt(dx * dx + dz * dz) * mpu

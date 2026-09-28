@@ -1,9 +1,13 @@
 import type { IotBikeShareStation } from '../../types/iotBikeShare';
 import { gothenburgBikeShareClipBBox, isInsideLatLonBBox } from './gothenburgIotMapBounds';
 
-/** Default: Styr & Ställ (nextbike_zg) GBFS root — override with VITE_GBFS_BIKE_URL if the feed moves. */
+/**
+ * Default: Styr & Ställ (nextbike_zg) GBFS v2 auto-discovery.
+ * The old ``api.nextbike.net/.../v1/...`` root 301s to gbfs2 without CORS
+ * headers, so browser fetch fails. Override with VITE_GBFS_BIKE_URL if the feed moves.
+ */
 export const DEFAULT_GBFS_BIKE_ROOT =
-    'https://api.nextbike.net/maps/gbfs/v1/nextbike_zg/gbfs.json';
+    'https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_zg/gbfs.json';
 
 export function getGbfsBikeRootUrl(): string {
     const u = import.meta.env.VITE_GBFS_BIKE_URL;
@@ -19,7 +23,10 @@ interface GbfsFeed {
 }
 
 interface GbfsRoot {
-    data?: Record<string, { feeds?: GbfsFeed[] }>;
+    /** GBFS v1/v2: language keys with ``feeds``. GBFS v3: ``feeds`` on ``data`` itself. */
+    data?: Record<string, { feeds?: GbfsFeed[] } | GbfsFeed[] | undefined> & {
+        feeds?: GbfsFeed[];
+    };
 }
 
 interface StationInformation {
@@ -48,12 +55,15 @@ interface StationStatusResponse {
 function pickFeeds(root: GbfsRoot): GbfsFeed[] | null {
     const d = root?.data;
     if (!d || typeof d !== 'object') return null;
-    const en = d.en?.feeds;
+    if (Array.isArray(d.feeds) && d.feeds.length) return d.feeds;
+    const en = d.en && !Array.isArray(d.en) ? d.en.feeds : undefined;
     if (Array.isArray(en) && en.length) return en;
-    const sv = d.sv?.feeds;
+    const sv = d.sv && !Array.isArray(d.sv) ? d.sv.feeds : undefined;
     if (Array.isArray(sv) && sv.length) return sv;
-    const first = Object.values(d).find((v) => Array.isArray(v?.feeds) && v.feeds!.length);
-    return first?.feeds ?? null;
+    const first = Object.values(d).find(
+        (v) => v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.feeds) && v.feeds.length,
+    );
+    return first && !Array.isArray(first) ? first.feeds ?? null : null;
 }
 
 function feedUrl(feeds: GbfsFeed[], name: string): string | null {
@@ -78,7 +88,7 @@ export async function fetchGothenburgBikeShareStations(
 ): Promise<IotBikeShareStation[]> {
     const rootRes = await fetch(rootUrl, { signal });
     if (!rootRes.ok) {
-        throw new Error(`GBFS root HTTP ${rootRes.status}`);
+        throw new Error(`GBFS root HTTP ${rootRes.status} (${rootUrl})`);
     }
     const rootJson = (await rootRes.json()) as GbfsRoot;
     const feeds = pickFeeds(rootJson);

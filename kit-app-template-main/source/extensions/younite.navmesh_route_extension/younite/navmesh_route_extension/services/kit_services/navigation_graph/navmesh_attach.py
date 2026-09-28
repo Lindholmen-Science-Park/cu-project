@@ -6,22 +6,32 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .loader import NavGraph, Point, dist_xz
 from .schema import CORRIDOR_KINDS, OUTSIDE_KINDS
-from .spatial_index import nearest_nodes
+from .spatial_index import is_near_bowl_graph, nearest_nodes
 
 _START_CANDIDATES = 8
 _MAX_NAVMESH_QUERIES = 6
 _WALL_CHECK_RATIO = 6.0
-_SKIP_THRESHOLD_CM = 200.0
-_OUTSIDE_BOWL_PROXIMITY_CM = 1500.0
+_SKIP_THRESHOLD_M = 2.0
+_OUTSIDE_BOWL_PROXIMITY_M = 15.0
 _RING_KINDS = frozenset({"corridor"})
 
 
 def is_outside_arena_bowl(pos: Point) -> bool:
-    """True when the player is in foyer/corridor, not on bowl seating stairs."""
-    try:
-        from ..bowl_connectivity.spatial_index import is_near_bowl_graph
+    """True when the player is not on bowl seating / pitch.
 
-        return not is_near_bowl_graph(pos, max_dist_cm=_OUTSIDE_BOWL_PROXIMITY_CM)
+    Uses arena rings when loaded (plaza + concourse/foyer). Falls back to
+    15 m XZ proximity to a bowl graph node if rings are missing.
+    """
+    try:
+        from .arena_rings import is_bowl_or_seating_zone
+
+        seated = is_bowl_or_seating_zone(pos)
+        if seated is not None:
+            return not seated
+    except Exception:
+        pass
+    try:
+        return not is_near_bowl_graph(pos, max_dist_m=_OUTSIDE_BOWL_PROXIMITY_M)
     except Exception:
         return True
 
@@ -34,9 +44,9 @@ def start_kind_filter(outside_bowl: bool) -> Optional[Set[str]]:
 
 
 def _navmesh_walk_len(a: Point, b: Point) -> Optional[float]:
-    from ..route_measure.graph_navmesh_probe import navmesh_walk_len_cm
+    from ..route_measure.graph_navmesh_probe import navmesh_walk_len_m
 
-    return navmesh_walk_len_cm(a, b)
+    return navmesh_walk_len_m(a, b)
 
 
 def _node_point(g: NavGraph, nid: str) -> Optional[Point]:
@@ -70,7 +80,7 @@ def _nearest_ring_by_navmesh(
         pos,
         g,
         kinds=set(_RING_KINDS),
-        max_dist_cm=15000.0,
+        max_dist_m=150.0,
         limit=limit,
     )
     if not raw:
@@ -89,7 +99,7 @@ def _nearest_ring_by_navmesh(
         nm = _navmesh_walk_len(pos, npt)
         if nm is None:
             continue
-        if xz_d < _SKIP_THRESHOLD_CM or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
+        if xz_d < _SKIP_THRESHOLD_M or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
             if nm < best_nm:
                 best_nm = nm
                 best_id = nid
@@ -110,7 +120,7 @@ def _nearest_outside_by_navmesh(
         pos,
         g,
         kinds=set(OUTSIDE_KINDS),
-        max_dist_cm=20000.0,
+        max_dist_m=200.0,
         limit=limit,
     )
     if not raw:
@@ -175,8 +185,8 @@ def resolve_outside_start_attach(
         if nm_out <= best_indoor * 1.08:
             print(
                 f"[nav_graph] Outside start: walkway '{out_id}' "
-                f"({nm_out:.0f} cm NavMesh) beats indoor "
-                f"(ring={nm_ring:.0f} entrance={nm_ent:.0f})"
+                f"({nm_out:.1f} m NavMesh) beats indoor "
+                f"(ring={nm_ring:.1f} entrance={nm_ent:.1f})"
             )
             return outside_ranked[:limit]
 
@@ -186,8 +196,8 @@ def resolve_outside_start_attach(
             if not _is_past_entrance(pos, ent_pos, ring_pos):
                 print(
                     f"[nav_graph] Outside start: entrance '{ent_id}' "
-                    f"({nm_ent:.0f} cm NavMesh) beats ring '{ring_id}' "
-                    f"({nm_ring:.0f} cm) — route via main entrance first"
+                    f"({nm_ent:.1f} m NavMesh) beats ring '{ring_id}' "
+                    f"({nm_ring:.1f} m) — route via main entrance first"
                 )
                 return [(ent_id, nm_ent)]
             print(
@@ -197,8 +207,8 @@ def resolve_outside_start_attach(
         elif ent_id and ring_id:
             print(
                 f"[nav_graph] Outside start: ring '{ring_id}' "
-                f"({nm_ring:.0f} cm) closer than entrance '{ent_id}' "
-                f"({nm_ent:.0f} cm)"
+                f"({nm_ring:.1f} m) closer than entrance '{ent_id}' "
+                f"({nm_ent:.1f} m)"
             )
 
     kinds = start_kind_filter(True)
@@ -238,7 +248,7 @@ def rank_nodes_by_navmesh(
         if nm is None:
             fallback.append((nid, xz_d))
             continue
-        if xz_d < _SKIP_THRESHOLD_CM or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
+        if xz_d < _SKIP_THRESHOLD_M or (xz_d > 0 and nm / xz_d <= _WALL_CHECK_RATIO):
             validated.append((nid, nm))
         else:
             skipped_wall.append(nid)
@@ -264,7 +274,7 @@ def resolve_attach_nodes(
     *,
     prefer_section: str = "",
     kinds: Optional[Set[str]] = None,
-    max_dist_cm: float = 12000.0,
+    max_dist_m: float = 120.0,
     limit: int = _START_CANDIDATES,
     validate_navmesh: bool = False,
 ) -> List[Tuple[str, float]]:
@@ -278,7 +288,7 @@ def resolve_attach_nodes(
         g,
         kinds=kinds,
         prefer_section=prefer_section or None,
-        max_dist_cm=max_dist_cm,
+        max_dist_m=max_dist_m,
         limit=limit,
     )
     if not raw:

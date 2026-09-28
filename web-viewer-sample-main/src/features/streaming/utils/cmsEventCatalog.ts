@@ -103,20 +103,28 @@ export function isPersistableCmsEventSelection(
     return isCmsEventEnabled(row);
 }
 
-/** Resolve startup/restore selection from stored pref + enabled catalog. */
+/**
+ * Resolve startup/restore selection from stored pref + catalog.
+ *
+ * A saved event id wins unless that id is in this catalog and disabled.
+ * Missing-from-catalog does **not** fall back to the CMS `default` flag —
+ * empty or partial snapshots must not overwrite localStorage.
+ * No saved pref (`default` mode) → CMS default → first enabled → null.
+ * Explicit none (`selectedCmsEventId: null`) stays none.
+ */
 export function resolveEffectiveCmsEventId(
     events: CmsEventListItem[],
     preference: CmsEventSelectionPreference,
 ): string | null {
-    const enabled = filterCmsEventsForCuSelection(events);
-    if (enabled.length === 0) {
+    if (preference.mode === 'none') {
         return null;
     }
     if (preference.mode === 'event') {
-        const exists = enabled.some((event) => event.id === preference.eventId);
-        if (exists) {
-            return preference.eventId;
+        const row = events.find((event) => event.id === preference.eventId);
+        if (row && !isCmsEventEnabled(row)) {
+            return resolveFallbackEnabledCmsEventId(events);
         }
+        return preference.eventId;
     }
     return resolveFallbackEnabledCmsEventId(events);
 }

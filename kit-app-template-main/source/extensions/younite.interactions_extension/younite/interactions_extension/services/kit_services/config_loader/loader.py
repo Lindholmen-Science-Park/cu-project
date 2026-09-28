@@ -125,6 +125,7 @@ class ConfigLoader:
                 print(
                     "[interactions] config reload skipped — same CMS/engine already applied"
                 )
+            sess.repair_cm_icon_payload_scales()
             return None
 
         engine_raw = config_merge.load_json_file(engine_path)
@@ -248,7 +249,7 @@ class ConfigLoader:
     def _parse(
         self, raw: dict, scene_candidates: set, stage, media_content_theme: str = "horseshow",
     ) -> LoadedConfig:
-        meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage) if stage else 0.01
+        meters_per_unit = usd_helpers.get_stage_meters_per_unit(stage) if stage else 1.0
         result = LoadedConfig(meters_per_unit=meters_per_unit)
         nav_tour_cfg = parse_nav_tour_cfg(raw)
 
@@ -266,6 +267,7 @@ class ConfigLoader:
         # Nav POI xforms (toilets, quiet areas, exits, …) must be authored *after*
         # clear/remount — event change clears the whole ``CmsPlacements`` tree.
         self._ensure_cms_dynamic_xforms(raw_points)
+        sess.repair_cm_icon_payload_scales()
         expanded_points: List[Any] = []
         for pt in raw_points:
             if not isinstance(pt, dict):
@@ -364,20 +366,24 @@ class ConfigLoader:
 
             offset = pos_cfg.get("positionOffset")
             if isinstance(offset, (list, tuple)) and len(offset) >= 3:
+                ox, oy, oz = float(offset[0]), float(offset[1]), float(offset[2])
                 world_pos = (
-                    world_pos[0] + float(offset[0]),
-                    world_pos[1] + float(offset[1]),
-                    world_pos[2] + float(offset[2]),
+                    world_pos[0] + ox,
+                    world_pos[1] + oy,
+                    world_pos[2] + oz,
                 )
 
             npc_cfg = pt.get("npcConfig")
             if isinstance(npc_cfg, dict):
                 npc_prim_path = usd_helpers.resolve_prim_path_from_config(pos_cfg)
                 radius_m = trigger_cfg.get("radiusMeters")
+                web_npc = exp.npc_config_for_web(npc_cfg)
+                if npc_prim_path and not web_npc.get("primPath"):
+                    web_npc["primPath"] = npc_prim_path
                 result.npc_registry[_id] = {
                     "prim_path": npc_prim_path,
                     "radius_meters": float(radius_m) if radius_m is not None else None,
-                    "npc_config": exp.npc_config_for_web(npc_cfg),
+                    "npc_config": web_npc,
                 }
 
             icon_cfg = pt.get("iconConfig")
@@ -419,7 +425,7 @@ class ConfigLoader:
                 activation = str(trigger_cfg.get("activation") or "always")
                 one_shot = bool(trigger_cfg.get("oneShot", False))
                 xz_only = bool(trigger_cfg.get("xzOnly", False))
-                radius = float(trigger_cfg.get("radius", 150.0) or 150.0)
+                radius = float(trigger_cfg.get("radius", 1.50) or 1.50)
                 radius_meters = trigger_cfg.get("radiusMeters")
                 radius_meters = float(radius_meters) if radius_meters is not None else None
 
@@ -506,7 +512,7 @@ class ConfigLoader:
         for pt in raw_points:
             if not isinstance(pt, dict) or str(pt.get("_source") or "") != "cms":
                 continue
-            if not isinstance(pt.get("iconConfig"), dict):
+            if not isinstance(pt.get("iconConfig"), dict) and not isinstance(pt.get("npcConfig"), dict):
                 continue
             pos_cfg = pt.get("position") or {}
             if not pos_cfg.get("_cmsDynamicPlacement"):

@@ -23,6 +23,8 @@ The **dev IoT drawer (`IotSubmenu.tsx`) hosts air quality, bike share, baked OSM
 ## Invariants
 - **Dev kit only** — production streaming does not load `younite.open_data_live_extension`. Parent of OSM POI overlay + live transit.
 - WAQI air and GBFS bikes are **fetched in the browser**. OSM places use **baked JSON** (`export_osm_pois.py`), not a live Overpass query at runtime.
+- Kit marker XZ comes from `GeoCoordinateService.latlon_to_usd` (composed city metres). Do not add a second CBO offset here.
+- Bike GBFS default is `gbfs.nextbike.net/.../v2/nextbike_zg` (not `api.nextbike.net` v1 — that 301 lacks CORS).
 - IoT list panels pan bird-eye / teleport; they are not CU venue-map pins (`venue-map.mdc`).
 
 ## Key files
@@ -88,7 +90,7 @@ Startup failure is logged once with `[open_data_live] startup failed: …` (no p
 
 **Token**: `VITE_WAQI_TOKEN` in repo-root `.env` (Vite `envDir` is parent of `web-viewer-sample-main`); see `.env.example`.
 
-**Bike feed**: default GBFS root `https://api.nextbike.net/maps/gbfs/v1/nextbike_zg/gbfs.json` — optional override `VITE_GBFS_BIKE_URL` in `.env`.
+**Bike feed**: default GBFS v2 root `https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_zg/gbfs.json` — optional override `VITE_GBFS_BIKE_URL` in `.env`. Do not use the old `api.nextbike.net/.../v1/` URL: it 301s without CORS and the browser fetch fails.
 
 **Data**: map/bounds response supplies AQI and sometimes `iaqi` (PM2.5, temperature `t`). `enrichStationsMissingPm25` backfills per-station feed data for missing PM2.5 and/or `tempC` (WAQI `iaqi.t`). Station `id` uses `waqi_<uid>` when the API provides `uid`.
 

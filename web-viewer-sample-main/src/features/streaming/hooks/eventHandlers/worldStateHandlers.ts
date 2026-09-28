@@ -1,11 +1,12 @@
 import type { EventStateSetters } from './types';
 import type { WeatherOption, SeasonOption } from '../../../cu/types';
+import { cameraHeightToM } from '../../../cu/constants';
 import { notifyViewTransitionKitReady } from '../../viewTransition';
 import { getEnvironmentalSoundEngine, parseEnvironmentalSoundsConfig } from '../../audio/environmentalSoundEngine';
 import { sendMessage } from '../../messaging';
 import { setLastPlayerPoseFromKit } from '../../../cu/bookmarks/lastPlayerPose';
 import {
-    readStoredCameraHeightCm,
+    readStoredCameraHeightM,
 } from '../../../../services/userPrefs/userPrefsStorage';
 import {
     shouldDeferCameraHeightWorldSync,
@@ -121,8 +122,8 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     if (p.cameraHeight != null && s.setCameraHeight) {
         s.setCameraHeight(
             shouldDeferCameraHeightWorldSync()
-                ? readStoredCameraHeightCm()
-                : Number(p.cameraHeight),
+                ? readStoredCameraHeightM()
+                : cameraHeightToM(Number(p.cameraHeight)),
         );
     }
     if (p.fogIntensity != null && s.setFogIntensity) s.setFogIntensity(Number(p.fogIntensity));
@@ -150,7 +151,15 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     }
 
     if ('cmsEvents' in p && s.setCmsEvents) {
-        s.setCmsEvents(parseCmsEventListItems(p.cmsEvents));
+        const items = parseCmsEventListItems(p.cmsEvents);
+        s.setCmsEvents(items);
+        // Empty `cmsEvents: []` is the world-state default *before* GET /events
+        // finishes. That is not “zero events” — restore must wait.
+        if (items.length > 0) {
+            s.setCmsCatalogSynced?.(true);
+        }
+    }
+    if (p.cmsCatalogReady === true) {
         s.setCmsCatalogSynced?.(true);
     }
     if ('selectedCmsEventId' in p && s.setSelectedCmsEventId) {
@@ -164,13 +173,18 @@ export function handleWorldStateEvents(event: any, s: EventStateSetters): boolea
     if (p.navmeshDebugOverlayVisible !== undefined && p.navmeshDebugOverlayVisible !== null && s.setNavmeshDebugOverlayVisible) {
         s.setNavmeshDebugOverlayVisible(!!p.navmeshDebugOverlayVisible);
     }
+    if (p.colliderDebugOverlayVisible !== undefined && p.colliderDebugOverlayVisible !== null && s.setColliderDebugOverlayVisible) {
+        s.setColliderDebugOverlayVisible(!!p.colliderDebugOverlayVisible);
+    }
+    if (p.playerFlyMode !== undefined && p.playerFlyMode !== null && s.setPlayerFlyMode) {
+        s.setPlayerFlyMode(!!p.playerFlyMode);
+    }
     if (p.navmeshEdgeGuardianVisible !== undefined && p.navmeshEdgeGuardianVisible !== null && s.setNavmeshEdgeGuardianVisible) {
         s.setNavmeshEdgeGuardianVisible(!!p.navmeshEdgeGuardianVisible);
     }
-    if (p.bowlConnectivityOverlayVisible !== undefined && p.bowlConnectivityOverlayVisible !== null && s.setBowlConnectivityOverlayVisible) {
-        s.setBowlConnectivityOverlayVisible(!!p.bowlConnectivityOverlayVisible);
+    if (p.arenaRingsOverlayVisible !== undefined && p.arenaRingsOverlayVisible !== null && s.setArenaRingsOverlayVisible) {
+        s.setArenaRingsOverlayVisible(!!p.arenaRingsOverlayVisible);
     }
-
     if ('environmentalSounds' in p) {
         applyEnvironmentalSoundsCatalogFromKit(p.environmentalSounds);
     }

@@ -23,3 +23,4 @@ include = [
 [settings.exts."younite.cms_extension"]
 cms_api_base_url = ""
 cms_api_timeout_sec = 30
+skipSessionMount = false

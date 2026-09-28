@@ -7,6 +7,7 @@ from .inputs.point_click import (
     PointClickAutoMover,
     PositionNudgeHandler,
     TouchLookHandler,
+    WorldGrabHandler,
 )
 from .movement_modes import (
     BirdEyeFramer,
@@ -14,11 +15,33 @@ from .movement_modes import (
     BirdEyeZoomService,
     ManualMovementRouter,
 )
-from .player_core import JumpController, PhysxBootstrap, MovementSpeedTuner
+from .player_core import FlyModeController, JumpController, PhysxBootstrap, MovementSpeedTuner
 from .runtime.update_loop import PlayerUpdateLoop
 from .services import PlayerLocationService
 from .wiring.settings_watchers import SettingsWatchers
 from .wiring.stage_events import StageEventWiring
+
+
+def _manual_input_active(movement_state: dict) -> bool:
+    """True when WASD / analog stick / fly vertical keys are held."""
+    if not isinstance(movement_state, dict):
+        return False
+    if movement_state.get("Space") or movement_state.get("C") or movement_state.get("Ctrl"):
+        return True
+    if "forward" in movement_state and "right" in movement_state:
+        try:
+            if abs(float(movement_state.get("forward", 0.0))) > 1e-3 or abs(
+                float(movement_state.get("right", 0.0))
+            ) > 1e-3:
+                return True
+        except Exception:
+            pass
+    return bool(
+        movement_state.get("W")
+        or movement_state.get("A")
+        or movement_state.get("S")
+        or movement_state.get("D")
+    )
 
 
 class PlayerCoreExtension(omni.ext.IExt):
@@ -54,10 +77,12 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._physx_bootstrap = PhysxBootstrap(self)
         self._speed_tuner = MovementSpeedTuner(self)
         self._jump_controller = JumpController(self)
+        self._fly_mode = FlyModeController(self)
 
         # Movement / player state
         self._nvidia_controls_active = False
         self._nvidia_input_bound = False
+        self._player_fly_mode = False
         self._movement_speed_multiplier = 1.0
         self._bird_eye_pan_gesture_multiplier = 1.0
         self._bird_eye_yaw_speed_multiplier = 1.0
@@ -93,7 +118,7 @@ class PlayerCoreExtension(omni.ext.IExt):
         # Point&click auto-move (player only)
         self._point_click_mover = PointClickAutoMover(
             route_id="player",
-            arrive_threshold=50.0,
+            arrive_threshold=0.50,
             turn_rate_deg_per_s=124.0,
             get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
             get_player_path=lambda: getattr(self, "_player_character_path", None) or "/World/PlayerCharacter",
@@ -101,6 +126,7 @@ class PlayerCoreExtension(omni.ext.IExt):
             get_speed_multiplier=lambda: float(getattr(self, "_movement_speed_multiplier", 1.0)),
             get_movement_controller=lambda: getattr(self, "_movement_controller", None),
             get_touch_look=lambda: getattr(self, "_touch_look_handler", None),
+            get_world_grab=lambda: getattr(self, "_world_grab_handler", None),
             on_complete=self._on_auto_move_complete,
         )
         try:
@@ -137,9 +163,13 @@ class PlayerCoreExtension(omni.ext.IExt):
                 except Exception:
                     pass
 
-            def _on_frame_target(_evt):
+            def _on_frame_target(evt):
                 try:
-                    self._bird_eye_framer.frame()
+                    from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+                    pl = normalize_event_payload(getattr(evt, "payload", None) or {})
+                    focus = self._resolve_bird_eye_frame_world(pl)
+                    self._bird_eye_framer.frame(lock_world=focus)
                 except Exception as e:
                     print(f"[player_core] birdEyeFrameTarget handler failed: {e}")
 
@@ -154,7 +184,21 @@ class PlayerCoreExtension(omni.ext.IExt):
                     from younite.messaging_core_extension.message_utils import normalize_event_payload
                     pl = normalize_event_payload(getattr(evt, "payload", None) or {})
                     level = pl.get("level", pl.get("zoomLevel", 1.0))
-                    self._bird_eye_zoom.set_zoom_level(float(level))
+                    animate = bool(pl.get("animate", False))
+                    duration_s = None
+                    for k in ("durationS", "duration", "animDurationS"):
+                        if k in pl and pl.get(k) is not None:
+                            try:
+                                duration_s = float(pl.get(k))
+                                animate = True
+                                break
+                            except (TypeError, ValueError):
+                                pass
+                    self._bird_eye_zoom.set_zoom_level(
+                        float(level),
+                        animate=animate,
+                        duration_s=duration_s,
+                    )
                 except Exception as e:
                     print(f"[player_core] birdEyeZoomLevel handler failed: {e}")
 
@@ -172,15 +216,7 @@ class PlayerCoreExtension(omni.ext.IExt):
                     from younite.messaging_core_extension.message_utils import normalize_event_payload
 
                     pl = normalize_event_payload(getattr(evt, "payload", None) or {})
-                    w = None
-                    for k in ("worldPos", "endPos", "endWorldPos", "targetWorldPos"):
-                        v = pl.get(k)
-                        if isinstance(v, (list, tuple)) and len(v) >= 3:
-                            try:
-                                w = (float(v[0]), float(v[1]), float(v[2]))
-                                break
-                            except (TypeError, ValueError):
-                                continue
+                    w = self._xyz_from_payload_keys(pl, ("worldPos", "endPos", "endWorldPos", "targetWorldPos"))
                     if w is None:
                         return
                     self._bird_eye_pan_focus_world(float(w[0]), float(w[1]), float(w[2]))
@@ -280,6 +316,11 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[player_core] bird-eye framer event subscribe failed: {e}")
 
+        try:
+            self._fly_mode.start()
+        except Exception as e:
+            print(f"[player_core] fly mode start failed: {e}")
+
         # Navigation/mode orchestrator with mode-change callback for lazy CCT
         self._nav_orchestrator = None
         try:
@@ -302,6 +343,27 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             self._nav_orchestrator = None
             print(f"[player_core] nav orchestrator init failed: {e}")
+
+        self._world_grab_handler = None
+        try:
+            self._world_grab_handler = WorldGrabHandler(
+                get_stage=lambda: __import__("omni.usd").usd.get_context().get_stage(),
+                get_player_path=lambda: getattr(self, "_player_character_path", None)
+                or "/World/PlayerCharacter",
+                get_camera_path=lambda: getattr(self, "_camera_path", None)
+                or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
+                get_view_type=lambda: getattr(self, "_camera_view_type", "firstPerson"),
+                get_movement_controller=lambda: getattr(self, "_movement_controller", None),
+            )
+        except Exception as e:
+            print(f"[player_core] world grab handler init failed: {e}")
+        try:
+            mc = getattr(self, "_movement_controller", None)
+            wg = getattr(self, "_world_grab_handler", None)
+            if mc and wg and hasattr(mc, "set_world_grab"):
+                mc.set_world_grab(wg)
+        except Exception:
+            pass
 
         self._position_nudge_handler = None
         try:
@@ -387,6 +449,9 @@ class PlayerCoreExtension(omni.ext.IExt):
         if getattr(self, "_touch_look_handler", None):
             self._touch_look_handler.start()
 
+        if getattr(self, "_world_grab_handler", None):
+            self._world_grab_handler.start()
+
         if getattr(self, "_position_nudge_handler", None):
             self._position_nudge_handler.start()
 
@@ -468,6 +533,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         Camera look (touch/mouse) stays active in all modes.  WASD/joystick
         movement is gated in _on_movement_update based on current mode.
         """
+        if bool(getattr(self, "_player_fly_mode", False)):
+            return
         try:
             if new_mode in ("wasd", "mobileJoystick"):
                 if not getattr(self, "_physx_initialized", False):
@@ -555,6 +622,102 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[player_core] seat lookup translate fallback failed: {e}")
 
+    def _xyz_from_value(self, v):
+        if isinstance(v, dict) and v.get("x") is not None and v.get("z") is not None:
+            try:
+                return (float(v["x"]), float(v.get("y") or 0.0), float(v["z"]))
+            except (TypeError, ValueError):
+                return None
+        if isinstance(v, (list, tuple)) and len(v) >= 3:
+            try:
+                return (float(v[0]), float(v[1]), float(v[2]))
+            except (TypeError, ValueError):
+                return None
+        return None
+
+    def _xyz_from_payload_keys(self, pl, keys):
+        if not isinstance(pl, dict):
+            return None
+        for k in keys:
+            w = self._xyz_from_value(pl.get(k))
+            if w is not None:
+                return w
+        return None
+
+    def _prim_world_xyz(self, prim_path: str):
+        try:
+            import omni.usd as _omni_usd
+            from pxr import UsdGeom, Usd
+
+            path = str(prim_path or "").strip()
+            if not path:
+                return None
+            stage = _omni_usd.get_context().get_stage()
+            if not stage:
+                return None
+            prim = stage.GetPrimAtPath(path)
+            if not (prim and prim.IsValid()):
+                return None
+            t = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()).ExtractTranslation()
+            return (float(t[0]), float(t[1]), float(t[2]))
+        except Exception:
+            return None
+
+    def _spawn_world_xyz(self, spawn_point_name: str):
+        try:
+            import omni.usd as _omni_usd
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
+                find_spawn_point_prim,
+            )
+
+            name = str(spawn_point_name or "").strip()
+            if not name:
+                return None
+            stage = _omni_usd.get_context().get_stage()
+            prim, _path = find_spawn_point_prim(stage, name)
+            if not (prim and prim.IsValid()):
+                return None
+            return self._prim_world_xyz(str(prim.GetPath()))
+        except Exception:
+            return None
+
+    def _seat_world_xyz(self, seat_query):
+        if not isinstance(seat_query, dict):
+            return None
+        try:
+            from younite.navmesh_route_extension.services.kit_services.seat_lookup import get_seat_position
+
+            section = str(seat_query.get("section") or "").strip()
+            row = str(seat_query.get("row") or "").strip()
+            seat = str(seat_query.get("seat") or "").strip()
+            if not (section and row and seat):
+                return None
+            return get_seat_position(f"{section}-{row}-{seat}")
+        except Exception:
+            return None
+
+    def _resolve_bird_eye_frame_world(self, pl):
+        """World XYZ for sheet-open pan-focus: explicit pos, else prim / spawn / seat."""
+        w = self._xyz_from_payload_keys(pl, ("worldPos", "endPos", "endWorldPos", "targetWorldPos"))
+        if w is not None:
+            return w
+        if not isinstance(pl, dict):
+            return None
+        prim_path = str(pl.get("primPath") or pl.get("endpointPath") or "").strip()
+        if prim_path:
+            w = self._prim_world_xyz(prim_path)
+            if w is not None:
+                return w
+        spawn = str(pl.get("spawnPoint") or pl.get("endSpawnPoint") or "").strip()
+        if spawn:
+            w = self._spawn_world_xyz(spawn)
+            if w is not None:
+                return w
+        w = self._seat_world_xyz(pl.get("seatQuery"))
+        if w is not None:
+            return w
+        return None
+
     def _bird_eye_pan_focus_world(self, wx: float, wy: float, wz: float) -> bool:
         """Slide the bird-eye rig in XZ (same translate op as touch/WASD pan) so ``(wx,wy,wz)``
         lies on the active viewport camera's center ray at height ``wy``. Camera rotation is
@@ -628,6 +791,8 @@ class PlayerCoreExtension(omni.ext.IExt):
 
     async def _gentle_ground_snap(self):
         """NavMesh-based ground snap — corrects any accumulated Y drift after arrival."""
+        if bool(getattr(self, "_player_fly_mode", False)):
+            return
         try:
             import omni.usd as _omni_usd
             from pxr import UsdGeom, Gf
@@ -656,7 +821,9 @@ class PlayerCoreExtension(omni.ext.IExt):
                 return
 
             delta = float(cur[1]) - float(ground_y)
-            if abs(delta) < 2.0:
+            # Ignore sub-centimetre noise; refuse floor-to-basement snaps when
+            # the closest mesh is a storey away (missing upper-floor bake).
+            if abs(delta) < 0.02 or abs(delta) > 0.50:
                 return
 
             tr_op.Set(Gf.Vec3d(float(cur[0]), float(ground_y), float(cur[2])))
@@ -666,29 +833,13 @@ class PlayerCoreExtension(omni.ext.IExt):
     def _on_movement_update(self, dt: float, movement_state: dict):
         """Handle WASD/joystick movement updates via ManualMovementRouter.
 
-        In pointClick mode, WASD/joystick input is ignored (no CCT needed).
-        Bird-eye touch drag still works because it uses direct USD translate.
+        In pointClick mode, WASD is ignored unless fly mode is on.
+        Bird-eye touch drag still works (direct USD translate).
         CCT is only active in wasd/mobileJoystick modes (activated via
-        _on_movement_mode_changed when user explicitly switches mode).
+        _on_movement_mode_changed when the user explicitly switches mode).
         """
         try:
-            manual_active = False
-            if isinstance(movement_state, dict):
-                if "forward" in movement_state and "right" in movement_state:
-                    try:
-                        manual_active = (abs(float(movement_state.get("forward", 0.0))) > 1e-3) or (
-                            abs(float(movement_state.get("right", 0.0))) > 1e-3
-                        )
-                    except Exception:
-                        manual_active = False
-                else:
-                    manual_active = bool(
-                        movement_state.get("W", False)
-                        or movement_state.get("A", False)
-                        or movement_state.get("S", False)
-                        or movement_state.get("D", False)
-                    )
-            self._manual_move_active = bool(manual_active)
+            self._manual_move_active = _manual_input_active(movement_state)
         except Exception:
             self._manual_move_active = False
 
@@ -704,7 +855,8 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
 
-        if current_mode == "pointClick" and not bird_eye_touch:
+        fly_mode = bool(getattr(self, "_player_fly_mode", False))
+        if current_mode == "pointClick" and not bird_eye_touch and not fly_mode:
             self._manual_move_active = False
             return
 
@@ -726,7 +878,12 @@ class PlayerCoreExtension(omni.ext.IExt):
         except (TypeError, ValueError):
             self._bird_eye_yaw_speed_multiplier = 1.0
 
+    def set_player_fly_mode(self, enabled: bool) -> None:
+        self._fly_mode.set_enabled(enabled)
+
     def jump(self):
+        if bool(getattr(self, "_player_fly_mode", False)):
+            return False
         try:
             return bool(self._jump_controller.jump())
         except Exception:
@@ -801,6 +958,13 @@ class PlayerCoreExtension(omni.ext.IExt):
         self._touch_look_handler = None
 
         try:
+            if getattr(self, "_world_grab_handler", None):
+                self._world_grab_handler.stop()
+        except Exception:
+            pass
+        self._world_grab_handler = None
+
+        try:
             if getattr(self, "_position_nudge_handler", None):
                 self._position_nudge_handler.stop()
         except Exception:
@@ -826,6 +990,14 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._nav_orchestrator = None
+
+        try:
+            fm = getattr(self, "_fly_mode", None)
+            if fm:
+                fm.stop()
+        except Exception:
+            pass
+        self._fly_mode = None
 
         self._immediate_view_sub = None
 

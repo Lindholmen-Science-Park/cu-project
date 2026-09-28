@@ -17,7 +17,7 @@ Flow:
   2. Apply PhysicsCollisionAPI to terrain mesh prims (session layer, temporary)
   3. Disable non-terrain colliders so raycasts hit ground only
   4. Start physics, wait for scene queries
-  5. Read Cesium transform, load ``osm_cache.json``, convert node coords
+  5. Cesium ENU + CBO city XZ (same converter as ``generate_roads``), load ``osm_cache.json``, convert node coords
   6. Raycast each node (multi-pass), spike filter, subdivide segments, write USDA + graph JSON
   7. ``post_quit()`` — Kit exits when done
 """
@@ -45,74 +45,125 @@ _PROJECT_ROOT = _SCRIPT_DIR.parent.parent.parent  # kit-app-template-main/
 sys.path.insert(0, str(_OSM_DIR))
 from generate_roads import (
     ROAD_STYLES,
-    _WGS84_A,
-    _WGS84_B,
-    _WGS84_E2,
-    _lat_lon_to_ecef,
-    _ecef_to_usd,
     categorise,
     class_of,
     wheelchair_access,
     fetch,
-    _distance_cm,
+    _distance_m,
+    init_latlon_converter,
+    latlon_to_scene,
+    city_xz_offset_m,
 )
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-SUBDIVIDE_MAX_CM = 1000.0   # max 10 m between points
-ROAD_HOVER_CM = 50.0        # small hover above terrain to prevent z-fighting
-RAYCAST_START_Y = 100000.0  # start ray from 1 km up (world-space, large scene)
-RAYCAST_MAX_DIST = 200000.0
-TERRAIN_PRIM_SUFFIX = "_Terrain"
-GEOMETRY_CONTAINER = "/World/CU_DT_8km2_Project_Scene/CU_8km2_with_hole_v3"
+SUBDIVIDE_MAX_M = 10.0   # max 10 m between points
+ROAD_HOVER_M = 0.50        # small hover above terrain to prevent z-fighting
+RAYCAST_START_Y = 1000.0  # start ray from 1 km up (world-space, large scene)
+RAYCAST_MAX_DIST = 2000.0
+# Live scene: tile prims are direct children of the project scene root
+# (payload defaultPrim remaps CU_8km2_with_hole_v3 onto this prim).
+GEOMETRY_CONTAINER = "/World/CU_DT_8km2_Project_Scene"
+# Probe near Scandinavium (CBO city metres) — world origin has no city terrain.
+PHYSX_PROBE_XZ = (4264.0, 2215.0)
+TERRAIN_WAIT_FRAMES = 900  # nested tile payloads need longer than 120 frames
+
+
+def _is_terrain_prim(prim) -> bool:
+    name = prim.GetName()
+    return bool(name) and ("Terrain" in name)
+
+
+def _collect_terrain_meshes(stage):
+    from pxr import Usd, UsdGeom
+
+    container = stage.GetPrimAtPath(GEOMETRY_CONTAINER)
+    if container and container.IsValid():
+        prims = list(Usd.PrimRange(container))
+    else:
+        prims = list(stage.Traverse())
+
+    meshes = []
+    terrain_roots = 0
+    for prim in prims:
+        if not _is_terrain_prim(prim):
+            continue
+        terrain_roots += 1
+        if prim.IsA(UsdGeom.Mesh):
+            meshes.append(prim)
+            continue
+        for child in Usd.PrimRange(prim):
+            if child.IsA(UsdGeom.Mesh):
+                meshes.append(child)
+    return terrain_roots, meshes
+
+
+async def _wait_for_city_terrain(stage, app):
+    """Load city tile payloads and wait until Terrain meshes exist."""
+    try:
+        from younite.payload_orchestrator_core_extension import Priority, load_prim
+
+        load_prim(GEOMETRY_CONTAINER, Priority.CRITICAL, source="bake_roads")
+    except Exception as exc:
+        _log(f"payload orchestrator load skipped: {exc}")
+        load_prim = None
+        Priority = None
+
+    city = stage.GetPrimAtPath(GEOMETRY_CONTAINER)
+    if not city or not city.IsValid():
+        _log(f"WARNING: {GEOMETRY_CONTAINER} missing after stage open")
+    else:
+        kids = list(city.GetChildren())
+        _log(f"City root children={len(kids)}")
+        if load_prim is not None:
+            for child in kids:
+                if child.HasPayload():
+                    load_prim(str(child.GetPath()), Priority.CRITICAL, source="bake_roads")
+
+    roots = meshes = 0
+    for attempt in range(TERRAIN_WAIT_FRAMES):
+        roots, meshes = _collect_terrain_meshes(stage)
+        if meshes:
+            _log(
+                f"Terrain ready after {attempt + 1} frames: "
+                f"{roots} terrain prims, {len(meshes)} meshes"
+            )
+            return roots, meshes
+        if attempt % 60 == 0:
+            n_kids = len(list(city.GetChildren())) if city and city.IsValid() else 0
+            _log(
+                f"Waiting for city terrain payloads "
+                f"(frame {attempt + 1}/{TERRAIN_WAIT_FRAMES}, "
+                f"city children={n_kids}, terrain prims={roots})"
+            )
+            if load_prim is not None and city and city.IsValid():
+                for child in city.GetChildren():
+                    if child.HasPayload():
+                        load_prim(str(child.GetPath()), Priority.CRITICAL, source="bake_roads")
+        await app.next_update_async()
+
+    _log(f"WARNING: still 0 terrain meshes after {TERRAIN_WAIT_FRAMES} frames")
+    return roots, meshes
 
 
 # ---------------------------------------------------------------------------
 # Terrain collider application (session layer)
 # ---------------------------------------------------------------------------
 
-async def _apply_terrain_colliders(stage, app):
-    """Apply PhysicsCollisionAPI to all Mesh prims under *_Terrain Xforms.
-
-    Applies in batches to avoid overwhelming PhysX GPU cooking.
-    """
-    from pxr import Usd, Sdf, UsdGeom, UsdPhysics
+async def _apply_terrain_colliders(stage, app, meshes):
+    """Apply PhysicsCollisionAPI to terrain meshes (session layer, batched)."""
+    from pxr import Sdf, Usd, UsdPhysics
 
     session = stage.GetSessionLayer()
     count = 0
     BATCH_SIZE = 50
 
+    _log(f"Applying collision to {len(meshes)} meshes "
+         f"in batches of {BATCH_SIZE} ...")
+
     with Usd.EditContext(stage, session):
-        container = stage.GetPrimAtPath(GEOMETRY_CONTAINER)
-        if not container or not container.IsValid():
-            print(f"{_TAG} WARNING: {GEOMETRY_CONTAINER} not found, "
-                  "trying full stage traversal")
-            prims_to_check = list(stage.Traverse())
-        else:
-            prims_to_check = list(Usd.PrimRange(container))
-
-        terrain_xforms = []
-        for prim in prims_to_check:
-            name = prim.GetName()
-            if not name.endswith(TERRAIN_PRIM_SUFFIX):
-                continue
-            if not prim.IsA(UsdGeom.Xform) and not prim.IsA(UsdGeom.Scope):
-                continue
-            terrain_xforms.append(prim)
-
-        _log(f"Found {len(terrain_xforms)} terrain Xforms")
-
-        meshes = []
-        for terrain_prim in terrain_xforms:
-            for child in Usd.PrimRange(terrain_prim):
-                if child.IsA(UsdGeom.Mesh):
-                    meshes.append(child)
-
-        _log(f"Applying collision to {len(meshes)} meshes "
-             f"in batches of {BATCH_SIZE} ...")
-
         for i in range(0, len(meshes), BATCH_SIZE):
             batch = meshes[i:i + BATCH_SIZE]
             for child in batch:
@@ -134,7 +185,6 @@ async def _apply_terrain_colliders(stage, app):
                     enabled.Set(True)
                 count += 1
 
-            # Let PhysX breathe between batches
             for _ in range(5):
                 await app.next_update_async()
 
@@ -230,7 +280,7 @@ def _terrain_y(x: float, z: float) -> float | None:
         if y is not None:
             terrain_ys.append(y)
         ray_y = hit_y - 100.0
-        if ray_y < -100000.0:
+        if ray_y < -1000.0:
             break
 
     if not terrain_ys:
@@ -254,10 +304,10 @@ def _subdivide_segment(ax, az, bx, bz):
     """Yield intermediate (x, z) points between a and b (excluding a)."""
     dx, dz = bx - ax, bz - az
     seg_len = math.hypot(dx, dz)
-    if seg_len <= SUBDIVIDE_MAX_CM:
+    if seg_len <= SUBDIVIDE_MAX_M:
         yield (bx, bz)
         return
-    steps = int(math.ceil(seg_len / SUBDIVIDE_MAX_CM))
+    steps = int(math.ceil(seg_len / SUBDIVIDE_MAX_M))
     for s in range(1, steps):
         t = s / steps
         yield (ax + dx * t, az + dz * t)
@@ -288,34 +338,48 @@ async def _bake():
     scene_path = (_PROJECT_ROOT / "source" / "data" / "scenes" / scene_name).resolve()
     if not scene_path.exists():
         print(f"{_TAG} ERROR: Scene not found: {scene_path}")
+        app.post_quit()
         return
 
-    _log(f"Opening scene: {scene_path.name} ...")
-    await asyncio.sleep(1.0)
-    result, error = await usd_context.open_stage_async(
-        str(scene_path),
-        load_set=omni.usd.UsdContextInitialLoadSet.LOAD_ALL,
-    )
-    if error:
-        print(f"{_TAG} ERROR: Failed to open stage: {error}")
-        return
-    _log("Scene opened successfully")
-
-    # Wait for assets to settle
-    _log("Waiting for assets to load ...")
-    for _ in range(120):
+    _log("Waiting for stage (auto_load or explicit open) ...")
+    stage = None
+    for _ in range(180):
         await app.next_update_async()
+        stage = usd_context.get_stage()
+        if stage and stage.GetPrimAtPath("/World"):
+            url = str(usd_context.get_stage_url() or "")
+            _log(f"Stage already present: {url}")
+            break
+        stage = None
 
-    stage = usd_context.get_stage()
+    if stage is None:
+        _log(f"Opening scene: {scene_path.name} ...")
+        result, error = await usd_context.open_stage_async(
+            str(scene_path),
+            load_set=omni.usd.UsdContextInitialLoadSet.LOAD_ALL,
+        )
+        if error:
+            print(f"{_TAG} ERROR: Failed to open stage: {error}")
+            app.post_quit()
+            return
+        _log("Scene opened successfully")
+        stage = usd_context.get_stage()
+
     if not stage:
         print(f"{_TAG} ERROR: No stage after open")
+        app.post_quit()
         return
+
+    _log("Waiting for city tile terrain payloads ...")
+    _terrain_roots, terrain_meshes = await _wait_for_city_terrain(stage, app)
 
     # ---- 2. Apply terrain colliders (session layer) ----
     _log("Applying terrain colliders ...")
-    n_colliders = await _apply_terrain_colliders(stage, app)
+    n_colliders = await _apply_terrain_colliders(stage, app, terrain_meshes)
     if n_colliders == 0:
-        print(f"{_TAG} WARNING: No terrain meshes found — raycasts may miss")
+        print(f"{_TAG} ERROR: No terrain meshes found — aborting so OSM files are not wiped")
+        app.post_quit()
+        return
 
     # Disable non-terrain colliders so raycasts only hit terrain surfaces
     await _disable_non_terrain_colliders(stage, app)
@@ -338,38 +402,27 @@ async def _bake():
     for attempt in range(60):
         await app.next_update_async()
         try:
-            test_hit = _terrain_y(0.0, 0.0)
+            test_hit = _terrain_y(*PHYSX_PROBE_XZ)
             if test_hit is not None:
                 _log(f"PhysX ready after {attempt + 1} frames — "
-                     f"terrain Y at origin: {test_hit:.1f}")
+                     f"terrain Y at stadium: {test_hit:.1f}")
                 physx_ready = True
                 break
         except Exception:
             pass
 
     if not physx_ready:
-        _log("WARNING: PhysX test raycast at origin missed after 60 frames — "
+        _log("WARNING: PhysX test raycast at stadium missed after 60 frames — "
              "terrain coverage may be partial, continuing anyway")
         for _ in range(20):
             await app.next_update_async()
 
-    # ---- 4. Read Cesium transform from live stage ----
-    from pxr import Gf
-    cesium_prim = stage.GetPrimAtPath("/CesiumGeoreference")
-    if not cesium_prim or not cesium_prim.IsValid():
-        print(f"{_TAG} ERROR: /CesiumGeoreference not found")
+    # ---- 4. Cesium ENU + CBO city XZ (same converter as generate_roads) ----
+    try:
+        init_latlon_converter(stage=stage)
+    except Exception as exc:
+        print(f"{_TAG} ERROR: georeference init failed: {exc}")
         return
-    ecef_attr = cesium_prim.GetAttribute("cesium:ecefToUsdTransform")
-    if not ecef_attr or not ecef_attr.IsValid():
-        print(f"{_TAG} ERROR: cesium:ecefToUsdTransform not found")
-        return
-    ecef_to_usd_matrix = ecef_attr.Get()
-    _log("Cesium transform loaded")
-
-    def latlon_to_scene(lat, lon):
-        ecef = _lat_lon_to_ecef(lat, lon, 0.0)
-        usd = _ecef_to_usd(ecef, ecef_to_usd_matrix)
-        return usd[0], usd[1], usd[2]
 
     # ---- 5. Load OSM data ----
     osm_cache = _OSM_DIR / "osm_cache.json"
@@ -395,7 +448,7 @@ async def _bake():
 
     node_coords = {}      # node_id -> (x, cesium_y, z)
     node_terrain_y = {}   # node_id -> terrain_y (or None)
-    adjacency = {}        # node_id -> [[neighbour_id, dist_cm], ...]
+    adjacency = {}        # node_id -> [[neighbour_id, dist_m], ...]
     buckets = {}          # category -> [road_data, ...]
 
     # First pass: convert all referenced nodes to scene coords
@@ -426,6 +479,11 @@ async def _bake():
     _log(f"Raycasts: {hit_count} hits, {miss_count} misses")
     _log(f"Raycast stats: multi-surface={_raycast_stats['multi']}, "
          f"lowest-Y-chosen={_raycast_stats['lowest_chosen']}")
+
+    if hit_count == 0:
+        print(f"{_TAG} ERROR: 0 terrain raycast hits — aborting so OSM files are not wiped")
+        app.post_quit()
+        return
 
     hit_ys = [ty for ty in node_terrain_y.values() if ty is not None]
     avg_terrain_y = sum(hit_ys) / len(hit_ys) if hit_ys else 0.0
@@ -521,7 +579,7 @@ async def _bake():
             a, b = resolved_ids[i], resolved_ids[i + 1]
             ax, _, az = node_coords[a]
             bx, _, bz = node_coords[b]
-            dist = _distance_cm(ax, az, bx, bz)
+            dist = _distance_m(ax, az, bx, bz)
             adjacency.setdefault(a, []).append([b, dist, cls, access])
             adjacency.setdefault(b, []).append([a, dist, cls, access])
 
@@ -567,7 +625,7 @@ async def _bake():
     usda_lines = [
         '#usda 1.0',
         '(',
-        '    metersPerUnit = 0.01',
+        '    metersPerUnit = 1',
         '    upAxis = "Y"',
         ')',
         '',
@@ -579,7 +637,7 @@ async def _bake():
         style = ROAD_STYLES.get(cat, ROAD_STYLES["residential"])
         r, g, b = style["color"]
         w = style["width"]
-        y_off = style.get("y_offset", 0) + ROAD_HOVER_CM
+        y_off = style.get("y_offset", 0) + ROAD_HOVER_M
 
         all_points = []
         counts = []
@@ -629,11 +687,12 @@ async def _bake():
             "lat_ref": 57.6993,
             "lon_ref": 11.9877,
             "radius_m": 3000,
-            "coord_system": "Cesium ecefToUsdTransform (world-space USD coords)",
+            "coord_system": "composed city metres (Cesium ENU + CBO XZ when tileset unset)",
+            "cbo_xz_offset_m": [round(city_xz_offset_m()[0], 3), round(city_xz_offset_m()[1], 3)],
             "terrain_baked": True,
             "schema_version": 3,
             "includes_railway": True,
-            "adjacency_tuple": "[neighbour_id, dist_cm, class, wheelchair_access_or_null]",
+            "adjacency_tuple": "[neighbour_id, dist_m, class, wheelchair_access_or_null]",
         },
         "nodes": graph_nodes,
         "adjacency": serialisable_adj,

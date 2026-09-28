@@ -1,17 +1,18 @@
 #usda 1.0
 (
     defaultPrim = "first_person_camera"
-    metersPerUnit = 0.01
+    metersPerUnit = 1
     upAxis = "Y"
 )
 
 def Camera "first_person_camera"
 {
-    float2 clippingRange = (1, 10000000)
+    # 4 km far plane (metre stage). Leftover (0.1, 100000) was 100 km.
+    float2 clippingRange = (0.1, 4000)
     float focalLength = 18.147562
-    float focusDistance = 400
+    float focusDistance = 4
     double3 xformOp:rotateYXZ = (0, -0, -0)
     double3 xformOp:scale = (1, 1, 1)
-    double3 xformOp:translate = (0, 125, 0)
+    double3 xformOp:translate = (0, 1.70, 0)
     uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateYXZ", "xformOp:scale"]
 }

@@ -29,27 +29,27 @@ _OVERLAY_ROOT = "/World/AccessibilityOverlay"
 _STAIR_BLOCKS = "/World/AccessibilityOverlay/StairBlocks"
 _MATERIAL_PATH = "/World/AccessibilityOverlay/StairBlockMaterial"
 
-_VERTEX_RES_CM = 5.0
-_Y_LIFT_CM = 5.0
+_VERTEX_RES_M = 0.05
+_Y_LIFT_M = 0.05
 # Additional |Y − wheelchair| beyond the sampled flat baseline (see below).
-_MIN_STEP_CM = 18.0
+_MIN_STEP_M = 0.18
 _STEP_HEIGHT_FACTOR = 1.0
 # Strided sample for bake-offset estimate (not the 50th percentile — see _FLAT_OFFSET_QUANTILE).
 _MEDIAN_SAMPLE_STRIDE = 4
 _MEDIAN_SAMPLE_CAP = 3072
-_MEDIAN_ABS_CLAMP_CM = 40.0
+_MEDIAN_ABS_CLAMP_M = 0.40
 # Lower than 0.5: subtract a smaller "flat mesh" bias so stair treads (often ~one step
 # above the wheelchair surface) still exceed threshold after baseline removal.
 _FLAT_OFFSET_QUANTILE = 0.12
 # Include single-triangle components — lower stair treads are often 1–2 tris.
 _MIN_CLUSTER_TRIS = 1
 # Risers / ramps: always vertex-probe when vertical span is at least this.
-_MIN_Y_SPAN_FOR_VERTEX_PROBE_CM = 8.0
+_MIN_Y_SPAN_FOR_VERTEX_PROBE_M = 0.08
 # Centroid-only miss: still vertex-probe if excess > -(this × step_thresh) — catches flat treads, skips deep floor.
 _VERTEX_NEAR_MISS_FRAC = 0.5
 # Fallback when baseline subtraction eats most of a real step: high raw |ΔY|, moderate excess.
-_STAIR_RAW_HIGH_CM = 22.0
-_STAIR_RAW_WITH_EXCESS_CM = 7.0
+_STAIR_RAW_HIGH_M = 0.22
+_STAIR_RAW_WITH_EXCESS_M = 0.07
 
 # Bump when triangle/cluster rules change so mesh-signature cache still recomputes.
 _DIFF_ALG_VERSION = 7
@@ -60,7 +60,7 @@ _EMISSIVE_MUL = 4.0
 
 
 def _vkey(x: float, y: float, z: float) -> Tuple[int, int, int]:
-    r = _VERTEX_RES_CM
+    r = _VERTEX_RES_M
     return (
         int(round(float(x) / r)),
         int(round(float(y) / r)),
@@ -135,7 +135,7 @@ def _sampled_flat_y_offset(walking, wheelchair) -> float:
     q = max(0.0, min(1.0, q))
     idx = int(round((len(samples) - 1) * q))
     idx = max(0, min(len(samples) - 1, idx))
-    return min(float(samples[idx]), _MEDIAN_ABS_CLAMP_CM)
+    return min(float(samples[idx]), _MEDIAN_ABS_CLAMP_M)
 
 
 def _triangle_is_walking_only_vs_wheelchair(
@@ -157,13 +157,13 @@ def _triangle_is_walking_only_vs_wheelchair(
     cent_excess = raw_cent - flat_baseline
     if cent_excess >= step_thresh:
         return True
-    if raw_cent >= _STAIR_RAW_HIGH_CM and cent_excess >= _STAIR_RAW_WITH_EXCESS_CM:
+    if raw_cent >= _STAIR_RAW_HIGH_M and cent_excess >= _STAIR_RAW_WITH_EXCESS_M:
         return True
 
     y_lo = min(a[1], b[1], c[1])
     y_hi = max(a[1], b[1], c[1])
     y_span = y_hi - y_lo
-    need_vertices = y_span >= _MIN_Y_SPAN_FOR_VERTEX_PROBE_CM or cent_excess > (
+    need_vertices = y_span >= _MIN_Y_SPAN_FOR_VERTEX_PROBE_M or cent_excess > (
         -step_thresh * float(_VERTEX_NEAR_MISS_FRAC)
     )
     if not need_vertices:
@@ -284,7 +284,7 @@ class AccessibilityDiffService:
             shader.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.4)
             mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
 
-        lift = float(_Y_LIFT_CM)
+        lift = float(_Y_LIFT_M)
         for ci, tris in enumerate(per_cluster_tris):
             if not tris:
                 continue
@@ -340,10 +340,10 @@ class AccessibilityDiffService:
             return True
 
         try:
-            step_h = float(walking.get_agent_max_step_height())
+            step_h = float(walking.get_agent_max_step_height()) * 0.01
         except Exception:
-            step_h = 40.0
-        step_thresh = max(_MIN_STEP_CM, step_h * _STEP_HEIGHT_FACTOR)
+            step_h = 0.40
+        step_thresh = max(_MIN_STEP_M, step_h * _STEP_HEIGHT_FACTOR)
         flat_baseline = _sampled_flat_y_offset(walking, wheelchair)
 
         walking_only: List[

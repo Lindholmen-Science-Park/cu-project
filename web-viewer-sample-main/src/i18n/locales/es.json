@@ -5,7 +5,9 @@
     "mainLandmark": "Vista principal"
   },
   "stream": {
-    "positionAdjustActive": "Ajustar posición — desliza hacia arriba o abajo"
+    "positionAdjustActive": "Ajustar posición — desliza hacia arriba o abajo",
+    "osmBridgeActive": "Conectando con rutas OSM",
+    "osmPathActive": "Moviéndose por la ruta OSM"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatares",
@@ -211,6 +213,9 @@
     "findSeat": "Encontrar mi asiento",
     "findToilet": "Encontrar el baño más cercano",
     "findQuietArea": "Encontrar la zona tranquila más cercana",
+    "cardFindSeat": "Buscar asiento",
+    "cardToilets": "Aseos",
+    "cardQuietArea": "Zona tranquila",
     "quietFinding": "Buscando las zonas tranquilas más cercanas…",
     "quietEmpty": "No se encontraron zonas tranquilas.",
     "quietDismissSheet": "Volver a la lista",
@@ -325,6 +330,10 @@
     "spectatorMode": "Modo espectador",
     "readyToJoin": "Listo para unirse a la sesión",
     "joinSession": "Unirse a la sesión",
+    "userAlreadyAssignedBadge": "Transmisión ocupada",
+    "userAlreadyAssigned": "Ya hay un usuario asignado a esta transmisión",
+    "userAlreadyAssignedHint": "Cierre la otra pestaña del navegador o espere a que termine esa sesión e inténtelo de nuevo.",
+    "userAlreadyAssignedRetry": "Intentar de nuevo",
     "viewOnlyDescription": "Se conectará como espectador sin control",
     "switchingFirstPerson": "Cambiando a primera persona…",
     "changingEvent": "Cambiando de evento…",
@@ -361,6 +370,7 @@
     "waitingForStream": "Esperando a que se inicialice la transmisión",
     "waitingForStreamBegin": "Esperando a que comience la transmisión",
     "loadingAsset": "Cargando recurso...",
+    "loadingMedia": "Cargando media...",
     "assetLoaded": "Recurso cargado",
     "changingSeason": "Cambiando de estación…",
     "changingWeather": "Cambiando el clima…",
@@ -484,12 +494,6 @@
       "quickAction_navigate_help": "¿Cómo navego?",
       "quickAction_horseshow_info": "Cuéntame sobre el Gothenburg Horseshow"
     },
-    "avatar_oliv": {
-      "greeting": "¡Hola! Qué alegría verte por aquí."
-    },
-    "avatar_vera": {
-      "greeting": "¡Hola! Qué alegría verte por aquí."
-    },
     "icon_ipad": {
       "bubbleLine1": "Mira el Videobook:"
     },
@@ -575,6 +579,22 @@
     "languageSwitchDone": "Ahora podemos hablar español.",
     "languageSwitchYes": "Sí",
     "languageSwitchNo": "No",
+    "setVolume": "Poner el volumen en {{value}}",
+    "volumeIs": "El volumen es {{value}}",
+    "setTextSize": "Poner el tamaño del texto en {{value}} %",
+    "textSizeIs": "El tamaño del texto es {{value}} %",
+    "setCameraHeight": "Poner la altura de la cámara en {{value}} m",
+    "cameraHeightIs": "La altura de la cámara es {{value}} m",
+    "setTimeOfDay": "Poner la hora en {{value}}",
+    "timeOfDayIs": "La hora es {{value}}",
+    "showPeople": "Mostrar personas",
+    "hidePeople": "Ocultar personas",
+    "peopleShown": "Las personas se muestran",
+    "peopleHidden": "Las personas están ocultas",
+    "setLanguage": "Poner el idioma en {{value}}",
+    "languageIs": "El idioma es {{value}}",
+    "setEvent": "Poner el evento en {{value}}",
+    "eventIs": "El evento es {{value}}",
     "typing": "{{name}} está escribiendo",
     "messageFrom": "{{name}} dijo: {{text}}"
   },

@@ -95,20 +95,19 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ onClose, onBackToMenu, on
                 aria-labelledby="cu-settings-panel-title"
                 aria-label={t('settings.title')}
                 aria-hidden={settingsBackgroundInert ? true : undefined}
-                inert={settingsBackgroundInert ? true : undefined}
+                inert={settingsBackgroundInert ? '' : undefined}
                 onClick={onClose}
             >
-                <SettingsHeader
-                    onBackToMenu={onBackToMenu}
-                    activeAnchor={activeAnchor}
-                    generalPillRef={generalPillRef}
-                    world3dPillRef={world3dPillRef}
-                    onScrollToAnchor={scrollToAnchor}
-                    onAnchorNavKeyDown={onSettingsAnchorNavKeyDown}
-                />
-
                 <div className="cu-settings-scroll-stage" onClick={(e) => e.stopPropagation()}>
                     <div ref={scrollRef} className="cu-settings-frost-body">
+                        <SettingsHeader
+                            onBackToMenu={onBackToMenu}
+                            activeAnchor={activeAnchor}
+                            generalPillRef={generalPillRef}
+                            world3dPillRef={world3dPillRef}
+                            onScrollToAnchor={scrollToAnchor}
+                            onAnchorNavKeyDown={onSettingsAnchorNavKeyDown}
+                        />
                         <div className="cu-settings-stack">
                             <GeneralSection
                                 sectionRef={generalSectionRef}

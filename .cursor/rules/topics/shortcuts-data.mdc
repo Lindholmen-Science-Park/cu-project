@@ -12,8 +12,8 @@ Parent: `shortcuts.mdc` (hop runtime). Adding a group: `shortcuts-adding.mdc`.
 
 ## Invariants
 - Nodes are `/World/NavShortcuts/<group_id>/<node_id>` Xforms; translation is both walk-up target and teleport spawn.
-- `edges: "all"` or an explicit pair list. `servesSections` is documentation only.
-- Hop cost = (`traversalSeconds` + `waitSeconds`) × `DEFAULT_WALK_CM_PER_SEC` (130) — set as `transfer` edge cost on `navigation_graph.json` (Node Planner).
+- `edges: "all"` or an explicit pair list. `servesSections` may stay in JSON as an authoring note. Kit does not load it.
+- Hop cost = (`traversalSeconds` + `waitSeconds`) × `DEFAULT_WALK_M_PER_SEC` (1.30 m/s) — set as `transfer` edge cost on `navigation_graph.json` (Node Planner).
 - After adding/changing shortcut groups: add `transfer:*` nodes in **Node Planner** with intra-shaft `transfer` edges only — **not** corridor walk links until manual portal routing is ready (`navigation-graph.mdc`).
 
 ## Key files
@@ -84,7 +84,7 @@ Lives at `kit-app-template-main/source/data/shortcuts.json`. Schema:
 
 `edges: "all"` produces a fully-connected graph between every pair of nodes in the group. Use an explicit list when an elevator skips floors or a bus route is one-way.
 
-`traversalSeconds + waitSeconds` is mapped to hop cost in cm via `shortcut_router.constants.DEFAULT_WALK_CM_PER_SEC` (130.0, ≈ 1.3 m/s). Example: **5 s** total → **650 cm** walk-equivalent per hop — lower values make the lift win more often against long stair NavMesh paths; raise them if lifts feel over-selected.
+`traversalSeconds + waitSeconds` is mapped to hop cost in metres via `shortcut_router.constants.DEFAULT_WALK_M_PER_SEC` (1.30 m/s). Example: **5 s** total → **6.5 m** walk-equivalent per hop — lower values make the lift win more often against long stair NavMesh paths; raise them if lifts feel over-selected.
 
 Optional `servesSections` documents which seat areas an elevator is near (authoring notes only; **not** used by `find_best_plan`). Today: `elevator_1.servesSections = []`, `elevator_2.servesSections = ["P","S"]` — routing still scores both groups for a P seat and picks the cheaper valid hop.
 

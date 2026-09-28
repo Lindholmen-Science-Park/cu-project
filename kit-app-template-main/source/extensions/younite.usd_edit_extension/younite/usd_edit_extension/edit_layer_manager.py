@@ -51,7 +51,7 @@ def save_layer_to_disk(layer, stage=None) -> bool:
 
     Exports to a ``*.usda.tmp`` sibling then ``os.replace`` into place so
     Windows / open editors do not trigger USD emergency files like
-    ``avatars_layer.cqwxxf`` when in-place ``Save()`` / ``Export(path)`` fails.
+    ``user_edits_layer.cqwxxf`` when in-place ``Save()`` / ``Export(path)`` fails.
     """
     if layer is None or layer.anonymous:
         return False

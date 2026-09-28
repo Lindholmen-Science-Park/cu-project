@@ -115,6 +115,16 @@ def register(ctx: NavmeshWireContext) -> None:
             print(f"[navmesh_route] bird_eye_route waypoint calc failed: {e}")
             return None
 
+    def _dispatch_bird_eye_route_error(msg: str) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2 as _d2e,
+            )
+
+            _d2e("navmeshRouteError", {"routeId": "bird_eye", "error": str(msg)})
+        except Exception:
+            pass
+
     def _on_bird_eye_route_request(evt):
         payload = normalize_event_payload(getattr(evt, "payload", None) or {})
 
@@ -144,6 +154,7 @@ def register(ctx: NavmeshWireContext) -> None:
             seat_pos = get_seat_position(str(end_seat))
             if not seat_pos:
                 print(f"[navmesh_route] bird_eye_route: seat '{end_seat}' not found")
+                _dispatch_bird_eye_route_error(f"Seat '{end_seat}' not found")
                 return
             end_ref = seat_pos
         elif end_sp:
@@ -184,6 +195,7 @@ def register(ctx: NavmeshWireContext) -> None:
                 ext._bird_eye_route.clear_route_endpoints()
             except Exception:
                 pass
+            _dispatch_bird_eye_route_error("Could not resolve bird-eye route endpoints")
             return
 
         if use_waypoints:
@@ -218,6 +230,7 @@ def register(ctx: NavmeshWireContext) -> None:
                 ext._bird_eye_route.clear_route_endpoints()
             except Exception:
                 pass
+            _dispatch_bird_eye_route_error("Route composer unavailable")
             return
 
         composed = composer.compose(
@@ -236,6 +249,7 @@ def register(ctx: NavmeshWireContext) -> None:
                 ext._bird_eye_route.clear_route_endpoints()
             except Exception:
                 pass
+            _dispatch_bird_eye_route_error("No walkable route found")
             return
 
         nm_pts = composed.navmesh_points
@@ -304,6 +318,7 @@ def register(ctx: NavmeshWireContext) -> None:
             return
         if not payload.get("success", False):
             ext._bird_eye_route.clear_route()
+            _dispatch_bird_eye_route_error("Bird-eye route calculation failed")
             return
         raw_pts = payload.get("points") or []
         pts_3d = [(float(p[0]), float(p[1]), float(p[2])) for p in raw_pts if len(p) >= 3]

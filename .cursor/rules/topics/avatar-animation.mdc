@@ -1,63 +1,58 @@
 ---
-description: [roadmap] NPC skeletal clips — AvatarAnimationService, devAvatarAnimationPlay, Saga idle freeze.
-status: roadmap
+description: NPC skeletal clips — AvatarAnimationService, CMS idle autoplay, fail-closed static if no clip.
+status: stable
 ---
 
 # Avatar skeletal animation (Phase 1 dev)
 
-Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on the avatar skeleton and drives playback via **`omni.timeline`** (not `Usd.Stage.GetTimeCode` — that API does not exist on `Usd.Stage`).
+Manual NPC clip switching for proof-of-concept. Binds `skel:animationSource` on the avatar skeleton and drives playback on a **local clip clock** (session-layer defaults), same idea as Horse Show `EventClipPlayer`. Never seeks `omni.timeline` or writes stage `endTimeCode`.
 
-**Status**: Phase 1 — Saga **idle loop** autoplay (combo idle-only until wave SubUSD exported) + **greeting idle loop** when player is nearest NPC in range; dev Tools for manual clips. Phase 2 will move sequences into `engine.json` and add chat triggers.
+**Status**: Phase 1 — **idle loop** autoplay on a local session clock for **every** NPC in the registry (CMS or engine). Current USDZ packs have one clip each — no greeting/wave switch. Dev Tools can loop or freeze idle.
 
 **Kit module**: `younite.interactions_extension` → `services/kit_services/avatar_animation_service.py`  
 **Wiring**: `extension.py` (`AvatarAnimationService` instance), `extension_handlers/event_handler.py` (`devAvatarAnimationPlay`), `extension_handlers/update_handler.py` (`tick()` each frame)  
-**Depends on**: `omni.timeline`, `omni.usd`, `younite.payload_orchestrator_core_extension` (load/show clip prims)  
+**Depends on**: `omni.usd`, `younite.payload_orchestrator_core_extension` (load/show clip prims)  
 **Web dev UI**: `web-viewer-sample-main/src/features/dev/controls/submenus/ToolsSubmenu.tsx` — section **“Saga animations (dev)”**  
-**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2). Horse Show / event packs use **`cms-event-scene-layers.mdc`** (`EventClipPlayer`) — they do **not** share this global-timeline driver.
+**Related**: `avatar-saga-asset.mdc` (Saga USD clips), `interactions-avatars.mdc` (NPC config, proximity/chat hooks for Phase 2). Horse Show / event packs use **`cms-event-scene-layers.mdc`** (`EventClipPlayer`) — same local-clock idea, separate player. Dev Fabric / USDRT experiments: **`avatar-fabric-spike.mdc`** (test notes, not a product path).
 
 ## Invariants
-- **Roadmap / Phase 1 dev** — not product CU. Drive clips via `omni.timeline`, not `Usd.Stage.GetTimeCode` (does not exist).
-- Payload orchestrator loads/shows clip prims. Idle autoplay is combo (out of range) vs greeting (nearest NPC in radius).
-- New NPCs still start at `avatar-blender-wrapper.mdc`. Phase 2 will move sequences into `engine.json`.
+- **Live idle** for every NPC registry anchor (CMS or engine). Greeting/wave switching is still Phase 2 — current packs have one clip, and there is no CU control. Drive clips with a per-anchor local clock + session-layer **defaults** on bound `SkelAnimation` channels. **Block** weaker USDZ time samples on those attrs (`attr.Block()` then Set default) — a stronger default alone does not hide weaker keys, and the playing stadium clock interpolating them rubber-bands the livestream. Never `omni.timeline.set_current_time` / play / pause, and never `Usd.Stage.GetTimeCode` (does not exist).
+- Payload orchestrator loads/shows clip prims. `schedule_idle_loops` queues **every** NPC registry anchor — no name allowlist. Discover `SkelRoot` / `Skeleton` / `SkelAnimation` anywhere under the placement (Vera `Armature` vs Stellan `stellan_armature`). Missing skeleton/clip: fail closed after bootstrap retries — **static** rest pose, no Python crash, other NPCs keep looping. A corrupt USDZ that blows native USD/Hydra is CMS-author responsibility. Do not switch clips on nearest-NPC (packs have no second animation).
+- New NPCs still start at `avatar-blender-wrapper.mdc`.
 
 ## Key files
 - `avatar_animation_service.py`, `devAvatarAnimationPlay` handler
 - Tools submenu “Saga animations (dev)”
 
 ## Do not
-- Treat this as current CU behaviour, or play clips by writing stage `endTimeCode`.
-- Drive event-scene clips (Horse Show) by hijacking `omni.timeline` — that is `EventClipPlayer` (`cms-event-scene-layers.mdc`). Saga still uses this service’s global timeline.
+- Add a CU clip picker from this topic, or play clips by writing stage `endTimeCode`. Idle autoplay is Kit-side only.
+- Drive event-scene clips (Horse Show) from this service — that is `EventClipPlayer` (`cms-event-scene-layers.mdc`).
+- Treat `avatar-fabric-spike.mdc` notes as a decision to drop or adopt Fabric.
+- Seek the stadium timeline so an NPC clip plays (rewinds the livestream; fights Horse Show).
+- Stamp a session default without `Block()` on time-sampled USDZ attrs — weaker keys still play on `0–3600` and rubber-band the stream.
+- Hardcode idle autoplay to Saga / Oliv / Vera — a new CMS avatar with an `Action` clip must use the same local player.
+- Treat a missing clip or odd inner prim names as a Kit crash — autoplay is fail-closed (static mesh). Do not try to sandbox a corrupt crate.
 
 ## Appendix — skip unless debugging this subsystem
 
-## Saga autoplay (combo + greeting)
+## Autoplay (local idle)
 
-After `engine.json` is applied, Saga is queued for autoplay (`schedule_idle_loops` / `bootstrap_idle_loops`). Playback uses **clip-local 30 fps**, not the global 60 tc/s timeline.
+After config apply, **every** NPC registry anchor is queued (`schedule_idle_loops` / `bootstrap_idle_loops`). Playback uses **authored frame numbers** (USDZ 1–N) at **clip fps (30)**. Stage 60 tps on those frames is 2× fast; do not seek `omni.timeline`. If `idle` aliases miss, use the first `SkelAnimation` under the anchor (Mixamo one-clip packs, including CMS `Action`). No skeleton/clip after ~180 frames: drop that NPC from pending — it stays **static**; Kit does not throw. Nearest-NPC proximity still drives the **speech bubble** only — not clip switching.
 
-| Mode | When | Clips |
-|------|------|-------|
-| **combo** (default) | Player **outside** greeting range | `idle` loop only until wave/looking SubUSDs are exported |
-| **greeting** | Player is **nearest NPC** within `trigger.radiusMeters` (4 m for Saga) | `idle` loop |
-
-`on_nearest_npc()` runs after `NearestEntityTracker.update()` each frame; switches modes only on in/out of range (same radius as the speech-bubble / `npcNearestUpdate` system).
-
-Dev **manual** clips (`mode=manual`) return to greeting or combo when the one-shot finishes.
+CMS authors must ship a valid Mixamo-style USDZ if they want idle. Kit will not validate the binary beyond Python-level mount/autoplay catches.
 
 ## Phase 1 behaviour
 
 | Action | `clipId` | `loop` | Result |
 |--------|----------|--------|--------|
-| Idle (loop) | `idle` | `true` | Idle clip repeats (~11.6 s) |
-| Wave (loop) | `waving` / `wave` | `true` | Wave clip repeats |
-| Looking (loop) | `looking` / `look` | `true` | Looking clip repeats |
-| Wave once → idle | `waving` | `false` | One wave, then idle |
+| Idle (loop) | `idle` | `true` | Idle clip repeats (~11.6 s at 30 fps) |
 | Static idle | `static` or `tpose` | — | Freeze on frame 1 of idle clip |
 
 ### Idle semantics (important)
 
-- **Animated idle** — `saga_idle_frame349` (alias `idle`), v3 collect clip @ 30 fps. Use **Idle (loop)** in dev Tools.
-- **Static idle** — same clip, **freeze** timeline at frame 1 (`clipId` `static` / `tpose`, or `stop_to_idle()` after one-shot clips). Do not clear `skel:animationSource` — that reverts to bind T-pose.
-- `tick()` holds freeze time each frame so the global timeline cannot drift the pose.
+- **Animated idle** — `Action` / `saga_idle_frame349` (alias `idle`) inside `models/saga_avatar.usdz` (authored ~1–355 @ 30 fps). Local clock uses those frame numbers at **30 tps**. Stage 60 on the same frames is 2× fast. Use **Idle (loop)** in dev Tools.
+- **Static idle** — same clip, **freeze** the local clock at frame 1 (`clipId` `static` / `tpose`, or `stop_to_idle()` after one-shot clips). Do not clear `skel:animationSource` — that reverts to bind T-pose.
+- `tick()` restamps the freeze pose as a session default (after Block) so weaker USDZ keys cannot ride the playing stadium clock.
 
 ## Event contract
 
@@ -72,8 +67,8 @@ Dev **manual** clips (`mode=manual`) return to greeting or combo when the one-sh
 ```
 
 - `avatarId` — resolved to scene anchor via `resolve_avatar_anchor_path()` (`npc_registry` + fallbacks `/World/Saga`, `/World/Oliv`).
-- `clipId` — SkelAnimation prim **name** or alias under the avatar payload (discovered by traversing the anchor). Aliases in `_CLIP_NAME_ALIASES` (`idle`, `waving`/`wave`, `looking`/`look`, …).
-- `loop` — when `false`, playback stops at clip end and calls `stop_to_idle()`.
+- `clipId` — SkelAnimation prim **name** or alias under the avatar payload. Current packs only have idle (`Action` / `saga_idle`, or the first clip).
+- `loop` — when `false`, playback returns to the idle loop at clip end (`static` / `tpose` freeze instead).
 
 ### Kit → Web: `devAvatarAnimationPlayResult`
 
@@ -103,30 +98,24 @@ Payload mount: clips live under `/World/<Name>/AvatarModel/...` when `avatarPayl
 
 1. `load_prim` / `show` on animation prim path (payload orchestrator).
 2. Session-layer `skel:animationSource` on the main skeleton → target `SkelAnimation` path.
-3. Timeline `set_current_time()` — convert USD time codes via `time_code_to_seconds` / `seconds_to_time_code`.
-4. `tick()` advances `current_tc` by `dt * clip_tps` while playing; freeze mode holds `freeze_tc`.
+3. Cache **authored** layer samples (USDZ frame 1–N) before writing session defaults. Play at **clip fps (30)** — stage 60 tps on those frames is 2× fast. Do not `Get()` the dest attr after the default is written.
+4. `tick()` advances per-anchor `current_tc` by `dt * clip_tps`, **Blocks** weaker keys once, then stamps session **defaults**. Freeze holds `freeze_tc`. World timeline is never written.
 
-### Time range (`_anim_time_range`)
+### Saga clip assets (`models/saga_avatar.usdz`)
 
-Clip metadata from prim/layer `startTimeCode` / `endTimeCode` / `timeCodesPerSecond`, with v3 fallbacks in `_CLIP_NAME_ALIASES`. **Never** call `prim.GetStartTimeCode()` — not valid on `Usd.Prim`.
-
-### Saga clip assets (v3 — `saga_avatar/saga_avatar.usd`)
-
-| Alias / clip id | SkelAnimation prim (v3) | USD payload | Notes |
-|-----------------|-------------------------|-------------|-------|
-| `idle` | `Action` / `saga_idle_frame349` | `saga_avatar/SubUSDs/saga_idle_frame349.usd` | Autoplay combo + greeting |
-| `waving` / `wave` | *(pending export)* | — | Combo resumes idle-only until added |
-| `looking` / `look` | *(pending export)* | — | Chat trigger clip (Phase 2) |
+| Alias / clip id | SkelAnimation prim | USD payload | Notes |
+|-----------------|---------------------|-------------|-------|
+| `idle` | `Action` / `saga_idle` | inside `models/saga_avatar.usdz` | Only clip in the pack |
 
 ## Phase 1 limitations
 
 | Limit | Impact |
 |-------|--------|
-| **Global timeline** | Stage time drives all time-sampled content — not isolated per avatar. Event packs (Horse Show) are independent — `cms-event-scene-layers.mdc`. |
-| **Single `_state`** | Only one avatar playback/freeze at a time; starting Oliv while Saga plays overrides Saga. |
-| **Hardcoded idle clip** | `_IDLE_CLIP_ID = "idle"` → `saga_idle_frame349` / `Action` — Saga-specific until config exists. |
+| **Local stamp** | Same session-default pattern as Horse Show. Stadium `0–3600` clock is not the playhead. |
+| **Per-anchor `_states`** | Each avatar keeps its own clock. Autoplay is every NPC registry anchor (CMS included). |
+| **Idle clip names** | Aliases prefer `Action` / `saga_idle_frame349`; otherwise the first discovered `SkelAnimation`. |
 | **Dev UI** | Tools menu targets `avatarId: 'saga'` only. |
-| **No crossfade** | Instant `skel:animationSource` switch. |
+| **Missing / odd clip** | Fail closed: static rest pose. Inner paths need not match Vera. Corrupt crate can still native-crash. |
 
 ## Phase 2 roadmap
 
@@ -159,15 +148,14 @@ Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimatio
 
 **Phase 2 additions**:
 
-- `dict[avatar_id] → state` instead of single `_state`
 - Per-avatar idle clip from config
-- Per-avatar playback time (move off global timeline when two NPCs must animate simultaneously)
+- Chat / proximity clip triggers (playback clock is already per-anchor)
 
 ### Production playback
 
 - Static idle via `freezeFrame` config (idle clip already exists)
 - Optional **crossfade** (`skel:animBlend` / blend weights)
-- **Value clips** or Omniverse animation graph for per-character time without affecting stadium timeline
+- **Value clips** or Omniverse animation graph if session-default stamps prove too heavy
 
 ## Adding clips (dev workflow)
 
@@ -178,7 +166,7 @@ Same event shape: `{ avatarId, clipId, loop }` — triggers call `AvatarAnimatio
 
 ## Logging
 
-`AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay/combo errors are silent unless you add temporary breakpoints.
+`AvatarAnimationService` does **not** print to the Kit console. Failures are returned via `devAvatarAnimationPlayResult` (`ok`, `message`) for dev Tools; autoplay misses (no clip / still composing) are silent — the character stays still.
 ## Related
 
 - Current NPC runtime (not this roadmap): `interactions-avatars.mdc`, `avatar-saga-asset.mdc`

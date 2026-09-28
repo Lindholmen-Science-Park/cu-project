@@ -1,28 +1,30 @@
 ---
-description: Add a Blender NPC avatar — wrapper template, engine.json, upright/+Z facing; Oliv is the exception.
+description: Add a Blender NPC avatar — metre USDZ wrapper, engine.json, upright/+Z facing.
 status: stable
 ---
 
 # Adding a new NPC avatar (Blender / Saga v2 pattern)
 
-**Goal:** drop in a new character with **minimal tweaks** — standard wrapper (`−90° X` + `scale 100`), anchor placement, one `engine.json` entry.
+**Goal:** drop in a new character with **minimal tweaks** — metre wrapper (`−90° X` + scale **1**, or **0.01** if the USDZ is centimetre geometry labelled `mpu = 1`), anchor placement, one `engine.json` entry.
 
-**Reference implementation:** Saga (`Saga.usda` + `saga_avatar/saga_avatar.usd` + `avatar_saga` in `engine.json`). Oliv/Vera use the same wrapper pattern with `oliv_avatar/` / `vera_avatar/` collect folders.
+**Shipped NPCs** load from CMS `kind: avatar` HTTPS `avatarUrl` (`avatar_loader.py`). Local `Assets/Avatars/` wrappers were removed. This file is the metre-wrapper checklist if you need a Kit-local pack again.
 
-**Oliv** (faces −Z, `180° Y` wrapper): `avatar-oliv-asset.mdc` — only if the mesh faces the wrong way after the standard wrapper.
+**Oliv** is greeting-only + counter spawn (`npcSpawnFixedWorldFacing`) — `avatar-oliv-asset.mdc`. Its wrapper matches Saga (no baked 180°).
 
 ## Invariants
-- Standard wrapper: **−90° X + scale 100**, body forward = anchor **+Z**. Copy the template; do not invent a new orientation.
-- One `engine.json` `npc` entry + `avatars_layer` Xform. Kit auto-mounts payload on `AvatarModel`, collider, NavMesh cutout.
-- Oliv is the exception (baked 180°). New Mixamo facing the camera: `avatarMountRotateYDeg: 180` — not a wrapper Y spin. Clips: `avatar-animation.mdc` (roadmap).
+- Standard wrapper: **−90° X**, `metersPerUnit = 1`, body forward = anchor **+Z**. Scale **1** for metre-native USDZ; **0.01** only when the file is cm numbers labelled as metres (Saga).
+- Production NPCs are CMS `kind: avatar` rows (HTTPS mesh). A local wrapper is optional; Kit still auto-mounts payload on `AvatarModel`, collider, NavMesh cutout, and a **local idle loop** if the USDZ has a `SkelAnimation` (`avatar-animation.mdc`). No clip → static mesh.
+- New Mixamo facing the camera: CMS **`modelRotation` Y 180** (same Euler as −90 X) or `avatarMountRotateYDeg: 180` — not a wrapper Y spin. Spawn/face-player follow that visual front. Clips: `avatar-animation.mdc` (roadmap).
 
 ## Key files
-- `Assets/Avatars/<Name>.usda` wrapper, `avatars_layer.usda`, `engine.json`
+- CMS `avatarUrl` (production). Local wrapper path below is optional / historical.
 - `interactions-avatars.mdc`, `avatar-saga-asset.mdc`
 
 ## Do not
-- Ask Blender for a special export (meters Y-up is fine). Do not copy Oliv counter/facing hacks.
-- Author payload or Collider in `avatars_layer.usda`.
+- Ask Blender for a special export (metres Y-up is fine). Do not copy Oliv counter/facing hacks.
+- Author payload or Collider on the scene anchor — session layer owns those.
+- Put **scale 100** on a metre-stage wrapper — `session_npc_authoring._session_drop_cm_wrapper_scale` rewrites `mag > 50` to 1.
+- Peel facing Y into a `rotateY` *after* −90 X — the mesh goes upside down. Keep one Euler on `AvatarModel`.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -30,13 +32,13 @@ status: stable
 
 | # | Task | File / location |
 |---|------|-----------------|
-| 1 | Drop export folder | `kit-app-template-main/source/data/Assets/Avatars/<Name>/` (main `.usd` + `SubUSDs/` clips/textures) |
+| 1 | Drop USDZ | `kit-app-template-main/source/data/Assets/Avatars/models/<file>.usdz` (self-contained; no spaces in the path) |
 | 2 | Create wrapper (copy template below) | `Assets/Avatars/<Name>.usda` — set payload path to your export |
-| 3 | Scene anchor (placement only) | `source/data/scenes/sublayers/avatars_layer.usda` — `def Xform "<Name>"` with translate / rotateXYZ / scale |
+| 3 | Scene anchor (placement only) | CMS `kind: avatar` session Xform `/World/<Name>` — `def Xform "<Name>"` with translate / rotateXYZ / scale |
 | 4 | NPC entry | `source/data/interactions/engine.json` — `interactionType: "npc"` + `npcConfig` |
 | 5 | Portrait | `Assets/Avatars/<image>` + `avatarImage` in `npcConfig` |
 | 6 | i18n | `web-viewer-sample-main/public/locales/*.json` — `interactions.avatar_<id>.greeting` (+ quick actions) |
-| 7 | (Optional) Map marker | `engine.json` — `map_marker_<id>` entry |
+| 7 | Map marker | Automatic for CMS `kind: avatar` (`merge.py` synthesizes `map_marker_<avatarId>`). Engine stubs only for Saga/Oliv/Vera stable ids. |
 | 8 | (Optional) Chat background | `web-viewer-sample-main/src/features/streaming/overlays/avatarChat/backgrounds/` |
 | 9 | **Animations** (if not cloning Saga behaviour) | `avatar_animation_service.py` — clip aliases + autoplay; see `avatar-animation.mdc` |
 | 10 | Verify in Kit | See § Verify below |
@@ -55,28 +57,28 @@ status: stable
 #usda 1.0
 (
     defaultPrim = "World"
-    metersPerUnit = 0.01
+    metersPerUnit = 1
     upAxis = "Y"
 )
 
 def Xform "World" (
     kind = "component"
-    prepend payload = @./<Name>/<your_export>.usd@
+    prepend payload = @./models/<your_export>.usdz@
 )
 {
     double3 xformOp:rotateXYZ = (-90, 0, 0)
-    double3 xformOp:scale = (100, 100, 100)
+    double3 xformOp:scale = (1, 1, 1)
     uniform token[] xformOpOrder = ["xformOp:rotateXYZ", "xformOp:scale"]
 }
 ```
 
-Replace `<Name>` and `<your_export>.usd`. **Do not** remove `−90° X` or `scale 100`, and **do not** add a `180° Y` here. Facing is corrected per-export with **`avatarMountRotateYDeg`** in `npcConfig` only if the mesh ends up backward (see § Verify and § Why the wrapper).
+Replace `<your_export>.usdz`. Keep **−90° X**. Use **scale 1** when the USDZ is metre-native (Oliv, Vera). Use **(0.01, 0.01, 0.01)** when the file is centimetre geometry labelled `mpu = 1` (Saga). **Do not** add a `180° Y` here. Facing is corrected per-export with **`avatarMountRotateYDeg`** in `npcConfig` only if the mesh ends up backward (see § Verify and § Why the wrapper).
 
 ---
 
 ## 2. Scene anchor
 
-`avatars_layer.usda` — **only** position/orientation. **No** payload, **no** collider.
+CMS/session `/World/<Name>` Xform — **only** position/orientation. **No** payload, **no** collider.
 
 ```usda
 def Xform "MyNpc" (
@@ -90,7 +92,7 @@ def Xform "MyNpc" (
 }
 ```
 
-**Facing:** with the standard wrapper, the character’s **body forward = anchor +Z** (same yaw as this Xform). Set the `rotateXYZ` **Y** so +Z points into the scene. Use the same `translate / rotateXYZ / scale` form as `PlayerSpawnPoint_*` — the face-player `RotationService` writes the Y component. (A `quatf xformOp:orient` quaternion still works as a legacy fallback, but `rotateXYZ` is the standard.)
+**Facing:** with the standard wrapper, the character’s **body forward = wrapper +Z** (same yaw as this Xform). Set the `rotateXYZ` **Y** so +Z points into the scene. Use the same `translate / rotateXYZ / scale` form as `PlayerSpawnPoint_*` — face-player writes that Y. Mesh-only facing (CMS `modelRotation` Y / `avatarMountRotateYDeg`) stays on `AvatarModel`. (A `quatf xformOp:orient` quaternion still works as a legacy fallback, but `rotateXYZ` is the standard.)
 
 ---
 
@@ -100,8 +102,8 @@ def Xform "MyNpc" (
 {
   "id": "avatar_mynpc",
   "interactionType": "npc",
-  "scene": ["main_scene", "main_scene_light"],
-  "position": { "type": "xform", "primName": "MyNpc", "positionOffset": [0, 170, 0] },
+  "scene": "main_scene",
+  "position": { "type": "xform", "primName": "MyNpc", "positionOffset": [0, 1.70, 0] },
   "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
   "approach": { "distanceMeters": 3.0 },
   "npcConfig": {
@@ -122,9 +124,9 @@ def Xform "MyNpc" (
 | `avatarAsset` | Path to **wrapper** `.usda` (not raw export) |
 | `avatarPayloadMount` | **`"AvatarModel"`** — always for this pattern |
 | `avatarMountRotateYDeg` | Only if mesh faces **backward** after §4 (usually `180`). Omit otherwise — Saga ships without it |
-| `positionOffset` | Tune **Y** if feet float/sink (stage cm; Saga uses `170`) |
+| `positionOffset` | Tune **Y** if feet float/sink (world metres; Saga uses `1.70`) |
 
-`npcSpawnForwardLocalZ` is **legacy** — leave it out (no shipped NPC uses it). If the character faces **backward** after §4 verify, set **`avatarMountRotateYDeg: 180`**: Kit rotates the mounted mesh at the session `AvatarModel` mount — no asset edit, and spawn/face-player still use the anchor +Z unchanged.
+`npcSpawnForwardLocalZ` is **legacy** — leave it out (no shipped NPC uses it). If the character faces **backward** after §4 verify, set CMS **`modelRotation` Y** (e.g. `180` with −90 X in the same Euler) or **`avatarMountRotateYDeg: 180`** (yaw *before* the Euler). Kit rotates **only** `AvatarModel`. Spawn and face-player then follow that visual front on the wrapper (−Z / +180° look-at when mesh Y is ~180).
 
 ---
 
@@ -147,8 +149,8 @@ def Xform "MyNpc" (
 | Symptom | Fix |
 |---------|-----|
 | Face-down | Wrapper missing **`−90° X`** |
-| Too small / huge | Wrapper missing **`scale 100`** or wrong export scale |
-| Faces backward | Set **`avatarMountRotateYDeg: 180`** in `npcConfig` (preferred). Asset-baked `180° Y` (Oliv) also works — `avatar-oliv-asset.mdc`. **Don't** use `npcSpawnForwardLocalZ` (legacy) |
+| Too small / huge | Wrong wrapper scale: metre-native USDZ → **1**; cm numbers labelled `mpu = 1` → **0.01**. Do not use scale 100 |
+| Faces backward | CMS **`modelRotation` Y `180`** (production) or **`avatarMountRotateYDeg: 180`**. Kit follows visual front on the wrapper. **Don't** set `npcSpawnForwardLocalZ` |
 | Avatar missing | Broken USD payload — check Kit log |
 | Pink materials | Absolute texture paths in export — fix in Blender |
 | No animation / wrong clips | Wire clips in `avatar_animation_service.py` — `avatar-animation.mdc` |
@@ -157,14 +159,13 @@ def Xform "MyNpc" (
 
 ## Why the wrapper (reference)
 
-Blender **Y-up** export puts **`−90° X`** on inner `world`/`root`. We payload onto `AvatarModel`; that inner rotate is **dropped**, so we re-apply **`−90° X`** on our wrapper. Export is usually **meters** (`mpu 1.0`); stage is **cm** (`mpu 0.01`) → **`scale 100`**.
+Blender **Y-up** export puts **`−90° X`** on inner `world`/`root`. We payload onto `AvatarModel`; that inner rotate is **dropped**, so we re-apply **`−90° X`** on our wrapper. The streaming stage is **metres** (`mpu 1`) → metre-native USDZ uses **scale 1**. A USDZ that stores centimetre numbers but still claims `mpu = 1` needs **scale 0.01** (Saga ~168 cm → 1.68 m). Session authoring strips leftover **scale 100** (`mag > 50`) on metre stages — do not rely on that as a cm→m fix.
 
-**Facing (per-export):** the wrapper carries **no** `Y` rotate. If the mounted mesh faces the wrong way, set **`avatarMountRotateYDeg`** (e.g. `180`) in `engine.json` — Kit authors a `xformOp:rotateY:mountFacing` on the **session** `AvatarModel` mount (`attach_npc_payload_on_mount` in `session_npc_authoring.py`) so the mesh front = anchor **+Z** (the marker arrow). Because only the **mesh** is rotated, the spawn point and face-player math keep using the anchor +Z unchanged — no `npcSpawnForwardLocalZ` needed.
+**Facing (per-export):** the wrapper carries **no** `Y` rotate. If the mounted mesh faces the wrong way, set CMS **`modelRotation` Y** in the same Euler as −90 X, or **`avatarMountRotateYDeg`** (yaw before that Euler). Do not add a `rotateY` *after* −90 X — the mesh goes upside down. Spawn and face-player stay on the wrapper and follow visual front when that Y is ~180.
 
-- **Saga** (`Saga.usda`): its export already faces +Z → **no** facing correction at all (no asset `180°`, no `avatarMountRotateYDeg`, no `npcSpawnForwardLocalZ`).
-- **A new Mixamo rig** that faces the camera → `avatarMountRotateYDeg: 180`.
-- **Oliv** (`Oliv.usda`): the alternative — `180° Y` baked into the **asset** wrapper instead of the mount. Never do both (double flip).
-- **`npcSpawnForwardLocalZ`**: legacy facing flag, superseded by `avatarMountRotateYDeg`; unused by shipped NPCs.
+- **Saga / Oliv / Vera**: current USDZs already face +Z after −90° X → **no** facing correction (no asset `180°`, no `avatarMountRotateYDeg`).
+- **A new Mixamo rig** that faces the camera → CMS `modelRotation` Y `180` (or `avatarMountRotateYDeg: 180`).
+- **`npcSpawnForwardLocalZ`**: explicit ±Z override; unused by shipped NPCs — derived from mesh Y.
 
 ---
 

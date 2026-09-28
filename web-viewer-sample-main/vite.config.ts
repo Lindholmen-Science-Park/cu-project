@@ -29,7 +29,6 @@ export default defineConfig({
     resolve: {
         alias: {
             '@icons': resolve(__dirname, 'src/icons'),
-            '@kit-avatars': resolve(__dirname, '../kit-app-template-main/source/data/Assets/Avatars'),
         },
     },
     server: {
@@ -37,9 +36,16 @@ export default defineConfig({
         fs: {
             allow: ['.', '../kit-app-template-main/source/data'],
         },
+        // Office supervised demo: single-viewer claim API in watch-kit-invalid-state.ps1
+        proxy: {
+            '/api/viewer-slot': {
+                target: 'http://127.0.0.1:5174',
+                changeOrigin: true,
+                rewrite: (path) => path.replace(/^\/api/, ''),
+            },
+        },
     },
-    // Default entry is index.html only. Do not add visual-test.html as a second
-    // Rollup input: it is a legacy harness (visual-ui-capture.mdc) and a second
-    // entry splits StreamOnlyWindow into a shared chunk, which makes
-    // contexts/index.ts re-exports warn as circular across chunks.
+    // index.html is the only Rollup input. A second HTML entry splits
+    // StreamOnlyWindow into a shared chunk and makes contexts/index.ts
+    // re-exports warn as circular across chunks.
 });

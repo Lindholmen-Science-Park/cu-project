@@ -8,12 +8,12 @@ import React, {
     useState,
 } from 'react';
 import { sendMessage } from '../../../../streaming/messaging';
-import { useControl, useEnvironment, useStream } from '../../../../streaming/contexts';
+import { useControl, useStream, useChat } from '../../../../streaming/contexts';
 import {
     NAV_TOUR_LOOK_PICK_INTERVAL_MS,
     NAV_TOUR_LOOK_SETTLE_MS,
-    NAV_TOUR_MEET_SPAWN,
     NAV_TOUR_MEET_SPAWN_PATH,
+    NAV_TOUR_SAGA_NPC_ID,
     NAV_TOUR_START_SPAWN,
     NAV_TOUR_WELCOME_RETURN_SETTLE_MS,
     type NavTourStep,
@@ -64,8 +64,8 @@ function teleportToSpawnpoint(spawnName: string): void {
 
 export function NavTourProvider({ children }: { children: React.ReactNode }) {
     const stream = useStream();
-    const env = useEnvironment();
     const ctrl = useControl();
+    const chat = useChat();
 
     const [step, setStep] = useState<NavTourStep | null>(null);
     const [suppressWelcomeDismiss, setSuppressWelcomeDismiss] = useState(false);
@@ -174,7 +174,7 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
 
     const cancelNavTour = useCallback(() => {
         if (step === null || transitioningRef.current) return;
-        finishTour(NAV_TOUR_MEET_SPAWN);
+        finishTour(NAV_TOUR_MEET_SPAWN_PATH);
     }, [step, finishTour]);
 
     const completeNavTour = useCallback(() => {
@@ -199,15 +199,25 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
             refreshNpcProximity();
         };
 
-        if (env.currentCamera === 'bird_eye') {
-            env.handleCameraChange('first_person');
+        // teleportToSpawnpoint already requests firstPerson. Do not also call
+        // handleCameraChange — web currentCamera defaults to bird_eye and that
+        // queued a second FP enter (LOD + navmesh) before the tour spawn.
+        const guidePrim = String(
+            chat.welcomeAvatarChatConfig.primPath
+            || (ctrl.nearestNpc?.id === NAV_TOUR_SAGA_NPC_ID
+                ? ctrl.nearestNpc.npcConfig?.primPath
+                : '')
+            || '',
+        ).trim().replace(/\/$/, '');
+        if (guidePrim) {
+            teleportToSpawnpoint(`${guidePrim}/${NAV_TOUR_START_SPAWN}`);
         }
-
-        teleportToSpawnpoint(NAV_TOUR_START_SPAWN);
         beginLookStep();
     }, [
-        env,
         applyTourNavLock,
+        chat.welcomeAvatarChatConfig.primPath,
+        ctrl.nearestNpc?.id,
+        ctrl.nearestNpc?.npcConfig?.primPath,
         refreshNpcProximity,
         step,
         stream.sceneLoading,

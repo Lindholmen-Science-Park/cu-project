@@ -48,6 +48,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         from .services.kit_services.click_router import ClickRouter
         from .services.kit_services.config_loader import ConfigLoader
         from .services.kit_services.cms_icon_visibility import CmsIconVisibility, NpcImmersiveVisibility
+        from .services.kit_services.cms_marker_debug import CmsMarkerDebugService
         from .services.kit_services.cms_pick_collider_debug import CmsPickColliderDebugService
         from .services.kit_services.interaction_marker_service import InteractionMarkerService
         from .services.kit_services.nearest_entity_tracker import NearestEntityTracker
@@ -69,6 +70,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
 
         self._marker_service = InteractionMarkerService()
         self._cms_pick_collider_debug = CmsPickColliderDebugService()
+        self._cms_marker_debug = CmsMarkerDebugService()
         self._cms_icon_visibility = CmsIconVisibility()
         self._npc_immersive_visibility = NpcImmersiveVisibility()
 
@@ -101,9 +103,9 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
                 import omni.usd
 
                 stage = omni.usd.get_context().get_stage()
-                return usd_helpers.get_stage_meters_per_unit(stage) if stage else 0.01
+                return usd_helpers.get_stage_meters_per_unit(stage) if stage else 1.0
             except Exception:
-                return 0.01
+                return 1.0
 
         self._approach_service = ApproachService(
             get_player_pos=self._get_player_world_pos,
@@ -124,6 +126,7 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
             coin_poi_max_visible_m=50.0,
         )
         self._proximity_near_cull = ProximityNearCullService()
+        self._marker_service.set_keep_hidden(self._proximity_near_cull.is_near_hidden)
 
         self._projectables_loop = ProjectablesLoop(
             projection_service=self._projection,
@@ -164,8 +167,6 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         self._coin_cull_scene_ready: bool = False
         self._world_finalized: bool = False
         self._pick_debug_last_hidden = None
-        # NPC anchors hidden during immersive overlay (spatial sound / 360°).
-        self._immersive_hidden_npcs: list = []  # legacy; NpcImmersiveVisibility owns state
 
         try:
             register_outbound_events([
@@ -219,6 +220,10 @@ class InteractionsExtension(_ConfigHandler, _InteractionEventHandler, _UpdateHan
         if getattr(self, "_cms_pick_collider_debug", None):
             _safe("cms_pick_debug", lambda: self._cms_pick_collider_debug.set_visible(False))
         self._cms_pick_collider_debug = None
+
+        if getattr(self, "_cms_marker_debug", None):
+            _safe("cms_marker_debug", lambda: self._cms_marker_debug.set_visible(False))
+        self._cms_marker_debug = None
 
         if getattr(self, "_marker_service", None):
             _safe("markers", self._marker_service.destroy)

@@ -30,7 +30,14 @@ class _UpdateHandler:
             self._update_sub = None
             print(f"[interactions] update loop start failed: {e}")
 
-    def _on_update(self, _e=None):
+    def _on_update(self, event=None):
+        dt = 0.0
+        try:
+            payload = getattr(event, "payload", None) or {}
+            if isinstance(payload, dict):
+                dt = float(payload.get("dt", 0.0) or 0.0)
+        except Exception:
+            dt = 0.0
         reloaded_this_frame = False
         try:
             from younite.cms_extension.cms_api.runtime_manifest import (
@@ -65,13 +72,13 @@ class _UpdateHandler:
         try:
             if getattr(self, "_avatar_animation", None):
                 self._avatar_animation.bootstrap_idle_loops()
-                self._avatar_animation.tick()
+                self._avatar_animation.tick(dt)
         except Exception:
             pass
         try:
             if self._marker_service:
                 _player_pos = self._get_player_world_pos()
-                _mpu = 0.01
+                _mpu = 1.0
                 try:
                     import omni.usd
 
@@ -101,11 +108,6 @@ class _UpdateHandler:
         if prox_due:
             try:
                 self._nearest_npc.update(self._npc_registry)
-                if getattr(self, "_avatar_animation", None):
-                    self._avatar_animation.on_nearest_npc(
-                        self._nearest_npc.nearest_id,
-                        self._npc_registry,
-                    )
             except Exception:
                 pass
             try:
@@ -124,7 +126,7 @@ class _UpdateHandler:
 
                 _ctx = omni.usd.get_context()
                 _stage = _ctx.get_stage() if _ctx else None
-                _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 0.01
+                _mpu = self._usd_helpers.get_stage_meters_per_unit(_stage) if _stage else 1.0
                 _near_cull = getattr(self, "_proximity_near_cull", None)
                 if _near_cull is not None:
                     # Near hide (1.2 m) must not wait for coin distance-cull arming —

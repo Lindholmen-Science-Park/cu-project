@@ -1,8 +1,0 @@
-{
-  "_readme": "Manual fixes after auto-build. Key = stair:G-6-u0 or short G-6-u0. Actions: remove:true | pos:[x,y,z] | pos_delta:[dx,dy,dz]. Re-run build_bowl_connectivity.py OR toggle Show bowl nodes.",
-  "_examples": {
-    "stair:G-6-u0": { "remove": true, "comment": "phantom middle column" },
-    "G-6-u1": { "pos_delta": [0, 0, -50], "comment": "nudge 50cm -Z" }
-  },
-  "nodes": {}
-}

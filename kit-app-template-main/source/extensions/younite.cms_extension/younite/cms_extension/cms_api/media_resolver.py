@@ -13,7 +13,10 @@ def _is_private_object_key(value: str) -> bool:
         return False
     if raw.startswith("http://") or raw.startswith("https://"):
         return False
-    return raw.startswith("media/") or raw.startswith("caption/")
+    return (
+        raw.startswith("media/")
+        or raw.startswith("caption/")
+    )
 
 
 def _collect_object_keys(manifest: Dict[str, Any]) -> Set[str]:

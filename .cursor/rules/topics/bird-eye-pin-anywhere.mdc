@@ -17,14 +17,14 @@ status: stable
 Three sub-features that turn the bird-eye overview into an interactive map:
 
 1. **Zoom** — wheel / pinch adjusts the bird-eye camera's `focalLength` on the session layer.
-2. **Click-anywhere pinning** — a tap on the stream places a pin snapped to the nearest magnet (waypoint or named spawn) in **XZ** when within `MAX_MAGNET_SNAP_XZ_CM`; otherwise to the nearest OSM road node, and opens the POI sheet.
+2. **Click-anywhere pinning** — a tap on the stream places a pin snapped to the nearest magnet (waypoint or named spawn) in **XZ** when within `MAX_MAGNET_SNAP_XZ_M`; otherwise to the nearest OSM road node, and opens the POI sheet.
 3. **Directions** — the "Get directions" button hands the pin's world position to the **RouteComposer** (see `route-composer.mdc`), which computes a walkable polyline covering any combination of NavMesh and OSM legs. Play / Pause replay the composer's cached polyline.
 
 All three phases reuse existing infrastructure: the POI sheet, the bird-eye directions panel, the `PointClickAutoMover`, the bird-eye route projector, the `OsmGraphService` (for the outside-click snap) and the `RouteComposer` (for everything else).
 
 ## Invariants
 - Zoom mutates the bird-eye camera's `focalLength` on the session layer (not FOV) so world-to-NDC stays aligned; `snap_restore()` on leaving bird-eye.
-- Tap uses pick intent `birdEyePin` (before `pointClick`). Suppressed while `birdEyeRouteActive`. Magnet snap in **XZ** within `MAX_MAGNET_SNAP_XZ_CM` (2500 cm); else nearest OSM node for the active walking/wheelchair mode.
+- Tap uses pick intent `birdEyePin` (before `pointClick`). Suppressed while `birdEyeRouteActive`. Magnet snap in **XZ** within `MAX_MAGNET_SNAP_XZ_M` (25 m); else nearest OSM node for the active walking/wheelchair mode.
 - Web never knows NavMesh vs OSM vs cross-island — it only ships start/end world positions; `RouteComposer` does the rest.
 - Teleport is inside pins only (`isInsideNavmesh`); outside pins cannot teleport. "Get directions" always sends `birdEyeRouteRequest { endPos: worldPos }`.
 - Play always re-sends `endPos`/`endpointPath` + `useComposer: true` via `navigationStateSet` — the orchestrator is stateless about per-route endpoints.
@@ -52,9 +52,11 @@ All three phases reuse existing infrastructure: the POI sheet, the bird-eye dire
 
 ## Do not
 - Pre-commit route geometry on pin placement — the sheet is informational; Kit pushes only `set_pin_marker`.
+- Pulse-hide overview pins on tap-to-place; they stay visible under the placing overlay until cinematic framing.
 - Enable teleport for outside pins (would land in dead geometry).
 - Omit the endpoint on Play — a ground click during pause overwrites orchestrator `s.end_pos`.
 - Expect `clear_route()` to wipe the pin marker or OSM segment; do not use a bespoke Play/Pause event.
+- Ellipsize Overview pin-sheet titles into bookmark/close — wrap long magnet ids (`overflow-wrap: anywhere`) like OSM “Dropped pin at …” titles.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -71,7 +73,7 @@ BirdEyePinService._on_pick_result              (navmesh_route_extension)
        │
        ├─ magnets.nearest_magnet_with_xz_dist2() — nearest nav_waypoint_* / PlayerSpawnPoint_*
        │
-       ├─ XZ distance ≤ MAX_MAGNET_SNAP_XZ_CM
+       ├─ XZ distance ≤ MAX_MAGNET_SNAP_XZ_M
        │       → _emit_magnet_pin() → projector.set_pin_marker(pos)
        │       → dispatch 'birdEyePinSheet' (magnet pos + label + isInsideNavmesh:true)
        │
@@ -152,6 +154,8 @@ The branch is **suppressed once a route polyline is already drawn** on the bird-
 
 Between sending the pick and receiving `birdEyePinSheet` / `birdEyePinError`, the web shows **`QuickLoadingOverlay`** (`layout="fullscreen"`, blocking — not `nonBlocking`) so users get feedback while Kit raycasts + magnet / OSM snap (+ Nominatim reverse geocode on outside pins) runs, and double-taps are suppressed.
 
+Overview `mapMarker` / `userLocation` pins stay visible under that overlay. A tap must **not** `pulseBirdEyeOverviewMotion` (touch `pointerdown` used to hide them for `IDLE_MS`, then they popped back before the sheet zoom hid them again). `beginBirdEyePinPlacing` also `resetBirdEyeOverviewMotion` and `pulseBirdEyeOverviewMotion` no-ops while placing. Cinematic hide starts when `MapMarkerPoiSheet` mounts (`beginBirdEyeCinematicFraming`).
+
 | Trigger | Action |
 |---|---|
 | `dispatchStreamPickAtNdc` sends `intent: 'birdEyePin'` | `beginBirdEyePinPlacing()` (`birdEyePinPlacingStore.ts`) |
@@ -171,7 +175,7 @@ Localized label: `mapMarkers.placingPin` (EN / SV / FR / ES). Mounted in `Shared
 | Corridor waypoint | `corridor_*` / `section_entrance` nodes on `navigation_graph.json` (Node Planner) | `labels.waypoint_label()` — entrance suffix → "Entrance N", single-letter → "Section X", two-letter → "Near X / Y" |
 | Named spawn point | `/World/PlayerSpawnPoint_<Name>` (digit-suffixed are camera spawns, skipped) | `constants.SPAWN_POINT_LABELS`, else humanized suffix |
 
-`magnets.nearest_magnet_with_xz_dist2()` returns the nearest magnet by **horizontal** distance from the 3D hit (roof clicks use the same plan-view column as ground). If that squared XZ distance is ≤ `MAX_MAGNET_SNAP_XZ_CM`², the pin lands **on** the magnet; otherwise the click is treated as outside (OSM snap). Adding waypoints shrinks dead zones inside that radius without navmesh queries.
+`magnets.nearest_magnet_with_xz_dist2()` returns the nearest magnet by **horizontal** distance from the 3D hit (roof clicks use the same plan-view column as ground). If that squared XZ distance is ≤ `MAX_MAGNET_SNAP_XZ_M`², the pin lands **on** the magnet; otherwise the click is treated as outside (OSM snap). Adding waypoints shrinks dead zones inside that radius without navmesh queries.
 
 ### Outside (no nearby magnet) snap
 
@@ -197,7 +201,7 @@ No OSM route is planned at pin time — route composition is entirely deferred t
 
 ### UI branches (`MapMarkerPoiSheet`)
 
-- **Title / location** — outside geocoded pins: `mapMarkers.droppedPinAt` + location row (`mapMarkerAdHocPin.ts`). Magnets keep their waypoint/spawn title.
+- **Title / location** — outside geocoded pins: `mapMarkers.droppedPinAt` + location row (`mapMarkerAdHocPin.ts`). Magnets keep their waypoint/spawn title. Long magnet ids (`scandinavium_outside_06`) wrap onto two rows via `.cu-restroom-widget__sheet-title` (`overflow-wrap: anywhere`); ad-hoc pins also use `sheet-head--with-location` so the title block can shrink. Do not ellipsize into the bookmark / close controls.
 - **Bookmark** — ad-hoc pins expose save with `worldPos` override (no FP `playerPose` required); editable name defaults to the street; `locationName` keeps the street (or Scandinavium for magnets).
 - **Teleport** — enabled for inside pins (dispatches `pinTeleport` with world coords) or regular POIs (existing `teleportToSpawnpoint`). Outside pins cannot teleport.
 - **Get directions** — enabled for any pin with a `worldPos`. Always dispatches `birdEyeRouteRequest { endPos: worldPos }`; the RouteComposer figures out the rest.
@@ -273,10 +277,10 @@ Preview, commit, Play/Pause, projector channels — **`bird-eye-pin-anywhere-dir
 
 | File | Constant | Value | Purpose |
 |---|---|---|---|
-| `bird_eye_pin_service/constants.py` | `MAX_MAGNET_SNAP_XZ_CM` | 2500.0 | Max horizontal distance from click to nearest waypoint/spawn for in-arena pin (25 m) |
+| `bird_eye_pin_service/constants.py` | `MAX_MAGNET_SNAP_XZ_M` | 25.0 | Max horizontal distance from click to nearest waypoint/spawn for in-arena pin |
 | `birdEyePinPlacingStore.ts` | `SAFETY_TIMEOUT_MS` | 15000 | Auto-dismiss placement loader if Kit never responds |
 | `route_composer/composer.py` | `NAVMESH_TOLERANCE_CM` | 50.0 | Mirror for the composer's "is this position on a NavMesh?" check |
-| `route_composer/composer.py` | `OSM_SEGMENT_SPEED` | `1500 / 140` (~10.71) | Per-segment speed boost so OSM crossings stay at ~15 m/s |
+| `route_composer/types.py` | `OSM_SEGMENT_SPEED` | `7.5 / 1.4` (~5.36) | Street pace (~7.5 m/s), also used for the NavMesh approach and bridge on hybrid routes |
 | `route_composer/composer.py` | `NAVMESH_SEGMENT_SPEED` | 1.0 | Base speed multiplier for NavMesh segments |
 | `route_composer/composer.py` | `DEFAULT_WALK_SPEED_M_PER_S` | 1.3 | Baseline walking speed used for the ETA estimate |
 | `route_composer/composer.py` | `DEFAULT_ISLAND` | `"scandinavium"` | Legacy fallback when an entrance waypoint has no island prefix |
@@ -286,7 +290,7 @@ Preview, commit, Play/Pause, projector channels — **`bird-eye-pin-anywhere-dir
 
 ## Known limitations / future work
 
-- **Magnet radius vs city clicks** — a large `MAX_MAGNET_SNAP_XZ_CM` keeps roof/centre picks on arena magnets; a click on nearby streets inside that radius still snaps to an arena waypoint. Tighten the constant or add a second rule (e.g. prim/bounds) if that becomes common.
+- **Magnet radius vs city clicks** — a large `MAX_MAGNET_SNAP_XZ_M` keeps roof/centre picks on arena magnets; a click on nearby streets inside that radius still snaps to an arena waypoint. Tighten the constant or add a second rule (e.g. prim/bounds) if that becomes common.
 - **Pause / resume positioning** — re-feeding the polyline from index 0 teleports the route cursor back to the start; the player walks back before resuming forward. Revisit with polyline trimming if it becomes annoying.
 - **Arrival celebration for outside pins** — fires the generic POI celebration via `on_auto_move_complete`. A "you arrived at your pin" variant would be nicer.
 - **Entrance spawn points** — Kit falls back to `PlayerSpawnPoint_Foyer` + teleport to the entrance when no specific start spawn is authored. If entrance-adjacent spawn points are added later, the panel could pass them as `startSpawnPoint` directly to skip the teleport.
@@ -301,7 +305,7 @@ Preview, commit, Play/Pause, projector channels — **`bird-eye-pin-anywhere-dir
 - Bird-eye map controls (drag-pan, panel tilt, icon swap): `.cursor/rules/topics/bird-eye-map-controls.mdc`
 - Bird-eye route overlay (NavMesh projection, RDP, directions panel): `.cursor/rules/topics/bird-eye-route.mdc`
 - OSM city navigation (graph, Dijkstra, offset convention): `.cursor/rules/topics/osm-navigation.mdc`
-- Waypoint routing (corridor graph, `plan_route`): `.cursor/rules/topics/waypoint-routing.mdc`
+- Corridor graph (`plan_nodemap_route`): `.cursor/rules/topics/navigation-graph.mdc` (`waypoint-routing.mdc` is retired)
 - Dual-mode NavMesh (walking / wheelchair cache): `.cursor/rules/topics/navmesh-dual-mode.mdc`
 - POI / spawn-point teleport: `.cursor/rules/topics/camera-teleport.mdc`
 - Map markers (bird-eye marker overlay, projectable style): `.cursor/rules/topics/map-markers.mdc`

@@ -1,31 +1,34 @@
 ---
-description: Stadium LOD — full/light variant switch, Unload/frame-gap/Load, PointInstancer ghost issue.
+description: Stadium LOD — live Collect payload has no lod variant; extension skips the switch. Old full/light path only if the variant set exists.
 status: stable
 ---
 
 # Stadium LOD Management
 
-The stadium (Skandinavium) has two LOD levels managed via a USD variant set. A lighter version with deactivated interiors is used for bird's-eye view; the full-detail version is used for first-person view.
+The live stadium payload (`scandinavium_asset.usda`, Collect `/root`) has **no** `lod` variant set. `lod_management_extension` still listens for bird-eye vs first-person, then skips the switch and keeps the authored model. The old full/light Unload → frame-gap → Load path runs only if that variant set is on `/World/Skandinavium` again.
 
 ## Invariants
-- Switch `lod` variant **full** (FP) / **light** (bird-eye) via Unload → frame gap → Load. Use payload orchestrator — never `prim.Load()` / `Unload()` at the call site.
+- Live Collect payload has **no** `lod` variants — the extension logs and keeps the authored model. If the old `lod` set (`full` / `light`) is present, switch it via Unload → frame gap → Load through the payload orchestrator — never `prim.Load()` / `Unload()` at the call site.
 - PointInstancer seats/crowd can ghost if Hydra keeps cached instances — see `hydra-rendering.mdc` / `seated-crowd.mdc`.
-- Entry: `scandinavium_asset.usda` variantSet `"lod"`.
+- Live `main_scene` payloads **`scandinavium_asset.usda`** (Collect `/root`; no seats, no `lod` variant). Seats are `sublayers/seats_layer.usda` (`seat-data-pipeline.mdc`). Do not keep a separate `scandinavium_asset_lod.usda`.
 
 ## Key files
-- `scandinavium_asset.usda`, `younite.lod_management_extension/`, `view_transition_readiness.py`
+- `scandinavium_asset.usda` (live), `seats_layer.usda`, `younite.lod_management_extension/`, `view_transition_readiness.py`
 
 ## Do not
 - Call USD Load/Unload directly, or skip the frame gap (Hydra ghosts).
+- Put `seats_instanced` back on a cm-era overrides layer. `scandinavium_project_overrides.usda` was removed from the repo.
 
 ## Appendix — skip unless debugging this subsystem
 
 ## USD file structure
 
-`scandinavium_asset.usda` is the entry point, composing the base model with project overrides and exposing a `"lod"` variant set:
+The old stadium used a `lod` variant set on a Git wrapper (`nucleus/skandinavium/Skandinavium.usda` + `scandinavium_project_overrides.usda`). That wrapper is removed. Live payload is Collect `scandinavium_asset.usda` with no variant set.
+
+Historical layout:
 
 ```
-scandinavium_asset.usda
+(removed lod wrapper)
 ├── references:
 │   ├── scandinavium_project_overrides.usda  (transform overrides, seats_instanced def)
 │   └── Skandinavium.usda                    (base stadium model)
@@ -34,18 +37,19 @@ scandinavium_asset.usda
 │   └── "light" → prepend references = scandinavium_lod_light_overrides.usda
 ```
 
-- **`Skandinavium.usda`** — the base stadium model (~85K lines). Contains no seats.
-- **`scandinavium_project_overrides.usda`** — project-specific transform overrides and the `seats_instanced` prim (PointInstancer payload from `../Seats/seats_instanced.usda`).
-- **`scandinavium_lod_light_overrides.usda`** — ~9800 lines of `over` blocks with `active = false` on interior prims, corridor geometry, arena bleachers, and `seats_instanced`.
+- **`Skandinavium.usda`** — old Git stadium (~85K lines). Not the live payload. Contains no seats.
+- **`scandinavium_project_overrides.usda`** — removed from the repo (obsolete cm-era overs). Do not restore it to remount seats.
+- **`scandinavium_lod_light_overrides.usda`** — old `SC_*` / `seats_instanced` `active = false` overs. WIP prim names do not match; bird-eye light LOD does not deactivate `seats_layer` until a new over is authored.
 
 ### Scene integration
 
-`main_scene.usda` loads `scandinavium_asset.usda` (which defaults to the `light` variant):
+`main_scene.usda` payloads the live stadium (scale 0.01; mesh is already Y-up). Lights are `/World/Skandinavium/Scandinavium_lighting` inside that payload. Seats are a sibling child via the metres sublayer:
 ```usda
 def "Skandinavium" (
     prepend payload = @../Assets/Skandinavium/scandinavium_asset.usda@
 ) { ... }
 ```
+`sublayers/seats_layer.usda` defs `/World/Skandinavium/seats_instanced`.
 
 All sublayer overrides (colliders, navigation, deactivation, materials) use `over "Skandinavium"` and compose correctly because the prim path is unchanged regardless of which variant is active.
 
@@ -104,7 +108,7 @@ When switching from `full` to `light` LOD, PointInstancer geometry (e.g. instanc
 
 The extension listens to `younite.camera.viewTypeChanged` and maps `birdEye` → light, `firstPerson` → full. On stage `OPENED` (and if a stage is already loaded), it polls until `/World/Skandinavium` exists then syncs from carb `/younite/camera/viewType`.
 
-The default startup view type is configured via `/younite/camera/defaultViewType` in the `.kit` app config. If starting in first-person, `scandinavium_asset.usda` should default to the `"full"` variant so no LOD switch is needed during the loading phase.
+The default startup view type is configured via `/younite/camera/defaultViewType` in the `.kit` app config. Live Collect payload has no `lod` variant; bird-eye light LOD does not deactivate `seats_layer` until a new over is authored.
 
 ## Editing the light LOD overrides
 
@@ -114,11 +118,10 @@ To change what is hidden in the light variant, edit `scandinavium_lod_light_over
 
 | File | Role |
 |------|------|
-| `Assets/Skandinavium/scandinavium_asset.usda` | Variant-set entry point (`"lod"` → `"full"` / `"light"`) |
-| `Assets/Skandinavium/scandinavium_lod_light_overrides.usda` | Light LOD deactivations (`active = false`) |
-| `Assets/Skandinavium/scandinavium_project_overrides.usda` | Project overrides + seats_instanced definition |
-| `Assets/Skandinavium/Skandinavium.usda` | Base stadium model (no seats) |
-| `scenes/main_scene.usda` | Loads `scandinavium_asset.usda` via payload |
+| `Assets/Skandinavium/scandinavium_asset.usda` | Live stadium payload (`nucleus/Scandinavium/Scandinavium/scandinavium.usd` `/root`; no seats) |
+| `scenes/sublayers/seats_layer.usda` | Live `seats_instanced` mount — `seat-data-pipeline.mdc` |
+| `Assets/Skandinavium/scandinavium_lod_light_overrides.usda` | Old light LOD deactivations (`SC_*` names; does not hit WIP / `seats_layer`) |
+| `scenes/main_scene.usda` | Payloads live stadium; lists `seats_layer` |
 | `extensions/younite.lod_management_extension/` | Runtime variant switching extension |
 | `view_transition_readiness.py` | Polls `/younite/stadium/currentLod` for transition orchestration |
 ## Related

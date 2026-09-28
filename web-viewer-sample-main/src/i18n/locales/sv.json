@@ -5,7 +5,9 @@
     "mainLandmark": "Huvudvy"
   },
   "stream": {
-    "positionAdjustActive": "Justera position — svep upp eller ner"
+    "positionAdjustActive": "Justera position — svep upp eller ner",
+    "osmBridgeActive": "Kopplar till OSM-vägar",
+    "osmPathActive": "Rör sig längs OSM-väg"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatarer",
@@ -211,6 +213,9 @@
     "findSeat": "Hitta min plats",
     "findToilet": "Hitta närmaste toalett",
     "findQuietArea": "Hitta närmaste lugna zon",
+    "cardFindSeat": "Hitta plats",
+    "cardToilets": "Toaletter",
+    "cardQuietArea": "Lugn zon",
     "quietFinding": "Söker närmaste lugna zoner…",
     "quietEmpty": "Inga lugna zoner hittades.",
     "quietDismissSheet": "Tillbaka till listan",
@@ -325,6 +330,10 @@
     "spectatorMode": "Åskådarläge",
     "readyToJoin": "Redo att gå med i sessionen",
     "joinSession": "Gå med i session",
+    "userAlreadyAssignedBadge": "Ström upptagen",
+    "userAlreadyAssigned": "En användare är redan tilldelad denna ström",
+    "userAlreadyAssignedHint": "Stäng den andra webbläsarfliken eller vänta tills sessionen avslutas, och försök sedan igen.",
+    "userAlreadyAssignedRetry": "Försök igen",
     "viewOnlyDescription": "Du kommer att anslutas som en åskådare utan kontroll",
     "switchingFirstPerson": "Byter till förstapersonvy…",
     "changingEvent": "Byter evenemang…",
@@ -361,6 +370,7 @@
     "waitingForStream": "Väntar på att strömmen ska starta",
     "waitingForStreamBegin": "Väntar på att strömmen ska börja",
     "loadingAsset": "Laddar tillgång...",
+    "loadingMedia": "Laddar media...",
     "assetLoaded": "Tillgång laddad",
     "changingSeason": "Byter årstid…",
     "changingWeather": "Byter väder…",
@@ -484,12 +494,6 @@
       "quickAction_navigate_help": "Hur navigerar jag",
       "quickAction_horseshow_info": "Berätta om Gothenburg Horse Show"
     },
-    "avatar_oliv": {
-      "greeting": "Hej! Kul att se dig här."
-    },
-    "avatar_vera": {
-      "greeting": "Hej! Kul att se dig här."
-    },
     "icon_ipad": {
       "bubbleLine1": "Titta på videoboken:"
     },
@@ -575,6 +579,22 @@
     "languageSwitchDone": "Nu kan vi prata svenska.",
     "languageSwitchYes": "Ja",
     "languageSwitchNo": "Nej",
+    "setVolume": "Sätt volymen till {{value}}",
+    "volumeIs": "Volymen är {{value}}",
+    "setTextSize": "Sätt textstorleken till {{value}} %",
+    "textSizeIs": "Textstorleken är {{value}} %",
+    "setCameraHeight": "Sätt kamerahöjden till {{value}} m",
+    "cameraHeightIs": "Kamerahöjden är {{value}} m",
+    "setTimeOfDay": "Sätt tiden till {{value}}",
+    "timeOfDayIs": "Tiden är {{value}}",
+    "showPeople": "Visa personer",
+    "hidePeople": "Dölj personer",
+    "peopleShown": "Personer visas",
+    "peopleHidden": "Personer är dolda",
+    "setLanguage": "Sätt språket till {{value}}",
+    "languageIs": "Språket är {{value}}",
+    "setEvent": "Sätt evenemanget till {{value}}",
+    "eventIs": "Evenemanget är {{value}}",
     "typing": "{{name}} skriver",
     "messageFrom": "{{name}} sa: {{text}}"
   },

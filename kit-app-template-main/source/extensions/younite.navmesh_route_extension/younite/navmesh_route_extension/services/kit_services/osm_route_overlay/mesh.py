@@ -8,14 +8,14 @@ from typing import Any, List, Set, Tuple
 from .constants import (
     OVERLAY_COLOR,
     OVERLAY_EMISSIVE_GAIN,
-    OVERLAY_HOVER_CM,
+    OVERLAY_HOVER_M,
     OVERLAY_MATERIAL_PATH,
     OVERLAY_MESH_PATH,
     OVERLAY_OPACITY,
     OVERLAY_ROOT,
     OVERLAY_ROUGHNESS,
     OVERLAY_SHADER_PATH,
-    OVERLAY_WIDTH_CM,
+    OVERLAY_WIDTH_M,
     VISUAL_EDGE_CLASSES,
 )
 from .parse_edge import parse_osm_edge
@@ -50,7 +50,7 @@ def build_mesh_data(
     """Vertices + face arrays for one horizontal quad per visible edge."""
     nodes = getattr(graph, "_nodes", {}) or {}
     adj = getattr(graph, "_adj", {}) or {}
-    half_w = OVERLAY_WIDTH_CM * 0.5
+    half_w = OVERLAY_WIDTH_M * 0.5
 
     seen: Set[Tuple[str, str]] = set()
     verts: List[Tuple[float, float, float]] = []
@@ -77,10 +77,10 @@ def build_mesh_data(
                 continue
 
             ax = float(ac[0]) + ox
-            ay = float(ac[1]) + OVERLAY_HOVER_CM
+            ay = float(ac[1]) + OVERLAY_HOVER_M
             az = float(ac[2]) + oz
             bx = float(bc[0]) + ox
-            by = float(bc[1]) + OVERLAY_HOVER_CM
+            by = float(bc[1]) + OVERLAY_HOVER_M
             bz = float(bc[2]) + oz
 
             dx = bx - ax

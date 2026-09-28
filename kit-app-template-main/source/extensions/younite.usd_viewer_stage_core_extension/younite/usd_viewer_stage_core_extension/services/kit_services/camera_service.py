@@ -6,7 +6,7 @@ from ..core_services.world_conventions import (
     PLAYER_FIRST_PERSON_CAMERA_NAME,
     player_camera_path,
 )
-from ..core_services.camera_height import read_first_person_camera_height_cm
+from ..core_services.camera_height import read_first_person_camera_height_m
 from ..core_services.usd_xform_helpers import (
     read_authored_world_transform,
     read_placement_world_transform,
@@ -331,7 +331,7 @@ class CameraService:
             # Authored placement Y is the listen / record spot (icon float height).
             # Teleport player origin so the first-person camera lands there — not
             # feet-at-anchor plus eye height on top (which felt ~3 m too high).
-            ty = float(ty) - read_first_person_camera_height_cm()
+            ty = float(ty) - read_first_person_camera_height_m()
             tx, ty, tz = float(tx), float(ty), float(tz)
 
             # Capture before teleporting. Don't overwrite — a second

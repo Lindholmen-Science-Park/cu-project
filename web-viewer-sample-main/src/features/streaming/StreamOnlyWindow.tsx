@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: LicenseRef-NvidiaProprietary
  */
-import React, { useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useCallback, useState } from 'react';
 import type { AppMode } from '../../context/AppModeContext';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +15,7 @@ import PlacementButtons from './components/PlacementButtons';
 import SkipToMainLink from './components/SkipToMainLink';
 
 import { aiLanguageFor } from '../../services/aiLanguage';
+import { parseAiChatActions } from '../../services/aiChatActions';
 import {
     i18nCodeForAiLang,
     parseLanguageSwitchPayload,
@@ -51,14 +52,21 @@ import GlobeViewOverlay from './overlays/globeView/GlobeViewOverlay';
 import { peekGeoFromUrl, stripGeoQueryParamsFromWindowUrl, parseExploreGeoBridgePayload } from './geoTeleport';
 import { applyWorldFromBundle } from '../../services/settingsBundle';
 import {
-    readStoredCameraHeightCm,
+    readStoredCameraHeightM,
 } from '../../services/userPrefs/userPrefsStorage';
 import {
     markCameraHeightWorldSyncApplied,
     resetCameraHeightWorldSyncDeferral,
 } from '../../services/userPrefs/cameraHeightWorldSync';
 import SpectatorJoinGate from './components/SpectatorJoinGate';
+import ViewerSlotOccupiedGate from './components/ViewerSlotOccupiedGate';
 import VisualViewportCssVars from './components/VisualViewportCssVars';
+import {
+    claimViewerSlot,
+    releaseViewerSlot,
+    startViewerSlotHeartbeat,
+    stopViewerSlotHeartbeat,
+} from './viewerSlotLease';
 import './StreamOnlyWindow.css';
 /**
  * Outer shell: spectator join gate + provider stack entry.
@@ -73,8 +81,70 @@ const StreamOnlyWindow: React.FC<AppProps> = (props) => {
 };
 
 const StreamOnlyWindowBody: React.FC<{ appProps: AppProps }> = ({ appProps }) => {
+    const { t } = useTranslation();
     const isViewer = appProps.isViewer ?? false;
     const { viewerJoined, setViewerJoined } = useStreamShell();
+    const [viewerSlot, setViewerSlot] = useState<'checking' | 'ok' | 'blocked'>('checking');
+    const [slotAttempt, setSlotAttempt] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        (async () => {
+            const result = await claimViewerSlot();
+            if (cancelled) {
+                if (result === 'held') {
+                    void releaseViewerSlot();
+                }
+                return;
+            }
+            if (result === 'occupied') {
+                setViewerSlot('blocked');
+                return;
+            }
+            // 'held' or 'unavailable' (no supervisor API — local/dev) → proceed
+            if (result === 'held') {
+                startViewerSlotHeartbeat();
+            }
+            setViewerSlot('ok');
+        })();
+
+        return () => {
+            cancelled = true;
+            stopViewerSlotHeartbeat();
+            void releaseViewerSlot();
+        };
+    }, [slotAttempt]);
+
+    if (viewerSlot === 'checking') {
+        return (
+            <>
+                <VisualViewportCssVars />
+                <div
+                    className="spectator-join-gate"
+                    role="status"
+                    aria-live="polite"
+                    aria-busy="true"
+                >
+                    <div className="spectator-join-gate__title">{t('streaming.connecting')}</div>
+                </div>
+            </>
+        );
+    }
+
+    if (viewerSlot === 'blocked') {
+        return (
+            <>
+                <VisualViewportCssVars />
+                <ViewerSlotOccupiedGate
+                    onRetry={() => {
+                        setViewerSlot('checking');
+                        setSlotAttempt((n) => n + 1);
+                    }}
+                />
+            </>
+        );
+    }
 
     if (isViewer && !viewerJoined) {
         return (
@@ -238,7 +308,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         if (stream.sceneLoading || appProps.isViewer) return;
         if (appUI.pendingWorldAfterImport) return;
 
-        const stored = readStoredCameraHeightCm();
+        const stored = readStoredCameraHeightM();
         env.handleCameraHeightChange(stored);
         markCameraHeightWorldSyncApplied();
     }, [
@@ -279,9 +349,9 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         return () => window.removeEventListener('message', onWindowMessage);
     }, []);
 
-    // Video focus for WASD mode
+    // Video focus for WASD / fly mode (Kit carb.input only sees keys while #remote-video is focused)
     useEffect(() => {
-        if (!stream.streamReady || ctrl.controlMode !== 'wasd') return;
+        if (!stream.streamReady || (ctrl.controlMode !== 'wasd' && !nav.playerFlyMode)) return;
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
         video.tabIndex = 0;
@@ -293,7 +363,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         };
         video.addEventListener('blur', refocus);
         return () => video.removeEventListener('blur', refocus);
-    }, [stream.streamReady, ctrl.controlMode]);
+    }, [stream.streamReady, ctrl.controlMode, nav.playerFlyMode]);
 
     // Kit → React event handler bridge
     const events = useCustomEventHandler({
@@ -333,6 +403,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setCesiumIonTokenAvailable: ctrl.setCesiumIonTokenAvailable,
         setActiveFixedCamera: env.setActiveFixedCamera,
         setPlacedCameras: env.setPlacedCameras,
+        setPlacedCameraPosition: env.setPlacedCameraPosition,
         setUiInteractionBoxes: ctrl.setUiInteractionBoxes,
         setInteractionPointDefs: nav.setInteractionPointDefs,
         setPeopleAgentsActive: ctrl.setPeopleAgentsActive,
@@ -440,8 +511,10 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         setSelectedCmsEventId: ctrl.setSelectedCmsEventId,
         setAccessibilityDiffVisible: nav.setAccessibilityDiffVisible,
         setNavmeshDebugOverlayVisible: nav.setNavmeshDebugOverlayVisible,
+        setColliderDebugOverlayVisible: nav.setColliderDebugOverlayVisible,
+        setPlayerFlyMode: nav.setPlayerFlyMode,
         setNavmeshEdgeGuardianVisible: nav.setNavmeshEdgeGuardianVisible,
-        setBowlConnectivityOverlayVisible: nav.setBowlConnectivityOverlayVisible,
+        setArenaRingsOverlayVisible: nav.setArenaRingsOverlayVisible,
         setNavigationGraphOverlayVisible: nav.setNavigationGraphOverlayVisible,
         applyNodePlannerState: nav.applyPlannerStateFromKit,
     });
@@ -472,6 +545,22 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
                 chat.setAvatarAgentTyping(false);
             } else if (evt.event_type === 'ai.agent.response') {
                 chat.setAvatarAgentTyping(false);
+                if (p.actions != null) {
+                    const text = String(p.text ?? '');
+                    const lang = String(
+                        p.language ?? p.responseLanguage ?? p.response_language ?? aiLanguageFor(i18n.language),
+                    );
+                    const chatActions = parseAiChatActions(p.actions);
+                    if (text || chatActions.length > 0) {
+                        chat.conversation.addMessage(avatarId, {
+                            role: 'assistant',
+                            text,
+                            lang,
+                            chatActions,
+                        });
+                    }
+                    return;
+                }
                 const proposedAction = p.proposedAction ?? p.proposed_action;
                 if (proposedAction === 'switch_language') {
                     const text = String(p.text ?? '');

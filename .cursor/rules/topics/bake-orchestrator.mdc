@@ -11,16 +11,22 @@ Centralises the rebake lifecycle so every bake automatically includes all curren
 - Register a `NavMeshAreaProvider`; call `orchestrator.request_rebake()` (in-process) or `navmesh_route_bridge.schedule_navmesh_rebake_if_idle()` from sibling extensions. Do not dispatch ad-hoc rebake events from features.
 - Baker reads `customLayerData.navmeshSettings.areas` **once at stage load** — new area names must already be in `main_scene.usda`.
 - Dual-mode fan-out: orchestrator bakes both caches (`navmesh-dual-mode.mdc`).
+- Kit carb Recast **length** keys are **centimetres**; USD `navmeshSettings` and Python presets stay **metres**. `apply_agent_settings()` writes ×100 into carb. Slope stays degrees. Writing metres into carb (e.g. step `0.05`) is treated as 0.05 cm and GPU-OOMs a metre stage.
+- Kit GPU Recast gathers every **unexcluded** mesh Hydra will display; Include volume does not clip the 8 km city tree. Each rebake runs `include_clip_excludes` (session-layer `NavMeshExcludeAPI` on city tiles whose XZ AABB misses `/World/NavMeshVolume`). Do not edit `nucleus/` for this.
+- Bleacher walk-proxies (`/World/Skandinavium/Bleacher_NavProxy01|02`, `purpose=proxy` on `navigation_layer.usda`) are the bowl bake geometry (`Bleacher_rebuilt_*` are excluded). Streaming GPU Recast takes the viewer Hydra list, which omits `proxy` unless `displayPurpose/proxy` is on. Each rebake enables that flag for the gather then restores it (`proxy_purpose.py`) so the proxies stay undrawn in the CU stream. CPU Recast (`useGpu=false`) does **not** include those proxies and gathers extra USD (967k overlay tris) — do not switch streaming off GPU to “match Composer.”
 - When the CMS API is on, the **initial** dual bake waits for CMS session placements (`cms_rich_media_bake.py` / `cms-content-pipeline.mdc`). **Event-change heal rebake** is **CMS-only**: rebake when the **previous or new** event had any row with an event-rebake opt-in; neither side having opt-in rows → no heal rebake (`sync_cms_event_heal_rebake` / `cms_bake_policy.py`). Incidents rebake **immediately** on place/remove via `schedule_navmesh_rebake_if_idle()`, not via this gate.
 
 ## Key files
-- `navmesh_bake_orchestrator/` (`orchestrator.py`, `heal_rebake_registry.py`, `contributor_ids.py`, `providers.py`, `constants.py`), `navmesh_heal_sync.py`, `extension_lifecycle.py`, `navmesh_route_bridge.py`
+- `navmesh_bake_orchestrator/` (`orchestrator.py`, `include_clip_excludes.py`, `proxy_purpose.py`, `heal_rebake_registry.py`, `contributor_ids.py`, `providers.py`, `constants.py`), `navmesh_bake_utils.py`, `navmesh_heal_sync.py`, `extension_lifecycle.py`, `navmesh_route_bridge.py`
 - `interactions_extension/.../cms_bake_policy.py` — contributor sync + ``apply_cms_manifest_navmesh_sync()``
 - `younite.cms_extension/cms_row_navmesh.py` — CMS row event-rebake flag keys
 - `main_scene.usda` `customLayerData.navmeshSettings.areas`
+- `sublayers/navigation_layer.usda` — `Bleacher_NavProxy*` `purpose=proxy`; `Bleacher_rebuilt_*` and hand-authored stadium `NavMeshExcludeAPI`. Do not save Composer `/Render/OmniverseKit/HydraTextures` onto this layer.
 
 ## Do not
 - Rebake from incidents/cameras/sound areas via ad-hoc events, or add area names only on the session layer.
+- Write metre agent lengths into carb, or coarsen wheelchair `agentMaxStepHeight` to hide a gather/units bug.
+- Set streaming `navMesh.useGpu = false`, or change bleacher proxies to `purpose=default` so they draw in the CU stream.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -54,7 +60,7 @@ When adding new cameras or sound locations, add their area entries to `main_scen
 
 The orchestrator manages NavMesh agent parameters for different navigation modes. `main_scene.usda` → `customLayerData.navmeshSettings` is the **single source of truth** for walking mode defaults.
 
-**Walking mode**: `read_scene_agent_defaults()` reads 7 agent keys from the USD scene on first bake: `agentMaxFloorSlope`, `agentMaxRadius`, `agentMaxStepHeight`, `agentMinHeight`, `agentMinIslandRadius`, `agentMinRadius`, `agentSamplingDistance`. These are cached in `_scene_agent_defaults`.
+**Walking mode**: `read_scene_agent_defaults()` reads 7 agent keys from the USD scene on first bake: `agentMaxFloorSlope`, `agentMaxRadius`, `agentMaxStepHeight`, `agentMinHeight`, `agentMinIslandRadius`, `agentMinRadius`, `agentSamplingDistance`. These are cached in `_scene_agent_defaults`. Values are **metres**; `apply_agent_settings()` converts length keys to carb centimetres.
 
 **Wheelchair mode**: `WHEELCHAIR_AGENT_SETTINGS` in `navmesh_bake_orchestrator/constants.py` is an explicit dict with all 7 agent parameters. It **never inherits** from the scene defaults — the two modes evolve independently. To change wheelchair NavMesh parameters, edit that constant.
 
@@ -69,10 +75,12 @@ The orchestrator manages NavMesh agent parameters for different navigation modes
 All handled by the orchestrator, serialised with `asyncio.Lock`:
 
 1. `ensure_areas_registered()` — merge base config + provider area definitions into `customLayerData`; on first call, also reads scene agent defaults
-2. For each active provider → `prepare_for_bake()` (ensure area prims visible on nav layer)
-3. Trigger the actual bake via the injected callback. In Goteverse this is `_orchestrator_dual_bake`, which bakes wheelchair then walking and updates `NavMeshModeCache`.
-4. For each active provider → `after_bake()` (e.g. hide debug visuals)
-5. Recalculate all active routes
+2. `apply_include_clip_excludes()` — session-exclude city tiles outside the Include volume
+3. `ensure_full_lod_for_bake()` then `enable_proxy_purpose_for_bake()` — full stadium LOD if bird-eye/light; Hydra `displayPurpose/proxy` on so GPU Recast gathers bleacher proxies
+4. For each active provider → `prepare_for_bake()` (ensure area prims visible on nav layer)
+5. Trigger the actual bake via the injected callback. In Goteverse this is `_orchestrator_dual_bake`, which bakes wheelchair then walking and updates `NavMeshModeCache`.
+6. For each active provider → `after_bake()` (e.g. hide debug visuals)
+7. Recalculate all active routes; restore proxy purpose and previous LOD
 
 ## Registered providers
 

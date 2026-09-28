@@ -11,14 +11,25 @@ Clickable map markers projected onto spawn point positions in the bird's eye vie
 - Bird-eye only (`hiddenStyles` includes `mapMarker` when not `bird_eye`). Click → `teleportToSpawnpoint` → `CameraService.switch_camera_view` (`camera-teleport.mdc`).
 - Every bird-eye entry must `navigationStateSet { autoMove: false, … }` via `handleCameraChange` or projectables freeze (`_auto_move_active`).
 - First `scene.loaded` may send `autoMove: true`; reconnect in bird-eye must not re-arm it (`resolution-streaming.mdc`). Not the CU venue schematic (`venue-map.mdc`).
+- CMS `kind: avatar` rows get a `pinOnly` Overview pin at merge (`map_marker_<avatarId>`). Saga/Oliv/Vera keep those stable ids. Do not add a new engine.json pin per character.
+- Overlay `mapMarker` payloads copy `it.world` into `worldPos` so sheet open can pan-focus the pin (Entrance, avatars, foyer) before tilt (`bird-eye-map-controls-tilt-yaw.mdc`).
+- Cluster badge tap eases zoom **and** pans the cluster to stream-content center (`animateBirdEyeZoomTo` + `touchLookDelta` steps, 1.2 s). Instant `birdEyePanFocusWorld` only for `prefers-reduced-motion`. Pinch / wheel cancel the drive. Pins stay on Kit-projected screen coords.
 
 ## Key files
 - `InteractionBoxesOverlay.tsx`, `interactions/engine.json` (`style: mapMarker`)
+- `config_loader/merge.py` (`_sync_cms_avatar_map_markers`), `cms_npc_registry.py`
+- `mapMarkers/clusterAvatarMapPins.ts`, `birdEyeMapGestures.ts` (`animateBirdEyeZoomTo`, `BIRD_EYE_CLUSTER_ZOOM_ANIM_MS` 1200)
+- `birdEyeOverviewMotionStore.ts` (`hideBirdEyePinsForCameraAnim`, `holdBirdEyeCinematicFraming`)
+- `bird_eye_zoom_service.py` — Kit `{ animate: true }` interpolator exists but cluster tap does **not** use it (live Kit often stays on the startup observer and snaps)
 - `player_spawnpoints_layer.usda`, `kitMarkersRegistry.ts`
 
 ## Do not
 - Send `autoMove: true` on every `scene.loaded` after a resize reconnect.
 - Duplicate spawn teleport beside `switch_camera_view`.
+- Offset clustered avatar pins in screen space (spider-out). Zoom so real projections separate; a picker list is the fallback if they stay colocated at max zoom.
+- Instant `birdEyePanFocusWorld` on cluster tap except `prefers-reduced-motion`. Default path is eased `touchLookDelta` with the zoom steps.
+- Cancel `animateBirdEyeZoomTo` (or `syncBirdEyeZoomLevel(MIN)`) on gesture re-attach — pin updates rebind. Cancel only on pinch / wheel / leaving bird-eye.
+- Declare `handleAvatarClusterActivate` above the `contentRect` `useState` (TDZ / “Cannot access before initialization”).
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -59,11 +70,11 @@ Example (stadium entrance pin — SVG icon from CU Figma exports):
   "label": "Entrance",
   "interactionType": "area",
   "category": "mapMarker",
-  "scene": ["main_scene", "main_scene_light"],
+  "scene": "main_scene",
   "position": {
     "type": "xform",
     "primName": "PlayerSpawnPoint_Entrance",
-    "positionOffset": [0, 300, 0]
+    "positionOffset": [0, 3.00, 0]
   },
   "trigger": { "type": "proximity", "activation": "always" },
   "behaviors": [
@@ -91,12 +102,12 @@ Key fields:
 - `"title"` — English fallback string (also used if the i18n key is missing).
 - `"titleI18nKey"` (optional) — i18next key for the visible label (e.g. `interactions.map_marker_stadium_entrance.title`, or reuse `search.findSeat` for the arena pin). Translations live in `web-viewer-sample-main/src/i18n/locales/*.json`. If omitted, legacy `title_sv` / `title_fr` / … from Kit are still supported by `resolveLocalized`.
 - `"icon"` — basename of an SVG in `web-viewer-sample-main/src/icons/figma/` (e.g. `Entrance.svg`, `arena.svg`, `Find seat.svg`, `Pin_scandinavium.svg`). Registered in `kitMarkersRegistry.ts` (`import.meta.glob('./figma/*.svg')`) and keyed by filename for `InteractionBoxesOverlay.tsx`.
-- `"spawnPoint"` — spawn point prim **leaf name** (e.g. `PlayerSpawnPoint_Foyer`) passed to `teleportToSpawnpoint` / bird-eye routing; Kit resolves nested paths such as `/World/Saga/PlayerSpawnPoint_Saga` when the spawn is not a direct child of `/World`.
+- `"spawnPoint"` — spawn point prim **leaf name** (e.g. `PlayerSpawnPoint_Foyer`) passed to `teleportToSpawnpoint` / bird-eye routing. Kit resolves `/World/<name>` then one-level `/World/<avatar>/<name>` (e.g. `PlayerSpawnPoint_Saga`); do not PrimRange the city for a nested leaf.
 - `"routingPrimPath"` (optional) — full USD path used as the map-marker sheet / **Get directions** destination (`primPath` on the web). Use when `position` anchors the pin on one prim (e.g. avatar `/World/Saga`) but walking routes should end at another (e.g. `.../PlayerSpawnPoint_Saga`). If omitted, `primPath` defaults to the projectable `path` from Kit (same as the position prim).
 
-**Avatar NPC pins** (Saga, Oliv): `map_marker_saga` / `map_marker_oliv` in `engine.json` use `"markerVariant": "pinOnly"`, `"icon": "Pin_scandinavium.svg"`, `position` on `/World/Saga` or `/World/Oliv`, `spawnPoint` / `routingPrimPath` on nested `PlayerSpawnPoint_<Name>` authored under the avatar when `npcConfig.avatarAsset` loads. See `interactions-avatars.mdc` and `avatar-oliv-asset.mdc`. When several avatar pins overlap on screen in bird's-eye, they **cluster** — see § Avatar pin clustering below.
+**Avatar NPC pins:** CMS `kind: avatar` rows synthesize `pinOnly` markers in `merge.py` (`map_marker_<avatarId>`, `Pin_scandinavium.svg`, `position` on the CMS placement, `spawnPoint` / `routingPrimPath` on the session `PlayerSpawnPoint_<Name>`). Saga/Oliv/Vera keep `map_marker_saga` / `_oliv` / `_vera` for nav-tour. Engine stubs for those three are filled when present and dropped when the event has no matching avatar. Nearby avatar pins cluster in overview — see § Avatar pin clustering below.
 - No `radiusMeters` / `radius` in trigger — skips range gating, marker is always visible when in camera view
-- `"positionOffset": [0, 300, 0]` — raises the overlay anchor above the ground-level spawn point
+- `"positionOffset": [0, 3.00, 0]` — raises the overlay anchor above the ground-level spawn point
 
 ## Adding a new map marker
 
@@ -108,7 +119,7 @@ Most markers are **data-only**. Shared label typography for CU bird-eye pins (En
 
 ## Avatar pin clustering (bird's-eye overview)
 
-**Web-only** — no Kit changes. When multiple avatar map pins (`markerVariant: "pinOnly"`) project close together on screen, they merge into a single **count badge** instead of stacking individual pin SVGs. Pinch **zoom in** spreads screen positions apart so clusters break up naturally; pinch **zoom out** can re-merge nearby pins.
+**Web-only** — no Kit changes. When multiple avatar map pins (`markerVariant: "pinOnly"`) project close together on screen, they merge into a single **count badge** instead of stacking individual pin SVGs. Pinch **zoom in** spreads screen positions apart so clusters break up naturally; pinch **zoom out** can re-merge nearby pins. Tapping the badge **pans + eases zoom** (not a fake pin fan-out) so each pin stays on its world projection. World-colocated NPCs may still share a badge at `BIRD_EYE_ZOOM_MAX` (4).
 
 ### Algorithm
 
@@ -117,9 +128,9 @@ Most markers are **data-only**. Shared label typography for CU bird-eye pins (En
 | Constant | Default | Purpose |
 |---|---|---|
 | `AVATAR_PIN_CLUSTER_THRESHOLD_PX` | `52` | Screen-space distance (px) — pins within this radius join one cluster |
-| `AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL` | `2.5` | Zoom level sent when the user activates a cluster badge |
+| `AVATAR_PIN_CLUSTER_SEPARATE_PX` | `80` | Target gap after cluster-tap zoom so pins uncluster with 44px targets |
 
-Union-find over pairwise screen distance; cluster position is the member centroid. Singletons render as the normal `MapMarkerPin`; groups of 2+ render `AvatarPinCluster`.
+Union-find over pairwise screen distance; cluster position is the member centroid. Singletons render as the normal `MapMarkerPin`; groups of 2+ render `AvatarPinCluster`. `clusterFocusZoomLevel` scales current bird-eye zoom by `SEPARATE_PX / minPairDistance`, clamped to `BIRD_EYE_ZOOM_MAX` (4).
 
 ### Visual (Figma)
 
@@ -136,7 +147,7 @@ CSS classes: `ibox-avatar-pin-cluster`, `__inner`, `__count` in `InteractionBoxe
 
 | Action | Behavior |
 |---|---|
-| Tap / keyboard activate cluster | `birdEyePanFocusWorld` to member world-position centroid, then `birdEyeZoomLevel` at `AVATAR_PIN_CLUSTER_FOCUS_ZOOM_LEVEL` |
+| Tap / keyboard activate cluster | Web-driven zoom + pan: `animateBirdEyeZoomTo` sends spaced `birdEyeZoomLevel` and `touchLookDelta` over **1.2 s** so the badge slides to screen center while zooming. Instant `birdEyePanFocusWorld` only when `prefers-reduced-motion`. Pinch / wheel cancel. |
 | Tap individual avatar pin (unclustered) | Same as any map marker — opens POI sheet via `openMapMarkerSheet` |
 | Screen reader | `mapMarkers.avatarCluster` i18n key (`"{{count}} avatars"`) |
 
@@ -152,6 +163,7 @@ Bird-eye map pins use `useSmoothedOverlayPosition` (~14 smoothing) so Kit-projec
 |---|---|
 | `mapMarker` | POI pins (Entrance, Foyer, Find my seat), avatar `pinOnly` pins, avatar cluster badges |
 | `userLocation` | Green player arrow |
+| Bird-eye route overlay | Dashed polyline + endpoint bubbles (`BirdEyeRouteOverlay`) — same `pinsHidden` pulse |
 
 Other projectable styles (speech bubbles, video triggers, NPC pointers) are **not** faded by this feature.
 
@@ -159,8 +171,8 @@ Other projectable styles (speech bubbles, video triggers, NPC pointers) are **no
 
 | Source | When it pulses |
 |---|---|
-| `useRemoteVideoPointerGestures.ts` | Bird-eye pan (`touchLookDelta`), pinch zoom (`birdEyeZoomLevel`), map twist / rotate-drag (`birdEyeYawDelta`), pinch start, pointer-up after pan drag (covers Kit pan coast) |
-| `InteractionBoxesOverlay.tsx` | Kit `uiInteractionBoxesUpdate` — pin / user-location screen coords moved ≥1 px since last frame **and** Kit viewport matches decoded stream size |
+| `useRemoteVideoPointerGestures.ts` | Bird-eye pan (`touchLookDelta`), pinch zoom (`birdEyeZoomLevel`), map twist / rotate-drag (`birdEyeYawDelta`), pinch start, pointer-up after pan drag (covers Kit pan coast). **Not** finger-down or a tap-to-place pin. |
+| `InteractionBoxesOverlay.tsx` | Kit `uiInteractionBoxesUpdate` — pin / user-location screen coords moved ≥1 px since last frame **and** Kit viewport matches decoded stream size. Suppressed while `beginBirdEyePinPlacing` is active. |
 
 Motion state lives in a module singleton (`birdEyeOverviewMotionStore.ts`), subscribed via `useSyncExternalStore` — not React context — so gesture handlers and the overlay stay in sync without prop drilling.
 
@@ -172,11 +184,11 @@ Motion state lives in a module singleton (`birdEyeOverviewMotionStore.ts`), subs
 
 While motion is active, `SmoothedOverlayAnchor` sets `display: none` on pin wrappers (`motionHidden`) and enables `snapTargets` so smoothing does not continue the lag trail off-screen.
 
-Fade is suppressed when `directionsPreviewActive` (directions panel open — pins already hidden via `hiddenStyles`) or when Kit viewport and stream pixel size are out of sync (see `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect").
+Fade of **map-marker / user-location** projectables is suppressed when `directionsPreviewActive` (those pins are already off via `hiddenStyles`). Kit coord pulses still fire so the **route overlay** can hide during pan. Fade is also suppressed when Kit viewport and stream pixel size are out of sync (see `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect").
 
 ## Ad-hoc pin placement loading (web)
 
-Click-anywhere pins (not taps on existing `mapMarker` projectables) show a fullscreen **`QuickLoadingOverlay`** between the `birdEyePin` pick and `birdEyePinSheet` / `birdEyePinError`. See `bird-eye-pin-anywhere.mdc` § "Placement loading overlay" for the full lifecycle (`birdEyePinPlacingStore.ts`, `BirdEyePinPlacingOverlay.tsx`, `mapMarkers.placingPin`).
+Click-anywhere pins (not taps on existing `mapMarker` projectables) show a fullscreen **`QuickLoadingOverlay`** between the `birdEyePin` pick and `birdEyePinSheet` / `birdEyePinError`. See `bird-eye-pin-anywhere.mdc` § "Placement loading overlay" for the full lifecycle (`birdEyePinPlacingStore.ts`, `BirdEyePinPlacingOverlay.tsx`, `mapMarkers.placingPin`). Existing overview pins stay **visible** under that overlay — do not pulse-hide them on tap (Nominatim often exceeds `IDLE_MS`, which used to flash pins then hide them again on cinematic frame). Cinematic pin hide starts when the sheet opens (`beginBirdEyeCinematicFraming`).
 
 ### Resize / reconnect gotcha
 
@@ -210,7 +222,8 @@ Map marker icons are **SVG files** in the shared Figma icon tree. `kitMarkersReg
 | `birdEyePinPlacingStore.ts` | Click-anywhere pin placement loader (see `bird-eye-pin-anywhere.mdc`) |
 | `overlays/overlayUtils.ts` | `computeVideoContentRect`, `kitViewportMatchesStreamPixels` |
 | `overlays/useSmoothedOverlayPosition.ts` | Eased overlay coords; `snapTargets` bypasses smoothing while pins are hidden |
-| `mapMarkers/clusterAvatarMapPins.ts` | Screen-space union-find clustering + tuning constants |
+| `mapMarkers/clusterAvatarMapPins.ts` | Screen-space union-find clustering + `clusterFocusZoomLevel` |
+| `birdEyeMapGestures.ts` | Pinch / wheel zoom; `syncBirdEyeZoomLevel` for cluster-tap so pan speed stays aligned |
 | `web-viewer-sample-main/src/i18n/locales/*.json` | Map marker titles via `interactions.map_marker_*`; cluster badge via `mapMarkers.avatarCluster`; placement loader via `mapMarkers.placingPin` |
 | `messaging.ts` | `sendMessage` helper (teleport, `birdEyePanFocusWorld`, `birdEyeZoomLevel`) |
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 
-BASE_CCT_SPEED = 500.0
+BASE_CCT_SPEED = 5.0  # m/s (stage units; metres scene)
 
 
 class MovementSpeedTuner:

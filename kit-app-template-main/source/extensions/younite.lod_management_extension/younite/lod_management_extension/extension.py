@@ -1,11 +1,11 @@
 """
-LOD Management Extension — switches the Skandinavium LOD variant from
-camera view (bird's-eye → light, first-person → full) and from manual
-web UI toggle (stadiumLodToggle).
+LOD Management Extension — listens for bird-eye vs first-person and for
+stadiumLodToggle.
 
-After the variant switch, an async Unload → frame gap → Load cycle forces
-Hydra to fully discard cached PointInstancer instances before loading the
-new variant's content.
+The live Collect payload has no `lod` variant set, so the switch is skipped
+and the authored model stays. If `/World/Skandinavium` gains `lod` {full, light}
+again, the extension switches that set and runs Unload → frame gap → Load
+so Hydra drops cached PointInstancer instances.
 """
 
 import omni.ext
@@ -25,6 +25,18 @@ _VIEW_TO_LOD = {
     "birdEye": _LOD_LIGHT,
     "firstPerson": _LOD_FULL,
 }
+
+
+def _prim_has_lod_variants(prim) -> bool:
+    """True only when the old stadium ``lod`` {full, light} set exists."""
+    try:
+        vsets = prim.GetVariantSets()
+        if not vsets or not vsets.HasVariantSet(_VARIANT_SET):
+            return False
+        names = set(prim.GetVariantSet(_VARIANT_SET).GetVariantNames() or [])
+        return _LOD_FULL in names and _LOD_LIGHT in names
+    except Exception:
+        return False
 
 
 class LodManagementExtension(omni.ext.IExt):
@@ -193,9 +205,22 @@ class LodManagementExtension(omni.ext.IExt):
                 print(f"[lod_mgmt] prim not found: {_PRIM_PATH}")
                 return
 
+            # New Scandinavium has no lod variants — stay on the authored payload.
+            if not _prim_has_lod_variants(prim):
+                if self._current_lod != _LOD_FULL:
+                    print(
+                        f"[lod_mgmt] no '{_VARIANT_SET}' variants on {_PRIM_PATH} "
+                        "— keeping full model"
+                    )
+                self._current_lod = _LOD_FULL
+                self._publish_current_lod(_LOD_FULL)
+                self._dispatch_response(lod=_LOD_FULL)
+                return
+
             vset = prim.GetVariantSet(_VARIANT_SET)
-            if not vset:
-                print(f"[lod_mgmt] variant set '{_VARIANT_SET}' not found")
+            names = list(vset.GetVariantNames() or [])
+            if target not in names:
+                print(f"[lod_mgmt] variant '{target}' not in {names} — skip")
                 return
 
             current = vset.GetVariantSelection()

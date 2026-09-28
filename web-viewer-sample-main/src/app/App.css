@@ -30,6 +30,12 @@ video#remote-video {
     object-position: center;
     background-color: #000000;
     z-index: 1;
+    /* Own pinch/rotate/pan; do not let the browser steal two-finger gestures. */
+    touch-action: none;
+}
+
+#remote-video[data-world-grab='true'] {
+    cursor: grabbing;
 }
 
 /* Ensure full viewport coverage */

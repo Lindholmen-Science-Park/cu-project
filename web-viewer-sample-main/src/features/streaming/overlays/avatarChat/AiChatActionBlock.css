@@ -1,0 +1,37 @@
+.avatar-chat-setting-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.avatar-chat-setting-control {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  box-sizing: border-box;
+}
+
+/* Quick-settings rails are capped at 230px. In the bubble they follow the text width. */
+.avatar-chat-setting-control .cu-time-slider-stack,
+.avatar-chat-setting-control .cu-time-slider-rail,
+.avatar-chat-setting-control .cu-time-slider-track-column,
+.avatar-chat-setting-control .cu-time-slider-track-wrap,
+.avatar-chat-setting-control .cu-time-slider-track-wrap--230,
+.avatar-chat-setting-control .cu-time-slider-track-img,
+.avatar-chat-setting-control .cu-settings-slider-block,
+.avatar-chat-setting-control .cu-settings-slider-rail,
+.avatar-chat-setting-control .cu-quick-settings-event,
+.avatar-chat-setting-control .Dropdown_Language_LIGHT,
+.avatar-chat-setting-control .Dropdown_Language_LIGHT--chat {
+  width: 100%;
+  max-width: 100%;
+  margin-inline: 0;
+  box-sizing: border-box;
+}
+
+.avatar-chat-actions .avatar-chat-crowd-switch {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}

@@ -385,6 +385,7 @@
 
 .cu-quiet-widget__route-error--sheet {
     margin: 0 0 12px;
+    flex: 1 0 100%;
 }
 
 .cu-quiet-card__error {
@@ -463,17 +464,15 @@
 .cu-quiet-widget__sheet-handle {
     width: 80px;
     height: 4px;
-    margin: 10px auto 0;
-    padding: 10px 40px;
-    box-sizing: content-box;
+    margin: 0 auto;
+    padding: 0;
     border-radius: 8px;
     background: var(--Dark-Purple, #351a84);
-    background-clip: content-box;
     flex-shrink: 0;
 }
 
 .cu-quiet-widget__sheet-drag-chrome {
-    gap: 0;
+    gap: 12px;
     align-self: stretch;
     width: 100%;
 }

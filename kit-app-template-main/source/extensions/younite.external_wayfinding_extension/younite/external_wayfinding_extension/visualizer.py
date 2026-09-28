@@ -9,11 +9,11 @@ import omni.usd
 _LOG_TAG = "[external_wayfind]"
 
 DEBUG_ROOT = "/World/ExternalWayfind/Debug"
-# Stage units are centimetres (metersPerUnit = 0.01).
-SPHERE_RADIUS_CM = 45.0  # ~0.45 m emissive node marker
+# Stage units are metres (metersPerUnit = 1).
+SPHERE_RADIUS_M = 0.45  # ~0.45 m emissive node marker
 MARKER_COLOR = (1.0, 0.55, 0.12)
 MARKER_EMISSIVE = 6.0
-LINE_WIDTH = 22.0
+LINE_WIDTH = 0.22
 LINE_COLOR = (1.0, 0.45, 0.05)
 
 
@@ -72,7 +72,7 @@ def _place_sphere(stage, prim_path: str, x: float, y: float, z: float, mat) -> N
     """Emissive sphere centred on the waypoint node."""
     from pxr import Gf, UsdGeom, UsdShade, Vt
 
-    radius = float(SPHERE_RADIUS_CM)
+    radius = float(SPHERE_RADIUS_M)
     prim = stage.DefinePrim(prim_path, "Sphere")
     sphere = UsdGeom.Sphere(prim)
     sphere.CreateRadiusAttr().Set(radius)
@@ -109,7 +109,7 @@ def draw_waypoint_markers(positions: Sequence[Tuple[float, float, float]]) -> in
             _place_sphere(stage, node_path, float(x), float(y), float(z), mat)
             print(
                 f"{_LOG_TAG} node {i}: USD ({float(x):.1f}, {float(y):.1f}, {float(z):.1f}) "
-                f"r={SPHERE_RADIUS_CM:.0f} cm"
+                f"r={SPHERE_RADIUS_M:.2f} m"
             )
 
         if len(positions) >= 2:

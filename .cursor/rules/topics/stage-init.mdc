@@ -11,13 +11,23 @@ Single source of truth for how the stage becomes "ready". Coordinator: **StageWa
 - **StageWatcher** is the sole Events 1.0 → 2.0 bridge — never add `get_stage_event_stream()` elsewhere (`events-api.mdc`).
 - `defaultViewType` (`firstPerson` / `birdEye`) drives spawn, stadium LOD, NavMesh pre-bake, and `scene.loaded.viewType`.
 - Client readiness is `readyForPlayer` / `scene.loaded` + `loading.phase` — do not invent a parallel ready event.
+- UsdLux IBL cycle is **last** in `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose), then snap the sky dome onto the camera, then `scene.loaded` (`lighting-init.mdc`). Kit has no Hydra-GPU-done API — `startup_payload_ready` waits `IsLoaded` + orchestrator idle.
+- First browser `ui.ready` after Kit auto-select: hold `scene.loaded` until the client's `cmsEventSelect` (ack or remount) has applied and those payloads are composed. Do not send `loading.phase: ready` first.
 
 ## Key files
 - `stage_watcher.py`, `world_conventions.py` (`get_default_view_type()`)
+- `extension.py` (`_finalize_scene_load`), `services/core_services/ui_stage_service.py`
+- `younite.cms_extension/startup_payload_ready.py`, `cms_api/service.py` (`note_late_join`)
+
+## Events
+- outbound: `loading.phase`, `scene.loaded`, `younite.stage.preLights`, `younite.stage.preSceneLoaded`
+- inbound: `ui.ready` — worldStateSync snapshot + hold `scene.loaded` until first client CMS restore
 
 ## Do not
 - Subscribe to Events 1.0 stage/update streams outside StageWatcher, or skip `loading.phase` for new init steps.
 - Retarget composed-stage / `omni.timeline` range or tps so an event clip can play — Horse Show uses `EventClipPlayer` (`cms-event-scene-layers.mdc`). Stadium clock stays `main_scene` 0–3600 @ 60.
+- Remount CMS / event-scene payloads after `lights initialised`, or hide→`MakeVisible()` the DomeLight after CMS sync (`lighting-init.mdc`).
+- Replay `loading.phase: ready` / `scene.loaded` on the first late join before `cmsEventSelect` compose.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -42,10 +52,13 @@ The helper `get_default_view_type()` in `world_conventions.py` reads this settin
 | 5 | — | Timeline play, one frame | — |
 | 6 | — | Set readyForPlayer | `ready_for_player` "Preparing player..." |
 | 7 | **PlayerCore** | Reads defaultViewType, writes to viewType, places player at matching spawnpoint, sets /younite/player/ready | — |
-| 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `preparing_lights` "Preparing lights..." |
-| 9 | **_finalize_scene_load** | Wait 3 s for MDL, cycle lights off→on, mark_initialized | — |
-| 9a | **_finalize_scene_load** (first-person only) | Await dual-mode NavMesh bake via first-person navmesh bridge | `preparing_navmesh` "Preparing navigation (walking + wheelchair)..." |
-| 10 | **_finalize_scene_load** | Dispatch scene.loaded (includes viewType) | `ready` "Ready" |
+| 8 | **PlayerReadyService** | sky control, schedule _finalize_scene_load | `finalizing_world` "Loading event content..." |
+| 8a | **_finalize_scene_load** | CMS catalog/fetch/avatar apply, `younite.stage.preLights` | `finalizing_world` |
+| 9 | **_finalize_scene_load** (first-person only) | Dual-mode NavMesh bake | `preparing_navmesh` |
+| 9a | **_finalize_scene_load** | `preSceneLoaded` (env sounds, coins, light-cull discover) | `finalizing_world` |
+| 9b | **_finalize_scene_load** | Wait CMS/event payloads composed (`IsLoaded` + orchestrator idle). No Hydra GPU-done API. | `finalizing_world` |
+| 9c | **_finalize_scene_load** | If a browser is already connected: client `cmsEventSelect` restore + compose **before** IBL | `finalizing_world` |
+| 10 | **_finalize_scene_load** | UsdLux IBL cycle, snap sky dome to camera, then scene.loaded | `preparing_lights` then `ready` |
 
 ## Bounded waits (no "ready" API)
 
@@ -56,7 +69,7 @@ Constants and progress interval are in `stage_watcher.py`. Replace with event-dr
 
 ## First-person NavMesh gate (`preparing_navmesh`)
 
-For first-person view types, `scene.loaded` is **gated on dual-mode NavMesh readiness**. After lights are initialised, `_finalize_scene_load` sets phase `preparing_navmesh` and awaits `await_first_person_navmesh_prepare()` (the first-person navmesh bridge). This bridge is backed by `NavMeshRouteExtension._ensure_dual_mode_ready`, which either awaits the in-flight initial bake task or triggers one if none is running. Only once both walking and wheelchair meshes are cached does the phase flip to `ready` and `scene.loaded` fire.
+For first-person view types, `scene.loaded` is **gated on dual-mode NavMesh readiness**. That wait runs **before** the UsdLux IBL cycle (step 9, then 9a–10). `_finalize_scene_load` sets phase `preparing_navmesh` and awaits `await_first_person_navmesh_prepare()` (the first-person navmesh bridge). This bridge is backed by `NavMeshRouteExtension._ensure_dual_mode_ready`, which either awaits the in-flight initial bake task or triggers one if none is running. Only once both walking and wheelchair meshes are cached does finalize continue to payload compose, lights, `ready`, and `scene.loaded`.
 
 This prevents the onboarding overlay from opening while the user could already click ground and route against a half-baked or wrong-mode NavMesh. Bird's-eye startup skips this wait entirely (no NavMesh needed). See `navmesh-dual-mode.mdc`.
 
@@ -72,7 +85,8 @@ For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-
 
 ## Late-connecting or re-requesting client
 
-- **ui.ready**: Backend always sends current **loading.phase** (phase + message), then **scene.loaded** if already initialized. Client sees the correct step and can leave loading when ready.
+- **ui.ready**: Backend sends current **loading.phase** (phase + message) and a **worldStateSync** snapshot so CMS restore can start. **scene.loaded** is deferred until the browser's first `cmsEventSelect` (ack or remount) has applied and CMS/event payloads are composed. Do not send `loading.phase: ready` first — the web overlay drops on that event, then avatars pop in.
+- After the first restore is confirmed, later `ui.ready` (resize reconnect) re-emits **scene.loaded** immediately.
 - On reconnect (`ui.ready` after scene already loaded), the web sends entry `navigationStateSet { autoMove: true }` **only on the first** `scene.loaded` — not on subsequent reconnect dispatches (resize reconnect would otherwise re-arm `_auto_move_active` and hide bird-eye map pins). See `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect".
 - **scene.loaded** is re-dispatched once after ~1.5 s when the player becomes ready, so a missed first delivery can be caught.
 - **Periodic web-side retry**: `useStreamConnection` retries `ui.ready` every 3 s while `sceneLoading` is true (up to 20 retries = 60 s). This handles the case where the initial `ui.ready` is silently dropped because the WebRTC data channel isn't bidirectional yet (the video stream starts before the data channel is fully ready).
@@ -95,7 +109,7 @@ For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-
 - **stage_readiness.py** — opened / assetsLoaded / timelineStarted / initialized (consumed by SkyControlService, etc.).
 - **services/core_services/initial_stage_open_service.py** — Opens initial stage, sets phase "Opening scene...".
 - **services/core_services/player_ready_service.py** — Watches /younite/player/ready, marks initialized, dispatches scene.loaded.
-- **services/core_services/ui_stage_service.py** — On ui.ready, sets `/younite/client/connected`, sends current phase + scene.loaded if ready. Logs receipt with `[ui_stage]` tag. Also runs a streaming watchdog: if 5+ `ui.ready` messages arrive within 30 seconds (`_WD_THRESHOLD` / `_WD_WINDOW_SEC`), it resets all livestream extensions to recover poisoned sessions. See `resolution-streaming.mdc` → "Reconnection cooldown" for how the web side stays under this threshold.
+- **services/core_services/ui_stage_service.py** — On ui.ready, sets `/younite/client/connected`, pushes worldStateSync, holds **scene.loaded** until the first client `cmsEventSelect` + payload compose (`note_late_join`). After that, re-emits scene.loaded on reconnect. Logs `[ui_stage]`. Streaming watchdog: 5+ `ui.ready` in 30s (`_WD_THRESHOLD` / `_WD_WINDOW_SEC`) logs a poisoned-session warning. See `resolution-streaming.mdc` → "Reconnection cooldown".
 ## Related
 
 - Client connectivity / resize reconnect: `resolution-streaming.mdc`

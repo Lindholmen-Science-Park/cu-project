@@ -5,13 +5,15 @@ Reads the CesiumGeoreferencePrim origin and the CesiumTileset translate from the
 stage, then provides bidirectional conversion using a local tangent plane (ENU)
 approximation — accurate to <1 m within ~10 km of the origin.
 
-Axis mapping (Y-up scene with metersPerUnit = 0.01):
+When the tileset translate is unset, composed city tiles sit at CBO false-origin
+metres (~4 km from Cesium ENU origin). ``load_from_stage`` then adds that CBO XZ
+so ``latlon_to_usd`` / ``usd_to_latlon`` match the city — IoT, transit, GPS, and
+teleports inherit it. Offline OSM bake uses the same offset in ``generate_roads.py``.
+
+Axis mapping (Y-up scene with metersPerUnit = 1):
     East  -> +X
     Up    -> +Y
     North -> -Z
-
-The tileset translate is read automatically so that coordinate conversion matches
-any visual alignment adjustments made in Composer.
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ class GeoCoordinateService:
         self._origin_height: float = 0.0
         self._origin_lat_deg: float = 0.0
         self._origin_lon_deg: float = 0.0
-        self._scale: float = 100.0
+        self._scale: float = 1.0
         self._ready: bool = False
         self._subs = []
         self._m_per_deg_lat: float = 0.0
@@ -77,7 +79,7 @@ class GeoCoordinateService:
             if not stage:
                 return False
 
-            self._scale = 1.0 / (stage.GetMetadata("metersPerUnit") or 0.01)
+            self._scale = 1.0 / (stage.GetMetadata("metersPerUnit") or 1.0)
 
             prim = stage.GetPrimAtPath(_GEOREFERENCE_PRIM_PATH)
             if not prim or not prim.IsValid():
@@ -107,12 +109,12 @@ class GeoCoordinateService:
             self._m_per_deg_lon = math.radians(1.0) * N * cos_lat
 
             self._tileset_offset = self._read_tileset_offset(stage)
-
             self._ready = True
+            self._apply_composed_city_xz()
             print(
                 f"[geo] ready — origin ({self._origin_lat_deg:.6f}, {self._origin_lon_deg:.6f}, "
                 f"h={self._origin_height:.1f}m), scale={self._scale}, "
-                f"tileset offset=({self._tileset_offset[0]:.1f}, {self._tileset_offset[1]:.1f}, {self._tileset_offset[2]:.1f})"
+                f"world XZ offset=({self._tileset_offset[0]:.1f}, {self._tileset_offset[1]:.1f}, {self._tileset_offset[2]:.1f})"
             )
             return True
         except Exception as e:
@@ -134,6 +136,30 @@ class GeoCoordinateService:
         except Exception:
             pass
         return (0.0, 0.0, 0.0)
+
+    def _apply_composed_city_xz(self) -> None:
+        """Add CBO city XZ when Cesium ENU does not already land on the tiles.
+
+        Does not write ``/Cesium_World_Terrain`` — imagery stays where authored.
+        ``latlon_to_city_aligned_usd`` then sees a ~0 delta and does not double-apply.
+        """
+        try:
+            from .cbo_composed_world import cesium_to_city_xz_offset_m
+
+            extra = cesium_to_city_xz_offset_m(self)
+            if not extra:
+                return
+            dx, dz = float(extra[0]), float(extra[1])
+            if (dx * dx + dz * dz) ** 0.5 < 1.0:
+                return
+            ox, oy, oz = self._tileset_offset
+            self._tileset_offset = (ox + dx, oy, oz + dz)
+            print(
+                f"[geo] CBO city XZ applied ({dx:.1f}, {dz:.1f}) — "
+                "WGS84 now maps onto composed city tiles"
+            )
+        except Exception as e:
+            print(f"[geo] CBO city XZ skipped: {e}")
 
     def latlon_to_usd(
         self, lat: float, lon: float, height: float = 0.0

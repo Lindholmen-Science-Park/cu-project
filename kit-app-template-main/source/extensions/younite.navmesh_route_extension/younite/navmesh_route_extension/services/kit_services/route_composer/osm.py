@@ -8,7 +8,7 @@ to avoid reloading the city graph for every route compute).
 
 Usage from inside the composer:
 
-    self._osm = OsmLegPlanner(forward_bias_cm=500.0)
+    self._osm = OsmLegPlanner(forward_bias_m=5.0)
     osm_pts = self._osm.plan(start_world, end_world, ctx.is_stale, mode='walking')
 
 Returns ``None`` on any failure (graph unavailable, endpoints in
@@ -27,6 +27,12 @@ from .types import Vec3
 
 OsmLegResult = Tuple[List[Vec3], List[str]]
 
+# Plaza outside-nodes sit ~15 m from a carriageway and ~25–30 m from the
+# nearest footway. Prefer that walkway when it is this close; otherwise
+# snap to whatever the mode can reach.
+_WALKWAY_CLASSES = ("pedestrian",)
+_WALKWAY_PREFER_RADIUS_M = 40.0
+
 
 class OsmLegPlanner:
     """Plan a single OSM leg between two world positions.
@@ -35,15 +41,15 @@ class OsmLegPlanner:
     the city graph is loaded once per process (the graph is large and
     the load is non-trivial).
 
-    The forward-bias probe (``forward_bias_cm``) compensates for the
+    The forward-bias probe (``forward_bias_m``) compensates for the
     ``nearest_node`` snap landing slightly behind the bridge relative
     to the destination — without the bias Dijkstra retraces a segment
     before turning forward, which shows as a 180° hook in the
     composed polyline.
     """
 
-    def __init__(self, *, forward_bias_cm: float = 500.0):
-        self._forward_bias_cm = float(forward_bias_cm)
+    def __init__(self, *, forward_bias_m: float = 5.0):
+        self._forward_bias_m = float(forward_bias_m)
         self._graph = None
         self._offset: Optional[Vec3] = None
 
@@ -104,12 +110,18 @@ class OsmLegPlanner:
         is_stale: Optional[Callable[[], bool]] = None,
         *,
         mode: str = "walking",
+        prefer_walkways: bool = False,
     ) -> Optional[OsmLegResult]:
         """Plan an OSM polyline from ``start`` to ``end`` in world space.
 
         ``mode`` — ``"walking"`` / ``"wheelchair"`` / ``"car"``. Controls
         both ``nearest_node`` filtering (so a wheelchair never snaps to
         a stairs-only node) and the Dijkstra weighting.
+
+        ``prefer_walkways`` — for walking / wheelchair, snap each end to
+        a nearby footway (``pedestrian`` class) when one is within
+        ``_WALKWAY_PREFER_RADIUS_M``. If that pair is disconnected,
+        retry on the unrestricted nearest nodes.
 
         ``is_stale`` is checked before the (potentially slow) Dijkstra
         run — used by the player-route threading wrapper to bail out
@@ -138,10 +150,10 @@ class OsmLegPlanner:
             dx = end[0] - start[0]
             dz = end[2] - start[2]
             dist_se = (dx * dx + dz * dz) ** 0.5
-            if dist_se > self._forward_bias_cm * 2.0:
+            if dist_se > self._forward_bias_m * 2.0:
                 ux = dx / dist_se
                 uz = dz / dist_se
-                bias = self._forward_bias_cm
+                bias = self._forward_bias_m
                 sx = start[0] + ux * bias
                 sz = start[2] + uz * bias
                 ex = end[0] - ux * bias
@@ -149,51 +161,68 @@ class OsmLegPlanner:
             else:
                 sx, sz = start[0], start[2]
                 ex, ez = end[0], end[2]
-            sid = graph.nearest_node(sx - ox, sz - oz, mode=mode)
-            eid = graph.nearest_node(ex - ox, ez - oz, mode=mode)
-            if not sid or not eid:
-                print(
-                    f"[route_composer.osm] no nearest_node mode={mode} "
-                    f"sid={sid} eid={eid} "
-                    f"start=({sx:.0f},{sz:.0f}) end=({ex:.0f},{ez:.0f})"
-                )
-                return None
-            # Same-node case: the player is already walking along an
-            # OSM edge and clicked further along the same edge (or the
-            # forward-bias projections both landed near the same node).
-            # ``shortest_path(A, A)`` returns ``[A]`` with dist=0, which
-            # the caller would otherwise reject as "no route". The
-            # correct semantic is "stay on this OSM segment", so we
-            # synthesise a degenerate 2-point polyline at the original
-            # un-biased endpoints and let ``_osm_to_osm``'s stitching
-            # bookend it with the player's exact start/end positions.
-            if sid == eid:
-                shifted: List[Vec3] = [
-                    (float(start[0]), float(start[1]), float(start[2])),
-                    (float(end[0]), float(end[1]), float(end[2])),
+            use_walkways = bool(prefer_walkways) and mode in ("walking", "wheelchair")
+            attempts = (True, False) if use_walkways else (False,)
+            for prefer in attempts:
+                snap_kw = {}
+                if prefer:
+                    snap_kw = {
+                        "prefer_classes": _WALKWAY_CLASSES,
+                        "prefer_radius_m": _WALKWAY_PREFER_RADIUS_M,
+                    }
+                sid = graph.nearest_node(sx - ox, sz - oz, mode=mode, **snap_kw)
+                eid = graph.nearest_node(ex - ox, ez - oz, mode=mode, **snap_kw)
+                if not sid or not eid:
+                    if prefer:
+                        continue
+                    print(
+                        f"[route_composer.osm] no nearest_node mode={mode} "
+                        f"sid={sid} eid={eid} "
+                        f"start=({sx:.0f},{sz:.0f}) end=({ex:.0f},{ez:.0f})"
+                    )
+                    return None
+                # Same-node case: the player is already walking along an
+                # OSM edge and clicked further along the same edge (or the
+                # forward-bias projections both landed near the same node).
+                # ``shortest_path(A, A)`` returns ``[A]`` with dist=0, which
+                # the caller would otherwise reject as "no route". The
+                # correct semantic is "stay on this OSM segment", so we
+                # synthesise a degenerate 2-point polyline at the original
+                # un-biased endpoints and let ``_osm_to_osm``'s stitching
+                # bookend it with the player's exact start/end positions.
+                if sid == eid:
+                    shifted: List[Vec3] = [
+                        (float(start[0]), float(start[1]), float(start[2])),
+                        (float(end[0]), float(end[1]), float(end[2])),
+                    ]
+                    return shifted, ["pedestrian"]
+                path_ids, dist_m = graph.shortest_path(sid, eid, mode=mode)
+                # No component-fallback. The OSM data contains small,
+                # isolated sub-graphs (e.g. a parking lot loop disconnected
+                # from the main road network); if either endpoint falls
+                # closest to one of those, an honest "no route" is the
+                # right answer — unless we biased onto a footway island,
+                # in which case the unrestricted snap is tried next.
+                if not path_ids or dist_m <= 0.0:
+                    if prefer:
+                        continue
+                    print(
+                        f"[route_composer.osm] no shortest_path mode={mode} "
+                        f"sid={sid} eid={eid} dist_m={dist_m}"
+                    )
+                    return None
+                coords = graph.path_to_coords(path_ids)
+                if not coords:
+                    if prefer:
+                        continue
+                    return None
+                edge_classes = graph.path_to_edge_classes(path_ids)
+                shifted = [
+                    (float(x + ox), float(y), float(z + oz))
+                    for (x, y, z) in coords
                 ]
-                return shifted, ["pedestrian"]
-            path_ids, dist_cm = graph.shortest_path(sid, eid, mode=mode)
-            # No component-fallback. The OSM data contains small,
-            # isolated sub-graphs (e.g. a parking lot loop disconnected
-            # from the main road network); if either endpoint falls
-            # closest to one of those, an honest "no route" is the
-            # right answer.
-            if not path_ids or dist_cm <= 0.0:
-                print(
-                    f"[route_composer.osm] no shortest_path mode={mode} "
-                    f"sid={sid} eid={eid} dist_cm={dist_cm}"
-                )
-                return None
-            coords = graph.path_to_coords(path_ids)
-            if not coords:
-                return None
-            edge_classes = graph.path_to_edge_classes(path_ids)
-            shifted: List[Vec3] = [
-                (float(x + ox), float(y), float(z + oz))
-                for (x, y, z) in coords
-            ]
-            return shifted, edge_classes
+                return shifted, edge_classes
+            return None
         except Exception as exc:
             print(f"[route_composer.osm] plan failed: {exc}")
             return None

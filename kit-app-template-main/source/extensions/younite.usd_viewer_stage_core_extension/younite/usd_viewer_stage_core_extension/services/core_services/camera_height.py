@@ -1,15 +1,23 @@
-"""First-person camera local Y (eye height above player origin, cm)."""
+"""First-person camera local Y (eye height above player origin, metres)."""
 
 from __future__ import annotations
 
-# Default eye height (cm): 1m70 nominal − 45 cm offset = 125 — matches 168 cm Saga in scene.
-DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM = 125.0
+# Default camera height: the 1m70 tick is 1.70 m above the floor.
+DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M = 1.70
 
 
-def read_first_person_camera_height_cm(
-    fallback: float = DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM,
+def camera_height_to_m(value: float) -> float:
+    """Stage metres. Values ``> 10`` are treated as leftover centimetre payloads."""
+    v = float(value)
+    if v > 10.0:
+        return v * 0.01
+    return v
+
+
+def read_first_person_camera_height_m(
+    fallback: float = DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_M,
 ) -> float:
-    """Read ``first_person_camera`` local translate Y (cm), or ``fallback``."""
+    """Read ``first_person_camera`` local translate Y (metres), or ``fallback``."""
     try:
         import omni.usd
         from pxr import UsdGeom
@@ -32,8 +40,8 @@ def read_first_person_camera_height_cm(
         return float(fallback)
 
 
-def apply_first_person_camera_height_cm(height_cm: float) -> bool:
-    """Set ``first_person_camera`` local translate Y to ``height_cm``."""
+def apply_first_person_camera_height_m(height_m: float) -> bool:
+    """Set ``first_person_camera`` local translate Y from eye height in metres."""
     try:
         import omni.usd
         from pxr import Gf, UsdGeom
@@ -51,7 +59,8 @@ def apply_first_person_camera_height_cm(height_cm: float) -> bool:
         if not translate_op:
             return False
         cur = translate_op.Get()
-        translate_op.Set(Gf.Vec3d(float(cur[0]), float(height_cm), float(cur[2])))
+        y = camera_height_to_m(height_m)
+        translate_op.Set(Gf.Vec3d(float(cur[0]), float(y), float(cur[2])))
         return True
     except Exception:
         return False

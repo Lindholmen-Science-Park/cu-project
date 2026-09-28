@@ -17,6 +17,15 @@
     background: rgba(0, 0, 0, 0.6);
 }
 
+.v360-overlay--loading {
+    background: transparent;
+}
+
+.v360-overlay--loading .quick-loading-overlay {
+    position: absolute;
+    z-index: 1;
+}
+
 .v360-overlay--player {
     /* Player phase fills the screen with the video sphere — drop the dim
        backdrop so the equirectangular projection isn't muddied. */

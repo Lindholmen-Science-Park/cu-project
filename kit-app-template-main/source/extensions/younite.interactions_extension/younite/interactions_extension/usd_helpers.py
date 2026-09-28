@@ -138,13 +138,52 @@ def resolve_prim_path_from_config(pos_cfg: dict) -> str:
 
 
 def get_stage_meters_per_unit(stage) -> float:
-    """Read metersPerUnit from the stage, falling back to 0.01 (1 cm)."""
+    """Read metersPerUnit from the stage, falling back to 1 (metres)."""
     try:
         mpu = stage.GetMetadata("metersPerUnit")
-        mpu = float(mpu) if mpu is not None else 0.01
-        return mpu if mpu > 0 else 0.01
+        mpu = float(mpu) if mpu is not None else 1.0
+        return mpu if mpu > 0 else 1.0
     except Exception:
-        return 0.01
+        return 1.0
+
+
+def get_layer_meters_per_unit(asset_path: str) -> Optional[float]:
+    """Read ``metersPerUnit`` from a USD layer file. None if missing or unreadable."""
+    try:
+        from pxr import Sdf
+
+        path = str(asset_path or "").strip().replace("\\", "/")
+        if not path:
+            return None
+        layer = Sdf.Layer.FindOrOpen(path)
+        if layer is None:
+            return None
+        raw = layer.pseudoRoot.GetInfo("metersPerUnit")
+        if raw is None:
+            return None
+        mpu = float(raw)
+        return mpu if mpu > 0.0 else None
+    except Exception:
+        return None
+
+
+def payload_to_stage_scale(stage, asset_path: str) -> float:
+    """Session scale that maps a payload's authored units onto the composed stage.
+
+    Payload attach does not apply ``metersPerUnit``. A cm icon (``0.01``) on
+    ``main_scene`` (``1``) must be scaled by ``0.01`` or it reads as 100× world size.
+    """
+    stage_mpu = get_stage_meters_per_unit(stage)
+    if stage_mpu <= 0.0:
+        stage_mpu = 1.0
+    asset_mpu = get_layer_meters_per_unit(asset_path)
+    if asset_mpu is None:
+        norm = str(asset_path or "").replace("\\", "/")
+        if "/interaction_icons/" in f"/{norm}" or "/Assets/Coins/" in f"/{norm}":
+            asset_mpu = 0.01
+        else:
+            return 1.0
+    return float(asset_mpu) / float(stage_mpu)
 
 
 def stage_has_world_children() -> bool:

@@ -52,7 +52,7 @@ class NavigationOrchestratorService:
     It is readiness-gated: it will not act until PlayerCore reports ready.
     """
 
-    FACE_LOOK_AHEAD_DIST: float = 800.0
+    FACE_LOOK_AHEAD_DIST: float = 8.0
     # Default / fallback face-turn (other callers)
     FACE_TURN_RATE: float = 175.0
     FACE_TURN_DONE_THRESHOLD: float = 0.5
@@ -96,6 +96,7 @@ class NavigationOrchestratorService:
         self._face_turn_total_delta: float = 0.0
         self._face_turn_elapsed_s: float = 0.0
         self._face_turn_duration_s: float = 1.0
+        self._face_turn_clock = None
 
     def get_manual_input_enabled(self) -> bool:
         """Whether input processing should be enabled.
@@ -616,6 +617,11 @@ class NavigationOrchestratorService:
         self._capture_face_turn_span(target_yaw)
         if self._face_turn_sub is not None:
             return
+        if self._face_turn_clock is None:
+            from ...runtime.update_loop import MovementClock
+
+            self._face_turn_clock = MovementClock()
+        self._face_turn_clock.reset()
         try:
             import carb.eventdispatcher
             import omni.kit.app
@@ -677,7 +683,9 @@ class NavigationOrchestratorService:
                     dt = float(payload.get("dt", 0.0))
             except Exception:
                 dt = 0.0
-            if dt <= 0.0:
+            if self._face_turn_clock is not None:
+                dt = self._face_turn_clock.step(dt)
+            elif dt <= 0.0:
                 dt = 1.0 / 60.0
 
             import omni.usd

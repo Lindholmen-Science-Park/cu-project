@@ -1,5 +1,5 @@
 ---
-description: [roadmap] CMS remaining work — coins, enabled policy, per-asset NavMesh cut. Current rich media: cms-content-pipeline.mdc.
+description: [roadmap] CMS remaining work — per-asset NavMesh cut and NPC overlay hide consolidation. Coins and enabled:false row skip are shipped. Current behavior: cms-content-pipeline.mdc.
 status: roadmap
 alwaysApply: false
 ---
@@ -9,7 +9,7 @@ alwaysApply: false
 Living plan for **remaining** CMS work. **Current shipped behavior** (rich media from CMS API, transform placements, no repo manifests) is in `cms-content-pipeline.mdc`.
 
 ## Invariants
-- **Roadmap — not current behavior.** Phases 3–6 are open/planned. Implement only if the user asked for this roadmap work.
+- **Roadmap — not current behavior** for the open items only: per-asset NavMesh cut, retiring `NpcImmersiveVisibility`, `in_use` banner, API auth. Phases 0–6 in the table below are shipped. Implement open items only if the user asked for this roadmap work.
 - Shipped merge/loader/CRS: `cms-content-pipeline.mdc`.
 
 ## Key files
@@ -28,7 +28,7 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 | **0** | Plan doc + topic file | — | Done |
 | **1** | `engine.json` + in-memory CMS runtime manifest merge | Low | Done |
 | **2** | `kind_defaults.json` + `cms_normalize.py` | Low | Done |
-| **3** | `enabled: false` + coin skip/hide policy in merge or `coins_loader` | Medium | Open |
+| **3** | `enabled: false` skips the CMS row before coin synthesis | Medium | **Done** — `*_loader.py` (`kiosk_loader`, toilets, quiet, exits, ticket office, elevators) and `cms_normalize.py` |
 | **4** | Rich media off USD anchor scan + local manifest pack | Medium | **Done** — CMS API only; anchor sublayers + manifest files removed |
 | **5** | CRS `placement` + USD Edit marker clipboard | Medium | Done |
 | **6** | HTTP CMS API + event selection + signed URLs + hot-reload | Medium | **Done** — catalog, Quick settings, `GET /events/{id}`, `runtime_manifest.py`, config reload |
@@ -72,13 +72,12 @@ Living plan for **remaining** CMS work. **Current shipped behavior** (rich media
 | Asset class | Location today | Service |
 |-------------|----------------|---------|
 | Rich media (spatial, 360°, videobook) | `/World/CmsPlacements/*` | `CmsIconVisibility` — orchestrator `hide` / `load_prim` + `show` |
-| POI coins | `/World/coin_*` + engine `coin_pois` registry | `CmsIconVisibility` — extra scan + registry walk |
+| POI coins | `/World/CmsPlacements/*` (`mediaType: coinPoi`) | `CmsIconVisibility` — registry prim path, orchestrator `hide` / `show` |
 | NPC avatars (Saga/Oliv/Vera) | `/World/{Name}` + `AvatarModel` payload | `NpcImmersiveVisibility` — payload path resolution, subtree `MakeVisible`, deferred restore |
 
-**After coins + avatars are CMS placements** under `/World/CmsPlacements/*` with the same payload-orchestrator attach pattern as rich media, overlay hide should collapse to **`CmsIconVisibility` only** (iterate placements, skip active `except_prim_path`, restore tracked paths). Remove:
+**After avatars are CMS placements** under `/World/CmsPlacements/*` with the same payload-orchestrator attach pattern as rich media, overlay hide should collapse to **`CmsIconVisibility` only**. Coins are already on that tree. Remove:
 
 - `NpcImmersiveVisibility` class and deferred-restore loop (once avatar CMS rows hide/show reliably via orchestrator alone)
-- `/World/coin_*` scan and engine `coinPoi` registry branch in `CmsIconVisibility.hide_others`
 
 **Keep separate:** `avatarPrim.hide` / `show` in `ai_agent_extension` — **chat-only** (single NPC while chat overlay is open). Do not merge chat hide into `cmsIcons.*` even after CMS migration.
 
@@ -93,19 +92,18 @@ See `spatial-audio.mdc`, `interactions-avatars.mdc`.
 ## Open decisions (Phase 3+)
 
 1. **`in_use: false` on coins:** hide completely vs show with "unavailable" banner?
-2. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan?
+2. **Coin placement:** done — POI coins are CMS rows under `/World/CmsPlacements/`. `coins_layer.usda` is an empty sublayer. Do not scan `/World/coin_*`.
 3. **API auth / cache / offline** for production streaming profile?
-4. **Coin CMS migration:** when/how POI coins move off `coin_*` USD scan (`coins_loader.build_coin_cms_entry` already supports anchor rows)?
-5. **Per-asset NavMesh cut:** when CMS owns 3D placements (widgets, avatars, later kinds), a per-row boolean chooses whether Kit authors an exclude volume. Field name TBD. **Today:** spatial / 360 / videobook always cut; toilets / quiet do not; engine NPC avatars use mesh `NavMeshExcludeAPI` only (no floor carve-out).
-6. **Immersive overlay visibility consolidation:** after coin + avatar CMS migration, retire `NpcImmersiveVisibility` and coin scan paths — see § Immersive overlay visibility (post-migration cleanup) above.
+4. **Per-asset NavMesh cut:** when CMS owns 3D placements (widgets, avatars, later kinds), a per-row boolean chooses whether Kit authors an exclude volume. Field name TBD. **Today:** spatial / 360 / videobook always cut; toilets / quiet do not; engine NPC avatars use mesh `NavMeshExcludeAPI` only (no floor carve-out).
+5. **Immersive overlay visibility consolidation:** after avatar CMS migration, retire `NpcImmersiveVisibility`. Coin hide is already the `coinPoi` registry path inside `CmsIconVisibility`.
 
 ---
 
 ## Verification checklist (remaining)
 
-- [ ] `enabled: false` removes coin/pill after CMS reload (when coin CMS lands)
+- [x] `enabled: false` omits the CMS row, so its coin and pill are not synthesized
 - [ ] Language switch resolves CMS inline strings on all rich-media overlays
-- [ ] `interactionPointsSync` count stable when migrating coin entries off engine
+- [ ] `interactionPointsSync` count stable when migrating remaining engine entries
 
 ---
 
@@ -120,6 +118,7 @@ See `spatial-audio.mdc`, `interactions-avatars.mdc`.
 | 2026-08-14 | CMS toilets + quiet areas: nav-only/event rows; hardcoded `restroom_layer` / `quiet_zone_layer` + JSON removed — see `cms-toilets.mdc`, `cms-quiet-areas.mdc` |
 | 2026-08-14 | Future: per-row NavMesh-cut boolean for all CMS 3D assets including avatars (not shipped) |
 | 2026-08-17 | Immersive overlay visibility: document post-migration cleanup (`NpcImmersiveVisibility` → `CmsIconVisibility` only) |
+| 2026-09-22 | Coin placement is CMS-only under `CmsPlacements`; `/World/coin_*` hide scan removed. Phase 3 marked done (`enabled: false` row skip). |
 
 ---
 

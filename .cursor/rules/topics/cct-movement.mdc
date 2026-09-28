@@ -19,23 +19,24 @@ status: stable
 The player can move using **point-and-click** (no physics), **WASD keyboard**, or **mobile joystick** (both use PhysX CCT). CCT is loaded at startup via the `.kit` file — it is NOT loaded dynamically.
 
 ## Invariants
-- WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic.
+- WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic. Dev Tools **Fly mode** is a separate noclip USD translate (`player-fly-mode.mdc`) — not this WASD path.
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
 - Idle FP point-and-click continuous hold-swipe: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
-- Indoor auto-move base is `BASE_WALK_SPEED_CM_PER_S = 140` (~1.4 m/s) in `auto_mover.py`. The dev Movement Speed slider is a **multiplier** on that (and on WASD `BASE_CCT_SPEED = 500`). Seat / POI / exit auto-move share the same mover.
-- OSM city legs stay ~15 m/s via `OSM_SEGMENT_SPEED` (`1500 / 140`) — `route-composer.mdc` / `osm-route-overlay.mdc`. Do not raise the indoor base to restore OSM pace.
-- Casual FP point-click: must hit walkable NavMesh in 3D (`PATHFIND_CLICK_ON_MESH_CM`); wall/counter collider → no walk (`ignored_click:off_navmesh`). Path length cap `PLAYER_CLICK_MAX_PATH_CM` = **2500** cm (25 m) — `navmesh-path-refinement.mdc`. Rich-media medium-range walks use approach floor snap — `interactions-approach.mdc`.
+- Indoor auto-move base is `BASE_WALK_SPEED_M_PER_S = 1.4` in `auto_mover.py` (metre stage). The dev Movement Speed slider is a **multiplier** on that (and on WASD `BASE_CCT_SPEED = 5.0`). Seat / POI / exit auto-move share the same mover.
+- OSM street legs stay ~7.5 m/s via `OSM_SEGMENT_SPEED` (`7.5 / 1.4`) — `route-composer.mdc` / `osm-route-overlay.mdc`. The NavMesh walk out to that street uses the same pace. After the route comes back onto the nodemap, speed returns to the indoor 1× base. Do not raise the indoor base to restore OSM pace.
+- Casual FP point-click: must hit walkable NavMesh in 3D (`PATHFIND_CLICK_ON_MESH_M` = 0.50 m); wall/counter collider → no walk (`ignored_click:off_navmesh`). Path length cap `PLAYER_CLICK_MAX_PATH_M` = **25 m** — `navmesh-path-refinement.mdc`. Rich-media medium-range walks use approach floor snap — `interactions-approach.mdc`.
 
 ## Key files
-- `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_CM_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `web_input_wiring.py`
+- `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_M_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `web_input_wiring.py`
 - `younite.usd_viewer_player_core_extension`
 - `younite.navmesh_route_extension` → `route_engine/player_route.py`, `route_engine/constants.py` (click caps + on-mesh guard)
 
 ## Do not
 - Load CCT on demand after startup, or steal keyboard focus from the stream video.
 - Drive WASD through a parallel mover beside `PlayerUpdateLoop`.
-- Restore OSM ~15 m/s by raising `BASE_WALK_SPEED_CM_PER_S` — retune `OSM_SEGMENT_SPEED` (and keep the overlay alias) instead.
+- Implement noclip / fly-through-walls as a second CCT driver — `player-fly-mode.mdc`.
+- Change OSM pace by raising `BASE_WALK_SPEED_M_PER_S` — retune `OSM_SEGMENT_SPEED` (and keep the overlay alias) instead.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -63,6 +64,7 @@ Mobile joystick ── joystickInput msg ──────► WebInputWiring
                                                     │
                                                     ▼
                                           ManualMovementRouter.drive()
+                                             ├─ fly mode → FirstPersonFlyMover (`player-fly-mode.mdc`)
                                              ├─ birdEye → BirdEyeUsdTranslateMover
                                              └─ firstPerson → FirstPersonCctMover
                                                                   │
@@ -75,7 +77,7 @@ Mobile joystick ── joystickInput msg ──────► WebInputWiring
 
 The `@nvidia/omniverse-webrtc-streaming-library` SDK only forwards keyboard events to Kit's `carb.input` when the `<video id="remote-video">` element **has browser focus**. Clicking any UI control (hamburger menu, mode switcher, etc.) moves focus away from the video, silently breaking WASD input.
 
-**Solution**: `StreamOnlyWindow.tsx` has a `useEffect` that, when `controlMode === 'wasd'`:
+**Solution**: `StreamOnlyWindow.tsx` has a `useEffect` that, when `controlMode === 'wasd'` **or** `playerFlyMode` (dev Tools fly — `player-fly-mode.mdc`):
 1. Sets `tabIndex=0` on the video element (makes it focusable)
 2. Calls `video.focus()` to grab focus immediately
 3. Listens for `blur` events and refocuses the video via `requestAnimationFrame`
@@ -198,7 +200,7 @@ Orchestrator-owned smooth yaw lives in **`navigation_orchestrator_service.py`** 
 
 **Cancel / snap:** `stop_face_turn_if_active()` (e.g. `immediateViewAngles` after teleport). Subscription failure falls back to `_apply_yaw_instant`.
 
-**Look-ahead for route start:** `FACE_LOOK_AHEAD_DIST` = **800** stage units along the polyline before computing world yaw.
+**Look-ahead for route start:** `FACE_LOOK_AHEAD_DIST` = **8** m along the polyline before computing world yaw.
 
 ## Movement speed
 
@@ -208,10 +210,10 @@ The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-base
 
 | Mode | Where speed is read | Mechanism |
 |------|-------------------|-----------|
-| WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step; base **500 cm/s** (`BASE_CCT_SPEED`) × slider |
-| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **140 cm/s** (`BASE_WALK_SPEED_CM_PER_S`, ~1.4 m/s); **120 cm** ease-in, **450 cm** ease-out (smoothstep, min 5% speed) |
-| Bird-eye (touch drag-pan) | `_movement_speed_multiplier` + `pan_gesture_multiplier` (default 1.0) | `BirdEyeUsdTranslateMover` — `BIRD_EYE_BASE_SPEED_CM` × `BIRD_EYE_GESTURE_PAN_SPEED_MULT` (4.0) × global speed × runtime tune. Analog forward/right are **normalized** to unit direction — tune applies on `move_speed`, not swipe size (`bird-eye-map-controls.mdc`) |
-| Bird-eye (WASD) | `_movement_speed_multiplier` | Same mover with `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) — no `pan_gesture_multiplier` |
+| WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step; base **5 m/s** (`BASE_CCT_SPEED`) × slider |
+| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **1.4 m/s** (`BASE_WALK_SPEED_M_PER_S`); **1.2 m** ease-in, **4.5 m** ease-out (smoothstep, min 5% speed) |
+| Bird-eye (finger drag-pan) | — | World-locked (`world-grab.mdc`); ignores movement-speed and pan-speed sliders |
+| Bird-eye (WASD) | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover` with `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) |
 
 ### CCT speed initialization
 
@@ -255,7 +257,8 @@ Per-frame, reads `h._camera_view_type`:
 | `runtime/update_loop.py` | Per-frame hub: reads `payload["dt"]`, calls auto-mover + input controller + framer |
 | `inputs/point_click/ease_helpers.py` | Shared smoothstep + coast helpers (walk, face-turn, bird-eye pan/yaw) |
 | `inputs/point_click/auto_mover.py` | `PointClickAutoMover` — polyline walk, ease-in/out (`EASE_*` class constants) |
-| `inputs/point_click/touch_look_handler.py` | Stream drag-look + FP/bird-eye release coast; see `touch-look.mdc` |
+| `inputs/point_click/touch_look_handler.py` | Analog look leftover (keyboard / cluster-tap); see `touch-look.mdc` |
+| `inputs/point_click/world_grab_handler.py` | Stream hold-and-drag lock; see `world-grab.mdc` |
 | `inputs/point_click/navigation_orchestrator_service.py` | Face-turn ease + nav state; `_on_face_turn_update` uses `payload["dt"]` |
 | `movement_modes/bird_eye_yaw_service.py` | Bird-eye map rotation + `birdEyeYawEnd` coast |
 | `cct_driver.py` | `FirstPersonCctMover` — translates input to CCT control_state |
@@ -278,7 +281,8 @@ Per-frame, reads `h._camera_view_type`:
 
 ## Related topics
 
-- Touch/drag look + release coast: `.cursor/rules/topics/touch-look.mdc`
+- Stream hold-and-drag: `.cursor/rules/topics/world-grab.mdc`
+- Analog look leftovers: `.cursor/rules/topics/touch-look.mdc`
 - Camera view switching & spawnpoints: `.cursor/rules/topics/camera-teleport.mdc`
 - Stage init / loading phases: `.cursor/rules/topics/stage-init.mdc`
 - Events 2.0 patterns: `.cursor/rules/topics/events-api.mdc`

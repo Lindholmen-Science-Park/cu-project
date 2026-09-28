@@ -8,7 +8,7 @@ from .types import Vec3
 
 
 def scan_navshortcut_node_positions() -> Dict[str, Vec3]:
-    """Return {prim_path: world_xyz_cm} for every leaf Xform under /World/NavShortcuts."""
+    """Return {prim_path: world_xyz_m} for every leaf Xform under /World/NavShortcuts."""
     positions: Dict[str, Vec3] = {}
     try:
         import omni.usd

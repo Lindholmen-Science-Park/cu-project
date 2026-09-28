@@ -377,14 +377,24 @@ def apply_sky_control(raw_payload):
                     else:
                         set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
 
+        # Refresh the viewport camera after lights are ready so weather
+        # changes take effect. Do not poke during player-ready / IBL cycle.
+        lights_ready = False
         try:
-            from omni.kit.viewport.utility import get_active_viewport
+            import carb
 
-            viewport = get_active_viewport()
-            if viewport:
-                viewport.set_active_camera(viewport.get_active_camera())
+            lights_ready = bool(carb.settings.get_settings().get("/younite/stage/initialized"))
         except Exception:
-            pass
+            lights_ready = False
+        if lights_ready:
+            try:
+                from omni.kit.viewport.utility import get_active_viewport
+
+                viewport = get_active_viewport()
+                if viewport:
+                    viewport.set_active_camera(viewport.get_active_camera())
+            except Exception:
+                pass
 
         if not distant_light_prim:
             return "no_light"
@@ -396,4 +406,139 @@ def apply_sky_control(raw_payload):
         import traceback
         print(traceback.format_exc())
         return "no_env"
+
+
+_ENV_PATH = "/World/Environment"
+# Dome recentre only — never write shader CloudTime (per-frame or 1 Hz).
+_FOLLOW_EPSILON_M = 8.0
+_FOLLOW_INTERVAL_S = 0.35
+
+_runtime_sub = None
+_last_follow = None
+_follow_age = 0.0
+
+
+def _event_dt(event) -> float:
+    try:
+        payload = getattr(event, "payload", None) or {}
+        if isinstance(payload, dict):
+            dt = float(payload.get("dt", 0.0))
+            if dt > 0.0:
+                return dt
+    except Exception:
+        pass
+    return 1.0 / 60.0
+
+
+def _viewport_camera_world_pos():
+    try:
+        import omni.usd
+        from omni.kit.viewport.utility import get_active_viewport
+        from pxr import Usd, UsdGeom
+
+        viewport = get_active_viewport()
+        if not viewport:
+            return None
+        cam_path = viewport.get_active_camera()
+        if not cam_path:
+            return None
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return None
+        prim = stage.GetPrimAtPath(cam_path)
+        if not prim or not prim.IsValid():
+            return None
+        matrix = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        t = matrix.ExtractTranslation()
+        return (float(t[0]), float(t[1]), float(t[2]))
+    except Exception:
+        return None
+
+
+def snap_sky_dome_to_camera() -> bool:
+    """Place ``/World/Environment`` on the viewport camera.
+
+    Cumulus ``SkySphere`` stays scale 10000 (~100 m on the metre stage). The
+    city is kilometres across and offset from origin; growing the mesh is not
+    safe. The camera must sit at the dome centre or the sky is black.
+    Returns True if a snap was written.
+    """
+    global _last_follow
+    try:
+        import omni.usd
+        from pxr import Gf, Usd, UsdGeom
+
+        pos = _viewport_camera_world_pos()
+        if pos is None:
+            return False
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            return False
+        env = stage.GetPrimAtPath(_ENV_PATH)
+        if not env or not env.IsValid():
+            return False
+
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            tr = env.GetAttribute("xformOp:translate")
+            if not tr:
+                UsdGeom.Xformable(env).AddTranslateOp()
+                tr = env.GetAttribute("xformOp:translate")
+            if not tr:
+                return False
+            tr.Set(Gf.Vec3d(pos[0], pos[1], pos[2]))
+            _last_follow = pos
+        return True
+    except Exception:
+        return False
+
+
+def _on_sky_runtime_update(event) -> None:
+    global _follow_age
+    if _last_follow is None:
+        snap_sky_dome_to_camera()
+        return
+    dt = _event_dt(event)
+    _follow_age += dt
+    if _follow_age < _FOLLOW_INTERVAL_S:
+        return
+    _follow_age = 0.0
+    pos = _viewport_camera_world_pos()
+    if pos is None:
+        return
+    last = _last_follow
+    dx = pos[0] - last[0]
+    dy = pos[1] - last[1]
+    dz = pos[2] - last[2]
+    if dx * dx + dy * dy + dz * dz < _FOLLOW_EPSILON_M * _FOLLOW_EPSILON_M:
+        return
+    snap_sky_dome_to_camera()
+
+
+def start_sky_runtime() -> None:
+    """Recentre the environment dome when the camera walks away."""
+    global _runtime_sub, _last_follow, _follow_age
+    if _runtime_sub is not None:
+        return
+    _last_follow = None
+    _follow_age = 0.0
+    try:
+        import carb.eventdispatcher
+        import omni.kit.app
+
+        ed = carb.eventdispatcher.get_eventdispatcher()
+        _runtime_sub = ed.observe_event(
+            observer_name="younite.weather_and_seasons_extension/sky_service/runtime",
+            event_name=omni.kit.app.GLOBAL_EVENT_UPDATE,
+            on_event=_on_sky_runtime_update,
+            order=0,
+        )
+    except Exception as exc:
+        print(f"[sky] runtime start failed: {exc}")
+
+
+def stop_sky_runtime() -> None:
+    global _runtime_sub, _last_follow
+    _runtime_sub = None
+    _last_follow = None
+
 

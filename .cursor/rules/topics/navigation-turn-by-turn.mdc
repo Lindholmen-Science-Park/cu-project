@@ -87,5 +87,5 @@ Full NavMesh **re-queries** still follow **`recalc_interval`** on `RouteConfig` 
 
 - Distance/time and lightweight measure overview: `.cursor/rules/topics/route-measurement.mdc`
 - Path polyline refinement (straighten, smooth): `.cursor/rules/topics/navmesh-path-refinement.mdc`
-- Corridor multi-segment routes: `.cursor/rules/topics/waypoint-routing.mdc`
+- Corridor multi-segment routes: `.cursor/rules/topics/navigation-graph.mdc` (`waypoint-routing.mdc` is retired)
 - Seat flow: `.cursor/rules/topics/seat-navigation.mdc`

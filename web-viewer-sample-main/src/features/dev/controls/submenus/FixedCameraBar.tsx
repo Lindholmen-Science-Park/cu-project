@@ -1,7 +1,16 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { sendMessage, FIXED_CAMERAS } from '../../../streaming/messaging';
+import { sendMessage, FIXED_CAMERAS, isEditableFixedCameraId, isPlacedCameraId } from '../../../streaming/messaging';
 import { useEnvironment, useControl, useAppUI } from '../../../streaming/contexts';
 import { LENS_PRESETS, ZOOM_STEP } from './types';
+
+type NudgeDirection = 'up' | 'down' | 'left' | 'right';
+type RotateNudge = 'yawLeft' | 'yawRight' | 'pitchUp' | 'pitchDown';
+
+const ROTATE_NUDGE_DEG = 2;
+
+const fmtScene = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : '—');
+const fmtGeo = (v: number | undefined) => (v != null && Number.isFinite(v) ? v.toFixed(6) : '—');
+const fmtDeg = (v: number | undefined) => (v != null && Number.isFinite(v) ? v.toFixed(1) : '—');
 
 interface Props {
     fixedCameras?: { id: string; label: string }[];
@@ -17,6 +26,7 @@ const FixedCameraBar: React.FC<Props> = ({ fixedCameras: fixedCamerasProp }) => 
 
     const activeFixedCamera = env.activeFixedCamera;
     const placedCameras = env.placedCameras ?? [];
+    const placedCameraPosition = env.placedCameraPosition;
     const onRemovePlacedCamera = env.handleRemovePlacedCamera;
     const cameraAreaCubesVisible = env.cameraAreaCubesVisible;
     const onCameraAreaCubesToggle = env.handleCameraAreaCubesToggle;
@@ -26,18 +36,53 @@ const FixedCameraBar: React.FC<Props> = ({ fixedCameras: fixedCamerasProp }) => 
         [env.handleFixedCameraChange, ctrl.controlMode],
     );
 
-    const isPlacedCamera = !!(activeFixedCamera && activeFixedCamera.startsWith('placed_cam_'));
+    const isPlacedCamera = isPlacedCameraId(activeFixedCamera);
+    const isEditableFixedCamera = isEditableFixedCameraId(activeFixedCamera);
     const [capturePopupOpen, setCapturePopupOpen] = useState(false);
+    const [adjustPanelOpen, setAdjustPanelOpen] = useState(false);
+    const [coordsOpen, setCoordsOpen] = useState(false);
     const [currentFocalLength, setCurrentFocalLength] = useState(12);
     const prevCameraRef = useRef(activeFixedCamera);
 
     useEffect(() => {
         if (activeFixedCamera !== prevCameraRef.current) {
             prevCameraRef.current = activeFixedCamera;
-            if (activeFixedCamera && activeFixedCamera.startsWith('placed_cam_')) {
+            if (activeFixedCamera && isPlacedCameraId(activeFixedCamera)) {
                 setCurrentFocalLength(12);
             }
+            setAdjustPanelOpen(false);
+            setCoordsOpen(false);
         }
+    }, [activeFixedCamera]);
+
+    useEffect(() => {
+        if (!isEditableFixedCameraId(activeFixedCamera)) return;
+        sendMessage('placedCameraPositionRequest', { cameraId: activeFixedCamera });
+    }, [activeFixedCamera]);
+
+    const handleNudge = useCallback((direction: NudgeDirection) => {
+        if (!activeFixedCamera) return;
+        sendMessage('placedCameraNudge', { cameraId: activeFixedCamera, direction });
+    }, [activeFixedCamera]);
+
+    const positionForActive =
+        placedCameraPosition?.cameraId === activeFixedCamera ? placedCameraPosition : null;
+
+    useEffect(() => {
+        if (positionForActive?.focalLength != null) {
+            setCurrentFocalLength(positionForActive.focalLength);
+        }
+    }, [positionForActive?.focalLength, positionForActive?.cameraId]);
+
+    const handleRotateNudge = useCallback((kind: RotateNudge) => {
+        if (!activeFixedCamera) return;
+        const deltas: Record<RotateNudge, { deltaYaw: number; deltaPitch: number }> = {
+            yawLeft: { deltaYaw: -ROTATE_NUDGE_DEG, deltaPitch: 0 },
+            yawRight: { deltaYaw: ROTATE_NUDGE_DEG, deltaPitch: 0 },
+            pitchUp: { deltaYaw: 0, deltaPitch: ROTATE_NUDGE_DEG },
+            pitchDown: { deltaYaw: 0, deltaPitch: -ROTATE_NUDGE_DEG },
+        };
+        sendMessage('placedCameraRotate', { cameraId: activeFixedCamera, ...deltas[kind] });
     }, [activeFixedCamera]);
 
     const handleLensChange = useCallback((focalLength: number) => {
@@ -129,98 +174,117 @@ const FixedCameraBar: React.FC<Props> = ({ fixedCameras: fixedCamerasProp }) => 
                 </div>
             )}
 
-            {/* Lens controls — placed camera only */}
-            {isPlacedCamera && (
-                <div className="fixed-camera-bar" style={{ top: 'auto', bottom: 60, gap: 6 }}>
+            {isEditableFixedCamera && (
+                <div className="fixed-camera-adjust-dock">
                     <button
                         type="button"
-                        className="fixed-camera-bar-btn"
-                        onClick={() => handleLensChange(currentFocalLength - ZOOM_STEP)}
-                        title="Zoom out (wider)"
-                        style={{ fontWeight: 700, fontSize: 16, padding: '4px 12px' }}
+                        className={`fixed-camera-bar-btn fixed-camera-adjust-toggle ${adjustPanelOpen ? 'active' : ''}`}
+                        onClick={() => setAdjustPanelOpen((open) => !open)}
+                        aria-expanded={adjustPanelOpen}
+                        aria-controls="fixed-camera-adjust-panel"
                     >
-                        &minus;
+                        {adjustPanelOpen ? 'Hide adjust ▾' : 'Adjust camera ▸'}
                     </button>
-                    {LENS_PRESETS.map((p) => (
-                        <button
-                            key={p.label}
-                            type="button"
-                            className={`fixed-camera-bar-btn ${currentFocalLength === p.focalLength ? 'active' : ''}`}
-                            onClick={() => handleLensChange(p.focalLength)}
-                            title={`${p.focalLength}mm`}
-                        >
-                            {p.label}
-                        </button>
-                    ))}
-                    <button
-                        type="button"
-                        className="fixed-camera-bar-btn"
-                        onClick={() => handleLensChange(currentFocalLength + ZOOM_STEP)}
-                        title="Zoom in (tighter)"
-                        style={{ fontWeight: 700, fontSize: 16, padding: '4px 12px' }}
-                    >
-                        +
-                    </button>
-                    <span style={{ fontSize: 12, color: '#b3b3b3', minWidth: 44, textAlign: 'center' }}>
-                        {currentFocalLength}mm
-                    </span>
-                    <div style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.2)', margin: '0 2px' }} />
-                    <div style={{ position: 'relative' }}>
-                        <button
-                            type="button"
-                            className={`fixed-camera-bar-btn ${capturePopupOpen ? 'active' : ''}`}
-                            onClick={() => setCapturePopupOpen(prev => !prev)}
-                            title="Capture viewport"
-                            style={{ padding: '4px 12px' }}
-                        >
-                            {viewportCaptureStatus === 'capturing' ? '⏳' : '📸'} Capture
-                        </button>
-                        {capturePopupOpen && (
-                            <div
-                                onPointerDown={(e) => e.stopPropagation()}
-                                style={{
-                                    position: 'absolute', bottom: '100%', left: '50%', transform: 'translateX(-50%)',
-                                    marginBottom: 8, display: 'flex', gap: 4, padding: 6,
-                                    background: 'rgba(0,0,0,0.9)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.2)',
-                                    backdropFilter: 'blur(12px)', boxShadow: '0 8px 24px rgba(0,0,0,0.6)', whiteSpace: 'nowrap',
-                                }}
-                            >
-                                <button
-                                    type="button"
-                                    className="fixed-camera-bar-btn"
-                                    style={{ padding: '6px 14px', fontSize: 13 }}
-                                    onClick={() => {
-                                        const camLabel = placedCameras.find(c => c.id === activeFixedCamera)?.label ?? 'camera';
-                                        doSnapshotCapture(`${camLabel}_${currentFocalLength}mm`);
-                                        setCapturePopupOpen(false);
-                                    }}
-                                    title="Instant capture from stream"
-                                >
-                                    📷 Snapshot
-                                </button>
-                                <button
-                                    type="button"
-                                    className="fixed-camera-bar-btn"
-                                    style={{ padding: '6px 14px', fontSize: 13 }}
-                                    disabled={viewportCaptureStatus === 'capturing'}
-                                    onClick={() => { doRenderedCapture(); setCapturePopupOpen(false); }}
-                                    title="Full GPU quality from Kit"
-                                >
-                                    {viewportCaptureStatus === 'capturing' ? '⏳ Rendering...' : '🎨 Rendered'}
-                                </button>
+                    {adjustPanelOpen && (
+                        <div id="fixed-camera-adjust-panel" className="fixed-camera-adjust-panel">
+                            <div className="fixed-camera-adjust-row">
+                                <span className="fixed-camera-adjust-label">Move</span>
+                                <div className="fixed-camera-adjust-btns">
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleNudge('up')} title="Up 10 cm" aria-label="Move up">↑</button>
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleNudge('left')} title="Left 10 cm" aria-label="Move left">←</button>
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleNudge('right')} title="Right 10 cm" aria-label="Move right">→</button>
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleNudge('down')} title="Down 10 cm" aria-label="Move down">↓</button>
+                                </div>
                             </div>
-                        )}
-                    </div>
-                    {onRemovePlacedCamera && activeFixedCamera && (
-                        <button
-                            type="button"
-                            className="fixed-camera-bar-btn"
-                            onClick={() => { onRemovePlacedCamera(activeFixedCamera); onFixedCameraChange(null); }}
-                            title="Remove this camera"
-                            style={{ color: '#ff5555', fontWeight: 600, padding: '4px 12px' }}
-                        >
-                            Remove
-                        </button>
+                            <div className="fixed-camera-adjust-row">
+                                <span className="fixed-camera-adjust-label">Pan</span>
+                                <div className="fixed-camera-adjust-btns">
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleRotateNudge('yawLeft')} title="Pan left 2°" aria-label="Pan left">◀</button>
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleRotateNudge('yawRight')} title="Pan right 2°" aria-label="Pan right">▶</button>
+                                </div>
+                            </div>
+                            <div className="fixed-camera-adjust-row">
+                                <span className="fixed-camera-adjust-label">Tilt</span>
+                                <div className="fixed-camera-adjust-btns">
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleRotateNudge('pitchUp')} title="Tilt up 2° (nose up)" aria-label="Tilt up">▲</button>
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleRotateNudge('pitchDown')} title="Tilt down 2° (nose down)" aria-label="Tilt down">▼</button>
+                                </div>
+                            </div>
+                            <div className="fixed-camera-adjust-row fixed-camera-lens-row">
+                                <span className="fixed-camera-adjust-label">Lens</span>
+                                <div className="fixed-camera-adjust-btns fixed-camera-lens-btns">
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleLensChange(currentFocalLength - ZOOM_STEP)} title="Wider">&minus;</button>
+                                    <span className="fixed-camera-lens-mm">{Math.round(currentFocalLength)}mm</span>
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-mini-btn" onClick={() => handleLensChange(currentFocalLength + ZOOM_STEP)} title="Tighter">+</button>
+                                    {LENS_PRESETS.map((p) => (
+                                        <button
+                                            key={p.label}
+                                            type="button"
+                                            className={`fixed-camera-bar-btn fixed-camera-mini-btn ${currentFocalLength === p.focalLength ? 'active' : ''}`}
+                                            onClick={() => handleLensChange(p.focalLength)}
+                                            title={`${p.focalLength}mm`}
+                                        >
+                                            {p.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="fixed-camera-adjust-row">
+                                <button
+                                    type="button"
+                                    className="fixed-camera-bar-btn fixed-camera-coords-toggle"
+                                    onClick={() => setCoordsOpen((v) => !v)}
+                                    aria-expanded={coordsOpen}
+                                >
+                                    {coordsOpen ? 'Hide coords ▴' : 'Show coords ▾'}
+                                </button>
+                                <div className="fixed-camera-capture-wrap">
+                                    <button
+                                        type="button"
+                                        className={`fixed-camera-bar-btn fixed-camera-mini-btn ${capturePopupOpen ? 'active' : ''}`}
+                                        onClick={() => setCapturePopupOpen((prev) => !prev)}
+                                        title="Capture"
+                                    >
+                                        📸
+                                    </button>
+                                    {capturePopupOpen && (
+                                        <div className="fixed-camera-capture-popup" onPointerDown={(e) => e.stopPropagation()}>
+                                            <button type="button" className="fixed-camera-bar-btn fixed-camera-capture-option" onClick={() => {
+                                                const camLabel = placedCameras.find(c => c.id === activeFixedCamera)?.label
+                                                    ?? fixedCameras.find(c => c.id === activeFixedCamera)?.label ?? 'camera';
+                                                doSnapshotCapture(`${camLabel}_${currentFocalLength}mm`);
+                                                setCapturePopupOpen(false);
+                                            }}>Snapshot</button>
+                                            <button type="button" className="fixed-camera-bar-btn fixed-camera-capture-option" disabled={viewportCaptureStatus === 'capturing'} onClick={() => { doRenderedCapture(); setCapturePopupOpen(false); }}>Rendered</button>
+                                        </div>
+                                    )}
+                                </div>
+                                {isPlacedCamera && onRemovePlacedCamera && activeFixedCamera && (
+                                    <button type="button" className="fixed-camera-bar-btn fixed-camera-remove-btn fixed-camera-mini-btn" onClick={() => { onRemovePlacedCamera(activeFixedCamera); onFixedCameraChange(null); }} title="Remove">✕</button>
+                                )}
+                            </div>
+                            {coordsOpen && (
+                                <div className="placed-camera-coords" aria-live="polite">
+                                    <div className="placed-camera-coords-row">
+                                        <span className="placed-camera-coords-label">OV</span>
+                                        <span>{fmtScene(positionForActive?.x ?? NaN)}, {fmtScene(positionForActive?.y ?? NaN)}, {fmtScene(positionForActive?.z ?? NaN)}</span>
+                                    </div>
+                                    <div className="placed-camera-coords-row">
+                                        <span className="placed-camera-coords-label">Look</span>
+                                        <span>yaw {fmtDeg(positionForActive?.yaw)}° · pitch {fmtDeg(positionForActive?.pitch)}°</span>
+                                    </div>
+                                    {positionForActive?.geoReady ? (
+                                        <div className="placed-camera-coords-row">
+                                            <span className="placed-camera-coords-label">WGS84</span>
+                                            <span>{fmtGeo(positionForActive.lat)}, {fmtGeo(positionForActive.lon)}</span>
+                                        </div>
+                                    ) : null}
+                                    {!isPlacedCamera && (
+                                        <div className="placed-camera-coords-row placed-camera-coords-muted">Session edits — copy to camera_layer.usda to persist.</div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     )}
                 </div>
             )}

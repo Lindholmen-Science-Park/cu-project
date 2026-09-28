@@ -14,11 +14,11 @@ from pxr import Gf, UsdGeom
 from younite.payload_orchestrator_core_extension import batch_show_hide, show_hide
 
 from .air_quality_stations import (
-    _ANCHOR_BEACON_LIFT_CM,
-    _BEACON_RADIUS_CM,
+    _ANCHOR_BEACON_LIFT_M,
+    _BEACON_RADIUS_M,
     _POLE_AND_BEACON_RGB,
-    _POLE_HEIGHT_CM,
-    _POLE_RADIUS_CM,
+    _POLE_HEIGHT_M,
+    _POLE_RADIUS_M,
     _clamp01,
     _sanitize_id,
 )
@@ -33,13 +33,13 @@ def _path_to_station_id(station_path: str) -> str:
     return parts[-1] if parts else ""
 
 
-def _bike_halo_radius_cm(bikes: int) -> float:
+def _bike_halo_radius_m(bikes: int) -> float:
     try:
         b = int(bikes)
     except Exception:
         b = 0
     b = max(0, min(80, b))
-    return 1800.0 + float(b) * 95.0
+    return 18.0 + float(b) * 0.95
 
 
 def _bike_crown_color(bikes: int, docks: int) -> Tuple[float, float, float]:
@@ -250,12 +250,12 @@ class BikeShareStationsService:
             pole_path = f"{path}/Pole"
             cyl = UsdGeom.Cylinder.Define(stage, pole_path)
             if cyl:
-                cyl.GetHeightAttr().Set(_POLE_HEIGHT_CM)
-                cyl.GetRadiusAttr().Set(_POLE_RADIUS_CM)
+                cyl.GetHeightAttr().Set(_POLE_HEIGHT_M)
+                cyl.GetRadiusAttr().Set(_POLE_RADIUS_M)
                 pxf = UsdGeom.Xformable(cyl)
                 pxf.ClearXformOpOrder()
                 pxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                    Gf.Vec3d(0.0, _POLE_HEIGHT_CM * 0.5, 0.0)
+                    Gf.Vec3d(0.0, _POLE_HEIGHT_M * 0.5, 0.0)
                 )
                 pxf.AddRotateXOp(UsdGeom.XformOp.PrecisionDouble).Set(-90.0)
                 pprim = stage.GetPrimAtPath(pole_path)
@@ -272,13 +272,13 @@ class BikeShareStationsService:
                 show_hide(pole_path, True, source=SOURCE)
 
             halo_path = f"{path}/Halo"
-            halo_r = _bike_halo_radius_cm(bikes)
+            halo_r = _bike_halo_radius_m(bikes)
             sph = UsdGeom.Sphere.Define(stage, halo_path)
             if sph:
                 sph.GetRadiusAttr().Set(halo_r)
                 sxf = UsdGeom.Xformable(sph)
                 sxf.ClearXformOpOrder()
-                crown_y = _POLE_HEIGHT_CM + halo_r
+                crown_y = _POLE_HEIGHT_M + halo_r
                 sxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(0.0, crown_y, 0.0))
                 hprim = stage.GetPrimAtPath(halo_path)
                 if hprim and hprim.IsValid():
@@ -288,10 +288,10 @@ class BikeShareStationsService:
             beacon_path = f"{path}/Beacon"
             bsp = UsdGeom.Sphere.Define(stage, beacon_path)
             if bsp:
-                bsp.GetRadiusAttr().Set(_BEACON_RADIUS_CM)
+                bsp.GetRadiusAttr().Set(_BEACON_RADIUS_M)
                 bxf = UsdGeom.Xformable(bsp)
                 bxf.ClearXformOpOrder()
-                by = _BEACON_RADIUS_CM + _ANCHOR_BEACON_LIFT_CM
+                by = _BEACON_RADIUS_M + _ANCHOR_BEACON_LIFT_M
                 bxf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(0.0, by, 0.0))
                 b_mat = f"{path}/MatBeacon"
                 _make_preview_emissive_material(
@@ -336,7 +336,7 @@ class BikeShareStationsService:
                 sid = _path_to_station_id(path)
                 bikes, docks = self._read_root_bikes_docks(path)
                 base = _bike_crown_color(bikes, docks)
-                base_r = float(_bike_halo_radius_cm(bikes))
+                base_r = float(_bike_halo_radius_m(bikes))
                 selected = bool(hi) and sid == hi
 
                 if selected:
@@ -363,7 +363,7 @@ class BikeShareStationsService:
                         hx = UsdGeom.Xformable(hprim)
                         hx.ClearXformOpOrder()
                         hx.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(
-                            Gf.Vec3d(0.0, float(_POLE_HEIGHT_CM) + float(hr), 0.0)
+                            Gf.Vec3d(0.0, float(_POLE_HEIGHT_M) + float(hr), 0.0)
                         )
                     except Exception:
                         pass

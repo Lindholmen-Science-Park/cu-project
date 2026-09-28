@@ -4,7 +4,7 @@
   "kinds": {
     "spatialSound": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
       "approach": {
         "distanceMeters": 2.0,
@@ -22,7 +22,7 @@
     },
     "video360": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
       "approach": {
         "distanceMeters": 2.0,
@@ -40,7 +40,7 @@
     },
     "videobook": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": { "type": "proximity", "radiusMeters": 3, "activation": "always" },
       "approach": {
         "distanceMeters": 2.0,
@@ -57,14 +57,14 @@
     },
     "coin": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": {
         "type": "proximity",
         "radiusMeters": 3,
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -72,14 +72,14 @@
     },
     "toilet": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": {
         "type": "proximity",
         "radiusMeters": 3,
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -87,14 +87,14 @@
     },
     "quietArea": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": {
         "type": "proximity",
         "radiusMeters": 3,
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -102,14 +102,14 @@
     },
     "emergencyExit": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": {
         "type": "proximity",
         "radiusMeters": 3,
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -117,14 +117,14 @@
     },
     "kiosk": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": {
         "type": "proximity",
         "radiusMeters": 3,
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -132,14 +132,14 @@
     },
     "ticketOffice": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": {
         "type": "proximity",
         "radiusMeters": 3,
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
@@ -147,17 +147,27 @@
     },
     "elevator": {
       "interactionType": "icon",
-      "scene": ["main_scene", "main_scene_light"],
+      "scene": "main_scene",
       "trigger": {
         "type": "proximity",
         "radiusMeters": 3,
         "maxVerticalMeters": 1.5,
         "activation": "always"
       },
-      "position": { "type": "xform", "positionOffset": [0, 80, 0] },
+      "position": { "type": "xform", "positionOffset": [0, 0.80, 0] },
       "approach": { "distanceMeters": 2.0 },
       "iconConfig": {
         "mediaType": "coinPoi"
+      }
+    },
+    "avatar": {
+      "interactionType": "npc",
+      "scene": "main_scene",
+      "trigger": { "type": "proximity", "radiusMeters": 4, "activation": "always" },
+      "approach": { "distanceMeters": 3.0 },
+      "position": { "type": "xform", "positionOffset": [0, 1.70, 0] },
+      "npcConfig": {
+        "avatarPayloadMount": "AvatarModel"
       }
     }
   }

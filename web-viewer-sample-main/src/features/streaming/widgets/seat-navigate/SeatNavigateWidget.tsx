@@ -13,9 +13,9 @@ import {
     getWheelchairSeatsForRow,
 } from './constants';
 import { requestSeatTeleportFromBirdEyeCheck } from './seatBirdEyeTeleportRpc';
+import { beginDirectionsCover, endDirectionsCover } from '../../components/loading/directionsCoverRequest';
 import { useBottomSheet } from './hooks/useBottomSheet';
 import { useModalAccessibility } from '../../hooks/useModalAccessibility';
-import { FOCUSABLE_SELECTOR } from '../../hooks/useFocusTrap';
 import { useSeatSheetForeground } from '../../hooks/useSeatSheetForeground';
 import { useCuModeSwitching } from './hooks/useCuModeSwitching';
 import SeatFormBody from './components/SeatFormBody';
@@ -48,6 +48,9 @@ const SeatNavigateWidget: React.FC = () => {
     const forceExpandSignal = appUI.seatForceExpandSignal;
     const initialDraft = appUI.seatPanelDraft;
     const onDraftChange = appUI.setSeatPanelDraft;
+    const seatFindPrefill = appUI.seatFindPrefill;
+    const appliedSeatPrefillIdRef = useRef(0);
+    const requestedSeatModeRef = useRef<string | null>(null);
 
     const { t } = useTranslation();
 
@@ -99,6 +102,7 @@ const SeatNavigateWidget: React.FC = () => {
         sheetCollapsed,
         cuSheetShellStyle,
         requestClose,
+        requestCloseFromPointer,
         expandFromPeek,
         onSheetShellAnimationEnd,
         onHandlePointerDown,
@@ -115,7 +119,11 @@ const SeatNavigateWidget: React.FC = () => {
     const seatDockRef = useRef<HTMLDivElement>(null);
     const seatSheetForeground = useSeatSheetForeground();
     const cuSeatPanelVisible = seatSheetForeground;
-    useModalAccessibility(seatDockRef, { enabled: cuSeatPanelVisible });
+    useModalAccessibility(seatDockRef, {
+        enabled: cuSeatPanelVisible,
+        skipInitialFocus:
+            typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches,
+    });
 
     // WCAG 2.1.1 — Escape closes the dialog; defer to open seat dropdowns first.
     useEffect(() => {
@@ -130,25 +138,6 @@ const SeatNavigateWidget: React.FC = () => {
         window.addEventListener('keydown', onKeyDown, true);
         return () => window.removeEventListener('keydown', onKeyDown, true);
     }, [cuSeatPanelVisible, requestClose]);
-
-    // When opened over Search/Controls menu, move focus into the sheet (menu is `inert` behind it).
-    useEffect(() => {
-        if (!cuSeatPanelVisible) return;
-        const raf = requestAnimationFrame(() => {
-            const dock = seatDockRef.current;
-            if (!dock) return;
-            const items = Array.from(
-                dock.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-            ).filter((el) => el.getAttribute('aria-hidden') !== 'true');
-            const closeBtn = dock.querySelector<HTMLElement>('.cu-seat-panel__close');
-            const target =
-                (closeBtn && items.includes(closeBtn) ? closeBtn : null) ??
-                items.find((el) => !el.classList.contains('cu-seat-panel__handlebar-hit')) ??
-                items[0];
-            target?.focus({ preventScroll: true });
-        });
-        return () => cancelAnimationFrame(raf);
-    }, [cuSeatPanelVisible, forceExpandSignal]);
 
     useEffect(() => {
         if (!hideBottomSheetHandlebar) return;
@@ -254,17 +243,41 @@ const SeatNavigateWidget: React.FC = () => {
         }
     }, [seat, availableSeats]);
 
-    // Sync draft to parent
+    // Sync draft to parent. Hold this while a Saga prefill is still being applied,
+    // or the empty form would overwrite the section, row, and seat just requested.
     useEffect(() => {
+        if (seatFindPrefill && seatFindPrefill.id !== appliedSeatPrefillIdRef.current) return;
         onDraftChange?.({ section, row, seat });
-    }, [section, row, seat, onDraftChange]);
+    }, [section, row, seat, onDraftChange, seatFindPrefill]);
 
     // Sync cleared draft back to local state (e.g. after successful seat arrival)
     useEffect(() => {
+        if (seatFindPrefill && seatFindPrefill.id !== appliedSeatPrefillIdRef.current) return;
         if (!initialDraft.section && !initialDraft.row && !initialDraft.seat) {
             clearFormFields();
         }
-    }, [initialDraft, clearFormFields]);
+    }, [initialDraft, clearFormFields, seatFindPrefill]);
+
+    // Saga propose_find: fill section, row, and seat. Switch walking/wheelchair first
+    // when the payload names a mode, without clearing the draft.
+    useEffect(() => {
+        const request = seatFindPrefill;
+        if (!request || request.id === appliedSeatPrefillIdRef.current) return;
+        if (request.mode && request.mode !== cuMode.cuTabMode) {
+            const modeKey = `${request.id}:${request.mode}`;
+            if (requestedSeatModeRef.current !== modeKey) {
+                if (cuMode.cuInteractLocked) return;
+                requestedSeatModeRef.current = modeKey;
+                onNavmeshModeChange?.(request.mode);
+                return;
+            }
+        }
+        appliedSeatPrefillIdRef.current = request.id;
+        setSection(request.section.replace(/[^\p{L}]/gu, '').slice(0, 1).toUpperCase());
+        setRow(request.row.trim());
+        const nextSeat = request.seat.trim();
+        setSeat(/^[rR]\d+$/.test(nextSeat) ? nextSeat.slice(1) : nextSeat);
+    }, [seatFindPrefill, cuMode.cuTabMode, cuMode.cuInteractLocked, onNavmeshModeChange]);
 
     const routeFormKey = `${section.trim().toUpperCase()}-${row.trim().toUpperCase()}-${seat.trim()}`;
 
@@ -307,8 +320,12 @@ const SeatNavigateWidget: React.FC = () => {
         // preflight RPC is the same one the teleport path uses; on failure
         // its handler surfaces the inline error in the seat panel.
         if (env.currentCamera === 'bird_eye') {
+            beginDirectionsCover();
             void requestSeatTeleportFromBirdEyeCheck(query).then((result) => {
-                if (!result.ok) return;
+                if (!result.ok) {
+                    endDirectionsCover();
+                    return;
+                }
                 const seatLabel = `${query.section}-${query.row}-${query.seat}`;
                 try {
                     sendMessage('birdEyeRouteRequest', {
@@ -470,6 +487,7 @@ const SeatNavigateWidget: React.FC = () => {
             sheetCollapsed={sheetCollapsed}
             cuSheetShellStyle={cuSheetShellStyle}
             requestClose={requestClose}
+            requestCloseFromPointer={requestCloseFromPointer}
             onSheetShellAnimationEnd={onSheetShellAnimationEnd}
             onHandlePointerDown={onHandlePointerDown}
             onHandlePointerMove={onHandlePointerMove}

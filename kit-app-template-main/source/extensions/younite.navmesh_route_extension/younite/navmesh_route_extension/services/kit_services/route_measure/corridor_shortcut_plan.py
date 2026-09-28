@@ -100,7 +100,7 @@ def resolve_corridor_vias_for_graph(
 def evaluate_corridor_shortcut_chain(
     start: Point,
     graph_end: Point,
-    walk_len_cm: WalkLenFn,
+    walk_len_m: WalkLenFn,
     *,
     corridor_section: Optional[str] = None,
     via_points: Optional[List[Point]] = None,
@@ -143,7 +143,7 @@ def evaluate_corridor_shortcut_chain(
     chain, walk_vias = evaluate_graph_shortcut_chain(
         start,
         graph_end,
-        walk_len_cm,
+        walk_len_m,
         corridor_section=sec or None,
         dest_pos=dest_pos,
         target_seat_id=target_seat_id,
@@ -156,17 +156,17 @@ def evaluate_corridor_shortcut_chain(
     if eval_summary is not None and chain is not None and chain.hops:
         first = chain.hops[0].hop
         eval_summary["shortcut_eval_end"] = first.from_node.pos
-        eval_summary["delta_y_cm"] = abs(float(first.from_node.pos[1]) - float(start[1]))
+        eval_summary["delta_y_m"] = abs(float(first.from_node.pos[1]) - float(start[1]))
 
     if chain is None or not chain.hops:
         return None, walk_vias
     return chain, walk_vias
 
 
-def navmesh_walk_len_cm(a: Point, b: Point) -> Optional[float]:
-    from .corridor_graph_estimate import _navmesh_walk_len_cm
+def navmesh_walk_len_m(a: Point, b: Point) -> Optional[float]:
+    from .corridor_graph_estimate import _navmesh_walk_len_m
 
-    v = _navmesh_walk_len_cm(
+    v = _navmesh_walk_len_m(
         (float(a[0]), float(a[1]), float(a[2])),
         (float(b[0]), float(b[1]), float(b[2])),
     )
@@ -176,5 +176,5 @@ def navmesh_walk_len_cm(a: Point, b: Point) -> Optional[float]:
 
 
 def navmesh_walk_len_or_inf(a: Point, b: Point) -> float:
-    v = navmesh_walk_len_cm(a, b)
+    v = navmesh_walk_len_m(a, b)
     return float(v) if v is not None else float("inf")

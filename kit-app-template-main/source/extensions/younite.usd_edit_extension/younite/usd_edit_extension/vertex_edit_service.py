@@ -4,6 +4,7 @@ find closest vertex to a world hit, select/highlight, and nudge positions.
 """
 
 from .edit_layer_manager import EditLayerManager, _get_stage
+from .stage_units import metres_to_stage
 
 VERTEX_DOTS_ROOT = "/World/VertexEditDots"
 MEASURE_LINE_PATH = "/World/VertexMeasureLine"
@@ -13,8 +14,10 @@ MATERIAL_NORMAL_PATH = f"{VERTEX_DOTS_ROOT}/Prototypes/NormalMat"
 MATERIAL_SELECTED_PATH = f"{VERTEX_DOTS_ROOT}/Prototypes/SelectedMat"
 INSTANCER_PATH = f"{VERTEX_DOTS_ROOT}/Instancer"
 
-DOT_RADIUS_NORMAL = 3.0
-DOT_RADIUS_SELECTED = 5.0
+DOT_RADIUS_NORMAL_M = 0.03
+DOT_RADIUS_SELECTED_M = 0.05
+MEASURE_LINE_WIDTH_M = 0.03
+DRAG_SENSITIVITY_M_PER_PX = 0.005
 COLOR_NORMAL = (0.2, 0.6, 1.0)
 COLOR_SELECTED = (1.0, 0.2, 0.2)
 
@@ -169,8 +172,6 @@ class VertexEditService:
         wp = self._world_points[index]
         return self.move_vertex(index, float(wp[0]) + dx, float(wp[1]) + dy, float(wp[2]) + dz)
 
-    DRAG_SENSITIVITY = 0.5
-
     def drag_vertex(self, screen_dx: float, screen_dy: float) -> dict:
         """Move selected vertex based on screen-space pixel deltas.
         Horizontal drag moves along the camera's right vector projected onto XZ.
@@ -215,7 +216,7 @@ class VertexEditService:
         except Exception as e:
             print(f"[usd_edit:vertex] camera lookup fallback: {e}")
 
-        s = self.DRAG_SENSITIVITY
+        s = metres_to_stage(DRAG_SENSITIVITY_M_PER_PX, stage)
         wp = self._world_points[index]
         new_x = float(wp[0]) + screen_dx * s * cam_right_xz[0]
         new_y = float(wp[1]) - screen_dy * s
@@ -353,13 +354,13 @@ class VertexEditService:
             UsdGeom.Xform.Define(stage, VERTEX_DOTS_ROOT)
 
             sphere_normal = UsdGeom.Sphere.Define(stage, PROTO_NORMAL_PATH)
-            sphere_normal.GetRadiusAttr().Set(DOT_RADIUS_NORMAL)
+            sphere_normal.GetRadiusAttr().Set(metres_to_stage(DOT_RADIUS_NORMAL_M, stage))
             sphere_normal.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*COLOR_NORMAL)]))
             mat_normal = _make_dot_material(stage, MATERIAL_NORMAL_PATH, COLOR_NORMAL)
             UsdShade.MaterialBindingAPI.Apply(sphere_normal.GetPrim()).Bind(mat_normal)
 
             sphere_selected = UsdGeom.Sphere.Define(stage, PROTO_SELECTED_PATH)
-            sphere_selected.GetRadiusAttr().Set(DOT_RADIUS_SELECTED)
+            sphere_selected.GetRadiusAttr().Set(metres_to_stage(DOT_RADIUS_SELECTED_M, stage))
             sphere_selected.GetDisplayColorAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*COLOR_SELECTED)]))
             mat_selected = _make_dot_material(stage, MATERIAL_SELECTED_PATH, COLOR_SELECTED)
             UsdShade.MaterialBindingAPI.Apply(sphere_selected.GetPrim()).Bind(mat_selected)
@@ -439,7 +440,8 @@ class VertexEditService:
                 Gf.Vec3f(float(x1), float(y1), float(z1)),
                 Gf.Vec3f(float(x2), float(y2), float(z2)),
             ])
-            curves.CreateWidthsAttr([3.0, 3.0])
+            width = metres_to_stage(MEASURE_LINE_WIDTH_M, stage)
+            curves.CreateWidthsAttr([width, width])
             curves.GetDisplayColorAttr().Set([Gf.Vec3f(1.0, 0.85, 0.0)])
 
     def clear_measure_line(self):

@@ -8,7 +8,7 @@ class MarkerPlacementService:
     def __init__(self):
         self._markers_parent_path = "/ClickMarkers"
 
-    def place_marker(self, world_pos: tuple, normal: Optional[tuple] = None, size: float = 100.0) -> Optional[str]:
+    def place_marker(self, world_pos: tuple, normal: Optional[tuple] = None, size: float = 1.0) -> Optional[str]:
         try:
             import omni.usd
             from pxr import UsdGeom, Gf, UsdPhysics

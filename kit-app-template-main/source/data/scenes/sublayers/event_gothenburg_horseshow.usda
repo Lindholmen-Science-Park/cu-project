@@ -1,7 +1,7 @@
 #usda 1.0
 (
     customLayerData = {
-        string comment = "Gothenburg Horse Show — empty Xform shell; payload mounted at runtime when nucleus/events/horseshow_event is pulled (see event_scene_layers.json). Tune xform on /World/HorseShowEvent in Composer."
+        string comment = "Gothenburg Horse Show — empty Xform shell; payload mounted at runtime when nucleus/events/HorseShowEvent_optimized is pulled (see event_scene_layers.json). Tune xform on /World/HorseShowEvent in Composer. Pack is still mpu=0.01 Y-up; keep scale:unitsResolve 0.01 on this Git layer only. After a metre Nucleus export: drop that op. Runtime payload is HorseShowEvent_Main01A.usd @ /HorseShow_Main (not ComposerSequences). Plants (NVIDIA S3 foliage) stays deactivated — outdoor FPS killer. Course/sand/jumps sit at ~1408 cm in pack space (Unreal arena floor) — translate Y is shell_floor − 14.079 m so the course lands on the stadium sand, not in the roof."
     }
     defaultPrim = "World"
 )
@@ -14,8 +14,18 @@ over "World"
     {
         double3 xformOp:rotateXYZ = (0, 96.30129252635408, 0)
         double3 xformOp:scale = (1, 1, 1)
-        double3 xformOp:translate = (247.44590888679824, 712.6476929683358, 689.749281803454)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+        double3 xformOp:scale:unitsResolve = (0.01, 0.01, 0.01)
+        double3 xformOp:translate = (4263.7134187, -9.96719920177, 2220.08070984)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale", "xformOp:scale:unitsResolve"]
+
+        over "HorseShow_StaticAssets"
+        {
+            over "Plants" (
+                active = false
+            )
+            {
+            }
+        }
     }
 }
 

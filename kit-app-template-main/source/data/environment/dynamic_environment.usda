@@ -1,14 +1,20 @@
 #usda 1.0
 (
     defaultPrim = "Environment"
-    doc = "Standalone CumulusLight Environment for Composer/authoring (drag-in or reference). Not loaded by main_scene — runtime sky is scenes/sublayers/dynamic_sky_layer.usda. Keep light overrides in sync with that sublayer."
-    metersPerUnit = 0.01
+    doc = "CumulusLight Environment payload. Referenced by scenes/sublayers/dynamic_sky_layer.usda (world translate lives on that layer). Also usable as a Composer drag-in."
+    metersPerUnit = 1
     upAxis = "Y"
 )
 
 def Xform "Environment"
 {
+    custom string date = "2026-02-26"
+    custom double location:latitude = 57.692830562
+    custom double location:longitude = 11.985996056
+    custom double location:north_orientation = 0
     custom float time:current = 14.009137
+    custom float weather:cloud_coverage = 0
+    custom bool weather:cumulus_enabled = 1
 
     def Xform "sky" (
         prepend references = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Environments/2024_1/DomeLights/Dynamic/CumulusLight.usd@
@@ -24,6 +30,7 @@ def Xform "Environment"
                 {
                     float inputs:Azimuth = 139.93712
                     custom float inputs:CloudCoverage = 0
+                    custom bool inputs:CumulusEnabled = 1
                     float inputs:DayOfYear = 100
                     float inputs:Declination = 7.9998345
                     float inputs:Elevation = 40.139137
@@ -32,7 +39,9 @@ def Xform "Environment"
                     float inputs:NorthOrientation = 0
                     float inputs:SHA = 29.793592
                     float inputs:TimeOfDay = 14.009137
-                    float inputs:TimeOfDaySpeed = 0.001
+                    custom bool inputs:SunPositionFromTOD = 0
+                    custom bool inputs:UseCloudTime = 0
+                    float inputs:TimeOfDaySpeed = 0
                 }
             }
         }
@@ -77,13 +86,9 @@ def Xform "Environment"
             prepend apiSchemas = ["ShadowAPI"]
         )
         {
-            # CumulusLight.usd references ./textures/office2.hdr (often missing when
-            # the package is not resolved next to the layer). Point IBL at a shipped EXR.
-            asset inputs:texture:file = @./textures/color_0C0C0C.exr@
             float inputs:intensity = 0.9
             bool inputs:shadow:enable = false
             float3 xformOp:rotateZYX = (270, 0, 0)
         }
     }
 }
-

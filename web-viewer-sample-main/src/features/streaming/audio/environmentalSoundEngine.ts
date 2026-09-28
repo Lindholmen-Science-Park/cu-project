@@ -7,7 +7,7 @@ import { getSharedAudioContext, onSharedAudioUnlocked } from './sharedAudioConte
 import {
     type EnvironmentalSoundDef,
     type EnvironmentalSoundsConfig,
-    DEFAULT_LISTENER_HEIGHT_CM,
+    DEFAULT_LISTENER_HEIGHT_M,
     isLosZonesConfig,
     zoneVoiceDefs,
 } from './environmentalSoundGain';
@@ -362,12 +362,12 @@ export function parseEnvironmentalSoundsConfig(raw: unknown): EnvironmentalSound
     return {
         enabled: true,
         schemaVersion: 3,
-        listenerHeightCm:
-            p.listenerHeightCm != null ? Number(p.listenerHeightCm) : DEFAULT_LISTENER_HEIGHT_CM,
+        listenerHeightM:
+            p.listenerHeightM != null ? Number(p.listenerHeightM) : DEFAULT_LISTENER_HEIGHT_M,
         checkIntervalSec: p.checkIntervalSec != null ? Number(p.checkIntervalSec) : undefined,
-        losMaxRadiusCm: p.losMaxRadiusCm != null ? Number(p.losMaxRadiusCm) : undefined,
-        falloffStartCm: p.falloffStartCm != null ? Number(p.falloffStartCm) : undefined,
-        falloffEndCm: p.falloffEndCm != null ? Number(p.falloffEndCm) : undefined,
+        losMaxRadiusM: p.losMaxRadiusM != null ? Number(p.losMaxRadiusM) : undefined,
+        falloffStartM: p.falloffStartM != null ? Number(p.falloffStartM) : undefined,
+        falloffEndM: p.falloffEndM != null ? Number(p.falloffEndM) : undefined,
         zones,
     };
 }

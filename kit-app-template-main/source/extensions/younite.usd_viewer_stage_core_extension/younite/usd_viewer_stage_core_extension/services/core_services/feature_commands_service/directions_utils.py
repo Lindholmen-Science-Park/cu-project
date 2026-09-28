@@ -52,12 +52,12 @@ def yaw_from_polyline(polyline: Sequence[Sequence[float]]) -> Optional[float]:
     if not polyline or len(polyline) < 2:
         return None
 
-    MIN_SEG_CM = 100.0
+    MIN_SEG_M = 1.0
     start = polyline[0]
     for p in polyline[1:]:
         dx = float(p[0]) - float(start[0])
         dz = float(p[2]) - float(start[2])
-        if (dx * dx + dz * dz) < (MIN_SEG_CM * MIN_SEG_CM):
+        if (dx * dx + dz * dz) < (MIN_SEG_M * MIN_SEG_M):
             continue
         return math.degrees(math.atan2(-dx, -dz))
     # Entire polyline is shorter than the threshold → fall back to

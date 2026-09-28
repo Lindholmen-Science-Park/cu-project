@@ -29,5 +29,5 @@ if [[ -f "${OMNI_REPO_ROOT}/repo-cache.json" ]]; then
     fi
 fi
 
-# Use "exec" to ensure that environment variables don't accidentally affect other processes.
-exec "${OMNI_REPO_ROOT}/tools/packman/python.sh" "${OMNI_REPO_ROOT}/tools/repoman/repoman.py" "$@"
+# Invoke via bash so Linux checkouts work when git did not preserve the +x bit.
+exec bash "${OMNI_REPO_ROOT}/tools/packman/python.sh" "${OMNI_REPO_ROOT}/tools/repoman/repoman.py" "$@"

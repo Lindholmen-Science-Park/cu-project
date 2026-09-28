@@ -14,17 +14,20 @@ Ferries are not fetched (separate data model). Delete ``osm_cache.json`` and
 re-run, or use ``--force`` / ``set OSM_FORCE_REFETCH=1`` to refetch after
  changing filters.
 
-Coordinate conversion uses the Cesium georeference (ecefToUsdTransform) from
-main_scene.usda so that features align with the Cesium terrain tiles. **Y is
-ellipsoid height here** — run ``bake_roads.bat`` (Kit ``bake_terrain_roads.py``)
-for terrain-following Y in ``gothenburg_graph.json`` / ``gothenburg_roads.usda``.
+Coordinate conversion is the same ENU math as ``GeoCoordinateService``
+(Cesium georeference origin + ``metersPerUnit``) plus the CBO city-tile XZ
+offset from ``city_tile_georef.json`` when ``/Cesium_World_Terrain`` has no
+tileset translate. That puts roads on the composed city (~4200, 2100) instead
+of Cesium origin (0, 0). **Y is a stadium-ground placeholder here** — run
+``bake_roads.bat`` (Kit ``bake_terrain_roads.py``) for terrain-following Y.
 
-Requires: pxr (OpenUSD)
+Requires: stdlib only (no pxr).
 """
 
 import json
 import math
 import os
+import re
 import urllib.parse
 import urllib.request
 
@@ -59,19 +62,19 @@ RAILWAY_FILTER = (
 )
 
 ROAD_STYLES = {
-    "motorway":    {"color": (0.90, 0.15, 0.15), "width": 1400, "y_offset": 0},
-    "trunk":       {"color": (0.95, 0.45, 0.10), "width": 1000, "y_offset": 20},
-    "primary":     {"color": (0.95, 0.80, 0.15), "width": 700,  "y_offset": 40},
-    "secondary":   {"color": (0.35, 0.65, 0.90), "width": 600,  "y_offset": 60},
-    "tertiary":    {"color": (0.35, 0.80, 0.35), "width": 500,  "y_offset": 80},
-    "residential": {"color": (0.72, 0.72, 0.72), "width": 400,  "y_offset": 100},
-    "pedestrian":  {"color": (0.85, 0.65, 0.90), "width": 250,  "y_offset": 120},
-    "steps":       {"color": (0.60, 0.40, 0.25), "width": 150,  "y_offset": 130},
+    "motorway":    {"color": (0.90, 0.15, 0.15), "width": 14.0, "y_offset": 0},
+    "trunk":       {"color": (0.95, 0.45, 0.10), "width": 10.0, "y_offset": 0.20},
+    "primary":     {"color": (0.95, 0.80, 0.15), "width": 7.0,  "y_offset": 0.40},
+    "secondary":   {"color": (0.35, 0.65, 0.90), "width": 6.0,  "y_offset": 0.60},
+    "tertiary":    {"color": (0.35, 0.80, 0.35), "width": 5.0,  "y_offset": 0.80},
+    "residential": {"color": (0.72, 0.72, 0.72), "width": 4.0,  "y_offset": 1.00},
+    "pedestrian":  {"color": (0.85, 0.65, 0.90), "width": 2.50, "y_offset": 1.20},
+    "steps":       {"color": (0.60, 0.40, 0.25), "width": 1.50, "y_offset": 1.30},
     # Railway (distinct palette; narrow widths read as "tracks" at city scale)
-    "rail_tram":       {"color": (0.95, 0.75, 0.10), "width": 120,  "y_offset": 5},
-    "rail_light_rail": {"color": (0.20, 0.90, 0.85), "width": 130,  "y_offset": 5},
-    "rail_subway":     {"color": (0.55, 0.20, 0.85), "width": 200,  "y_offset": 0},
-    "rail_main":       {"color": (0.45, 0.35, 0.28), "width": 220,  "y_offset": 0},
+    "rail_tram":       {"color": (0.95, 0.75, 0.10), "width": 1.20, "y_offset": 0.05},
+    "rail_light_rail": {"color": (0.20, 0.90, 0.85), "width": 1.30, "y_offset": 0.05},
+    "rail_subway":     {"color": (0.55, 0.20, 0.85), "width": 2.00, "y_offset": 0},
+    "rail_main":       {"color": (0.45, 0.35, 0.28), "width": 2.20, "y_offset": 0},
 }
 
 # Coarser class used for mode-aware routing (see osm_graph_service.MODE_COSTS).
@@ -110,53 +113,196 @@ _WHEELCHAIR_VALUES = ("yes", "no", "limited")
 
 
 # ---------------------------------------------------------------------------
-# Coordinate conversion — Cesium-aligned (WGS-84 → ECEF → USD)
+# Coordinate conversion — Cesium ENU + CBO city XZ (same as GeoCoordinateService)
 # ---------------------------------------------------------------------------
 
-_ecef_to_usd_matrix = None  # set once in main
+_GEOREF_JSON = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..", "geo", "city_tile_georef.json",
+))
+_TILESET_UNSET_XZ_M = 50.0
+
+_conv = None  # set by init_latlon_converter()
 
 
-def _lat_lon_to_ecef(lat: float, lon: float, height: float = 0.0):
-    lat_r = math.radians(lat)
-    lon_r = math.radians(lon)
-    sin_lat = math.sin(lat_r)
-    cos_lat = math.cos(lat_r)
-    sin_lon = math.sin(lon_r)
-    cos_lon = math.cos(lon_r)
-    N = _WGS84_A / math.sqrt(1.0 - _WGS84_E2 * sin_lat ** 2)
-    x = (N + height) * cos_lat * cos_lon
-    y = (N + height) * cos_lat * sin_lon
-    z = (N * (1.0 - _WGS84_E2) + height) * sin_lat
-    return (x, y, z)
+class _LatLonToCity:
+    """Local tangent ENU at the Cesium origin, optional tileset / CBO XZ offset."""
+
+    def __init__(self, origin_lat, origin_lon, origin_height, scale, ox, oy, oz):
+        self.origin_lat = float(origin_lat)
+        self.origin_lon = float(origin_lon)
+        self.origin_height = float(origin_height)
+        self.scale = float(scale)
+        self.ox = float(ox)
+        self.oy = float(oy)
+        self.oz = float(oz)
+        self.placeholder_y = 0.0
+        sin_lat = math.sin(math.radians(self.origin_lat))
+        cos_lat = math.cos(math.radians(self.origin_lat))
+        n_prime = _WGS84_A / math.sqrt(1.0 - _WGS84_E2 * sin_lat * sin_lat)
+        self.m_per_deg_lat = math.radians(1.0) * (
+            _WGS84_A * (1.0 - _WGS84_E2)
+            / ((1.0 - _WGS84_E2 * sin_lat * sin_lat) ** 1.5)
+        )
+        self.m_per_deg_lon = math.radians(1.0) * n_prime * cos_lat
+
+    def convert(self, lat, lon, height=0.0):
+        d_lat = lat - self.origin_lat
+        d_lon = lon - self.origin_lon
+        d_h = height - self.origin_height
+        east_m = d_lon * self.m_per_deg_lon
+        north_m = d_lat * self.m_per_deg_lat
+        x = east_m * self.scale + self.ox
+        y = d_h * self.scale + self.oy
+        z = -north_m * self.scale + self.oz
+        return (x, y, z)
 
 
-def _ecef_to_usd(ecef_xyz, mtx):
-    from pxr import Gf
-    p = Gf.Vec4d(ecef_xyz[0], ecef_xyz[1], ecef_xyz[2], 1.0)
-    r = p * mtx
-    return (r[0], r[1], r[2])
+def _parse_georef_from_usda(path):
+    """Read Cesium origin, metersPerUnit, and tileset translate from a USDA file."""
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"Scene not found: {path}")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+
+    def _grab_origin(attr, default=None):
+        m = re.search(
+            rf"double cesium:georeferenceOrigin:{attr}\s*=\s*([^\s]+)",
+            text,
+        )
+        if not m:
+            if default is None:
+                raise RuntimeError(f"cesium:georeferenceOrigin:{attr} not found in {path}")
+            return float(default)
+        return float(m.group(1))
+
+    lat = _grab_origin("latitude")
+    lon = _grab_origin("longitude")
+    height = _grab_origin("height", 0.0)
+    mpu_m = re.search(r"metersPerUnit\s*=\s*([0-9.eE+-]+)", text)
+    mpu = float(mpu_m.group(1)) if mpu_m else 1.0
+    scale = 1.0 / mpu if mpu else 1.0
+
+    ox = oy = oz = 0.0
+    block_m = re.search(
+        r'def CesiumTilesetPrim "Cesium_World_Terrain".*?(?=\ndef |\Z)',
+        text,
+        re.S,
+    )
+    if block_m:
+        tm = re.search(
+            r'double3 xformOp:translate\s*=\s*\(([^)]+)\)',
+            block_m.group(0),
+        )
+        if tm:
+            parts = [float(p.strip()) for p in tm.group(1).split(",")]
+            if len(parts) >= 3:
+                ox, oy, oz = parts[0], parts[1], parts[2]
+    return lat, lon, height, scale, (ox, oy, oz)
 
 
-def _read_cesium_transform():
-    """Read cesium:ecefToUsdTransform from main_scene.usda."""
-    from pxr import Usd, Gf
-    if not os.path.isfile(MAIN_SCENE):
-        raise FileNotFoundError(f"Scene not found: {MAIN_SCENE}")
-    stage = Usd.Stage.Open(MAIN_SCENE)
+def _read_georef_from_stage(stage):
+    """Same fields as GeoCoordinateService.load_from_stage()."""
+    mpu = stage.GetMetadata("metersPerUnit") or 1.0
+    scale = 1.0 / float(mpu)
     prim = stage.GetPrimAtPath("/CesiumGeoreference")
     if not prim or not prim.IsValid():
-        raise RuntimeError("No /CesiumGeoreference prim in scene")
-    attr = prim.GetAttribute("cesium:ecefToUsdTransform")
-    if not attr or not attr.IsValid():
-        raise RuntimeError("cesium:ecefToUsdTransform attribute not found")
-    return attr.Get()
+        raise RuntimeError("No /CesiumGeoreference prim on stage")
+    lat = prim.GetAttribute("cesium:georeferenceOrigin:latitude").Get()
+    lon = prim.GetAttribute("cesium:georeferenceOrigin:longitude").Get()
+    height = prim.GetAttribute("cesium:georeferenceOrigin:height").Get()
+    if lat is None or lon is None:
+        raise RuntimeError("georeference origin attributes missing")
+    ox = oy = oz = 0.0
+    try:
+        from pxr import UsdGeom
+        tileset = stage.GetPrimAtPath("/Cesium_World_Terrain")
+        if tileset and tileset.IsValid():
+            for op in UsdGeom.Xformable(tileset).GetOrderedXformOps():
+                if op.GetOpName() == "xformOp:translate":
+                    val = op.Get()
+                    if val is not None:
+                        ox, oy, oz = float(val[0]), float(val[1]), float(val[2])
+                    break
+    except Exception:
+        pass
+    return float(lat), float(lon), float(height or 0.0), scale, (ox, oy, oz)
 
 
-def latlon_to_scene(lat, lon):
-    """Return (x, y, z) in USD scene coordinates using the Cesium transform."""
-    ecef = _lat_lon_to_ecef(lat, lon, 0.0)
-    usd = _ecef_to_usd(ecef, _ecef_to_usd_matrix)
-    return usd[0], usd[1], usd[2]
+def _load_cbo_pin():
+    with open(_GEOREF_JSON, encoding="utf-8") as f:
+        cfg = json.load(f)
+    ex = cfg.get("cboWorkedExample") or {}
+    wgs = ex.get("wgs84") or {}
+    usd = ex.get("omniverseTileLocalM") or {}
+    return (
+        float(wgs["lat"]),
+        float(wgs["lon"]),
+        float(usd["x"]),
+        float(usd["y"]),
+        float(usd["z"]),
+    )
+
+
+def _apply_cbo_city_xz(conv: _LatLonToCity):
+    plat, plon, px, py, pz = _load_cbo_pin()
+    conv.placeholder_y = py
+    if math.hypot(conv.ox, conv.oz) >= _TILESET_UNSET_XZ_M:
+        print(
+            f"  Tileset XZ already set ({conv.ox:.1f}, {conv.oz:.1f}) - "
+            "skipping CBO city offset"
+        )
+        return
+    cx, _, cz = conv.convert(plat, plon, 0.0)
+    conv.ox += px - cx
+    conv.oz += pz - cz
+    print(
+        f"  Cesium tileset XZ unset - applied CBO city offset "
+        f"({conv.ox:.1f}, {conv.oz:.1f}) so OSM sits on the tiles"
+    )
+
+
+def init_latlon_converter(*, stage=None):
+    """Build the converter from a live Kit stage or from main_scene.usda."""
+    global _conv
+    if stage is not None:
+        lat, lon, height, scale, tileset = _read_georef_from_stage(stage)
+        print("  Georeference read from live stage")
+    else:
+        lat, lon, height, scale, tileset = _parse_georef_from_usda(MAIN_SCENE)
+        print(f"  Georeference read from {MAIN_SCENE}")
+    ox, oy, oz = tileset
+    _conv = _LatLonToCity(lat, lon, height, scale, ox, oy, oz)
+    print(
+        f"  Origin ({lat:.6f}, {lon:.6f}, h={height:.1f} m), scale={scale}, "
+        f"tileset=({ox:.1f}, {oy:.1f}, {oz:.1f})"
+    )
+    _apply_cbo_city_xz(_conv)
+    sx, sy, sz = _conv.convert(LAT_REF, LON_REF, 0.0)
+    print(
+        f"  Overpass ref {LAT_REF}, {LON_REF} -> USD "
+        f"({sx:.1f}, {_conv.placeholder_y:.1f}, {sz:.1f})"
+    )
+    return _conv
+
+
+def latlon_to_scene(lat, lon, height=0.0):
+    """Return (x, y, z) in composed city metres. Call init_latlon_converter first."""
+    if _conv is None:
+        raise RuntimeError("init_latlon_converter() was not called")
+    return _conv.convert(lat, lon, height)
+
+
+def placeholder_ground_y():
+    """Stadium-ground Y for flat generate output (bake replaces with raycasts)."""
+    return _conv.placeholder_y if _conv else 0.0
+
+
+def city_xz_offset_m():
+    """CBO / tileset XZ offset applied on top of Cesium ENU (written into graph meta)."""
+    if _conv is None:
+        return (0.0, 0.0)
+    return (_conv.ox, _conv.oz)
 
 
 def categorise_highway(tag: str) -> str:
@@ -251,7 +397,7 @@ def fetch(force: bool = False) -> dict:
 # Build USDA (visual) + graph JSON (pathfinding)
 # ---------------------------------------------------------------------------
 
-def _distance_cm(ax, az, bx, bz):
+def _distance_m(ax, az, bx, bz):
     return math.hypot(bx - ax, bz - az)
 
 
@@ -269,7 +415,7 @@ def build_outputs(osm_data):
 
     # --- convert to scene coords, bucket visuals, build adjacency ------------
     node_coords = {}  # node_id -> (x, y, z)
-    adjacency = {}    # node_id -> [[neighbour_id, dist_cm], ...]
+    adjacency = {}    # node_id -> [[neighbour_id, dist_m], ...]
     buckets = {}      # category -> [[(x,y,z), ...], ...]
 
     for way in ways:
@@ -285,8 +431,8 @@ def build_outputs(osm_data):
             if not n:
                 continue
             if nid not in node_coords:
-                x, y, z = latlon_to_scene(*n)
-                node_coords[nid] = (x, y, z)
+                x, _, z = latlon_to_scene(*n)
+                node_coords[nid] = (x, placeholder_ground_y(), z)
             road_coords.append(node_coords[nid])
             resolved_ids.append(nid)
 
@@ -299,7 +445,7 @@ def build_outputs(osm_data):
             a, b = resolved_ids[i], resolved_ids[i + 1]
             ax, _, az = node_coords[a]
             bx, _, bz = node_coords[b]
-            dist = _distance_cm(ax, az, bx, bz)
+            dist = _distance_m(ax, az, bx, bz)
             adjacency.setdefault(a, []).append([b, dist, cls, access])
             adjacency.setdefault(b, []).append([a, dist, cls, access])
 
@@ -307,7 +453,7 @@ def build_outputs(osm_data):
     usda_lines = [
         '#usda 1.0',
         '(',
-        '    metersPerUnit = 0.01',
+        '    metersPerUnit = 1',
         '    upAxis = "Y"',
         ')',
         '',
@@ -358,11 +504,14 @@ def build_outputs(osm_data):
             "lat_ref": LAT_REF,
             "lon_ref": LON_REF,
             "radius_m": RADIUS_M,
-            "coord_system": "Cesium ecefToUsdTransform (world-space USD coords)",
+            "coord_system": (
+                "composed city metres (Cesium ENU + CBO XZ when tileset unset)"
+            ),
+            "cbo_xz_offset_m": [round(city_xz_offset_m()[0], 3), round(city_xz_offset_m()[1], 3)],
             "schema_version": 3,
             "includes_railway": True,
             "adjacency_tuple": (
-                "[neighbour_id, dist_cm, class, wheelchair_access_or_null] "
+                "[neighbour_id, dist_m, class, wheelchair_access_or_null] "
                 "— class is road (pedestrian|steps|residential|arterial|highway) "
                 "or rail (tram|light_rail|rail_heavy)"
             ),
@@ -393,8 +542,7 @@ if __name__ == "__main__":
     out_dir = os.path.dirname(os.path.abspath(__file__))
 
     print(f"Reading Cesium georeference from {MAIN_SCENE} …")
-    _ecef_to_usd_matrix = _read_cesium_transform()
-    print("  Transform matrix loaded")
+    init_latlon_converter()
 
     data = fetch(force=args.force)
     usda_text, graph_data = build_outputs(data)
@@ -409,7 +557,7 @@ if __name__ == "__main__":
         json.dump(graph_data, f)
     print(f"Saved: {graph_path}")
     print(
-        "Note: Y is ellipsoid/Cesium height only — curves do NOT hug terrain yet.\n"
+        "Note: Y is a stadium-ground placeholder - curves do NOT hug terrain yet.\n"
         "      From kit-app-template-main root, run:  source\\data\\osm\\bake_roads.bat\n"
         "      (Kit + PhysX raycast bake). Run repo.bat from that root so --exec paths resolve."
     )

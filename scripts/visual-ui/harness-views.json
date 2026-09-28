@@ -15,6 +15,9 @@
         },
         "controls-menu": {
             "description": "CU controls / quick actions menu",
+            "anchors": {
+                "search": "Search landing — suggestion cards and ask bar"
+            },
             "selectors": {
                 "panel": "#cu-controls-menu-dialog"
             }

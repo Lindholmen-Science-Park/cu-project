@@ -7,13 +7,13 @@ compute routes — see :class:`BirdEyeRouteProjector` in ``projector``.
 
 from __future__ import annotations
 
-from .constants import RDP_EPSILON_CM, UPDATE_INTERVAL_MS
+from .constants import RDP_EPSILON_M, UPDATE_INTERVAL_MS
 from .projector import BirdEyeRouteProjector
 from .types import Vec3
 
 __all__ = [
     "BirdEyeRouteProjector",
-    "RDP_EPSILON_CM",
+    "RDP_EPSILON_M",
     "UPDATE_INTERVAL_MS",
     "Vec3",
 ]

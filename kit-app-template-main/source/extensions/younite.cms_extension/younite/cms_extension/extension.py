@@ -89,7 +89,7 @@ class CmsExtension(omni.ext.IExt):
 
             _observe("cmsEventSelect", self._on_cms_event_select)
             self._subscribe_stage_events()
-            self._subscribe_pre_scene_loaded()
+            self._subscribe_pre_lights()
             self._subscribe_ui_ready()
         except Exception as exc:
             print(f"[cms] subscribe failed: {exc}")
@@ -125,7 +125,7 @@ class CmsExtension(omni.ext.IExt):
         except Exception as exc:
             print(f"[cms] event clip client start failed: {exc}")
 
-    def _subscribe_pre_scene_loaded(self) -> None:
+    def _subscribe_pre_lights(self) -> None:
         try:
             import carb.eventdispatcher
             import omni.kit.app as kit_app
@@ -134,28 +134,28 @@ class CmsExtension(omni.ext.IExt):
             ed = carb.eventdispatcher.get_eventdispatcher()
             try:
                 kit_app.register_event_alias(
-                    carb.events.type_from_string("younite.stage.preSceneLoaded"),
-                    "younite.stage.preSceneLoaded",
+                    carb.events.type_from_string("younite.stage.preLights"),
+                    "younite.stage.preLights",
                 )
             except Exception:
                 pass
             self._subs.append(
                 ed.observe_event(
-                    observer_name="younite.cms_extension/preSceneLoaded",
-                    event_name="younite.stage.preSceneLoaded",
-                    on_event=self._on_pre_scene_loaded,
+                    observer_name="younite.cms_extension/preLights",
+                    event_name="younite.stage.preLights",
+                    on_event=self._on_pre_lights,
                     order=0,
                 )
             )
         except Exception as exc:
-            print(f"[cms] preSceneLoaded subscribe failed: {exc}")
+            print(f"[cms] preLights subscribe failed: {exc}")
 
-    def _on_pre_scene_loaded(self, _event) -> None:
-        """Mount event-scene payloads during boot before scene.loaded dismisses the overlay."""
+    def _on_pre_lights(self, _event) -> None:
+        """Mount event-scene packs before the startup UsdLux IBL bake."""
         svc = self._cms_api_service
         if svc is None:
             return
-        svc.schedule_event_scene_sync_for_current(force=True, reason="preSceneLoaded")
+        svc.sync_event_scene_before_lights()
 
     def _subscribe_stage_events(self) -> None:
         try:
@@ -209,6 +209,6 @@ class CmsExtension(omni.ext.IExt):
             if svc is None:
                 print("[cms] cmsEventSelect — service unavailable")
                 return
-            svc.select_event(cms_event_id)
+            svc.select_event(cms_event_id, from_client=True)
         except Exception as exc:
             print(f"[cms] cmsEventSelect handler failed: {exc}")

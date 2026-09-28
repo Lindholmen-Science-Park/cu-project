@@ -1,5 +1,5 @@
 ---
-description: CU first-person camera height — slider steps, Saga 168 cm calibration, world-state + listener height.
+description: CU first-person camera height — slider label is the camera height above the floor, world-state + listener height.
 status: stable
 ---
 
@@ -8,35 +8,34 @@ status: stable
 The Control Unit **Camera height** control (Quick settings + Settings → 3D world) sets how high the first-person **eye** sits above the player origin on the nav floor. **Browser persistence:** saved in `localStorage` (`goteverse.cu.userPrefs.v1` field `cameraHeight`) and re-applied to Kit on each stream connect. Kit also mirrors the live value in `world-state-sync.mdc` (`cameraHeight` key).
 
 ## Invariants
-- Slider labels are nominal standing height; Kit gets **eye cm = label − 45**. Default **1m70 → 125 cm**.
+- Slider labels are the camera height above the nav floor. Default **1m70 → 1.70 m**. Kit gets that number.
 - Persist in CU prefs **and** publish to `WorldStateSyncService` (`cameraHeight`). Also drives spatial-audio listener height (`spatial-audio.mdc`).
-- Calibration: Saga ~168 cm standing; do not treat the UI label as the USD translate Y.
 
 ## Key files
 - Camera height slider in CU controls, `CuUiPrefsContext` (`cameraHeight`), world-state `cameraHeight`
 
 ## Do not
-- Send the label metres as eye height, or persist height only in React without prefs + world-state.
+- Subtract a crown-to-eye offset from the label, or persist height only in React without prefs + world-state.
 
 ## Appendix — skip unless debugging this subsystem
 
 ## What the slider labels mean
 
-Five ticks show **nominal standing heights** (1m … 1m95). The value sent to Kit is **eye height in cm** above `/World/PlayerCharacter` (feet on the walkable surface after ground snap), **not** the label number directly.
+Five ticks are **camera heights** above `/World/PlayerCharacter` (feet on the walkable surface after ground snap). The label is the value sent to Kit. The control is labelled Camera height, so 1m70 is 1.70 m, not a standing-height minus an eye offset.
 
-| UI label | Nominal (cm) | Eye height sent to Kit (cm) |
-|--------|--------------|-----------------------------|
-| 1m | 100 | 55 |
-| 1m20 | 120 | 75 |
-| 1m40 | 140 | 95 |
-| **1m70 (default)** | **170** | **125** |
-| 1m95 | 195 | 150 |
+| UI label | Camera height sent to Kit (m) |
+|--------|--------------------------------|
+| 1m | 1.00 |
+| 1m20 | 1.20 |
+| 1m40 | 1.40 |
+| **1m70 (default)** | **1.70** |
+| 1m95 | 1.95 |
 
-Formula (web): `eyeHeightCm = nominalLabelCm − 45` (`CU_CAMERA_CHARACTER_TO_EYE_OFFSET_CM` in `web-viewer-sample-main/src/features/cu/constants.ts`).
+`CU_CAMERA_CHARACTER_TO_EYE_OFFSET_M` is **0**.
 
-**Calibration:** default **1m70 → 125 cm** matches **eye level** next to **Saga** (168 cm authored mesh, scene scale on `avatars_layer`). The old **−15 cm** rule (`170 − 15 = 155`) treated the label like “top of head minus a small margin” and placed the camera ~30 cm too high in this scene.
+**Saved prefs:** ticks from the 45 cm drop (`0.55`, `0.75`, `0.95`, `1.25`, `1.50`) and the 14 cm drop (`0.86`, `1.06`, `1.26`, `1.56`, `1.81`) are rewritten to the matching label on read.
 
-**QA:** spawn near Saga; at default **1m70** the horizon should align with her eyes. Changing away and back to **1m70** must match startup (USD default + world state + slider all use **125**).
+**QA:** at default **1m70** the camera is **1.70 m** above the nav floor. Changing away and back to **1m70** must match startup (USD default + world state + slider all use **1.70**).
 
 ## Data flow
 
@@ -59,7 +58,7 @@ CU slider (CuCameraHeightSlider / PeoplePanel / World3dSettings)
 | `web-viewer-sample-main/src/services/userPrefs/cameraHeightWorldSync.ts` | Defer Kit `worldStateSync` until stored height is pushed |
 | `web-viewer-sample-main/src/features/streaming/hooks/useEnvironmentHandlers.ts` | React init from storage + `handleCameraHeightChange` |
 | `web-viewer-sample-main/src/features/streaming/StreamOnlyWindow.tsx` | Push stored height to Kit when stream ready |
-| `kit-app-template-main/source/data/cameras/player/first_person_camera.usda` | Authored default `translate Y` (125) |
+| `kit-app-template-main/source/data/cameras/player/first_person_camera.usda` | Authored default `translate Y` (**1.70 m**) |
 | `…/services/core_services/camera_height.py` | `apply_first_person_camera_height_cm`, `read_first_person_camera_height_cm`, `DEFAULT_FIRST_PERSON_CAMERA_HEIGHT_CM` |
 | `…/world_state_sync_service.py` | `_DEFAULTS["cameraHeight"]` |
 | `…/feature_commands_service/service.py` | `cameraHeightChange` handler |
@@ -73,11 +72,11 @@ Imported settings bundles (`cu-settings-share.mdc`) may include `world.cameraHei
 Slider change → writeStoredCameraHeightCm → cameraHeightChange → Kit + world state
 Page load     → readStoredCameraHeightCm → React initial state
 Stream ready  → handleCameraHeightChange(stored) → Kit (overrides Kit default until applied)
-worldStateSync while deferring → React uses stored value, not Kit default 125
+worldStateSync while deferring → React uses stored value, not Kit default 1.70
 Share import  → applyWorldFromBundle may set height first; then normal stored apply
 ```
 
-First visit (no blob): factory default **125** (1m70 tick). Changing the slider writes the blob; return visits restore that step.
+First visit (no blob): factory default **1.70** (1m70 tick). Changing the slider writes the blob; return visits restore that step. A stored older tick is migrated to the label before it is sent to Kit.
 
 ## Player origin vs camera
 
@@ -91,18 +90,18 @@ LOS ambient beds use the **same ear height as the FP camera**, resolved at runti
 
 1. `WorldStateSyncService` key **`cameraHeight`** (updated on every slider change)
 2. Else `read_first_person_camera_height_cm()` from the camera prim
-3. Else `listenerHeightCm` in `environmental_sounds.json` (fallback default **125**)
+3. Else `listenerHeightM` in `environmental_sounds.json` (fallback default **1.70**)
 
 `zone_audibility.resolve_listener_height_cm()` applies this on every audibility tick. `younite.environmental_sounds_extension` also observes **`cameraHeightChange`** (order **1**, after `FeatureCommandsService` applies the camera) and re-runs LOS immediately.
 
-Sound anchors in `environmental_sounds_layer.usda` should be authored at **nav floor + default ear height** (~125 cm at 1m70). When the user lowers/raises the camera slider, the **listener moves** with the camera; anchor positions in USD are unchanged. See `environmental-sounds.mdc`.
+Sound anchors in `environmental_sounds_layer.usda` should be authored at **nav floor + default camera height** (~1.70 m at 1m70). When the user lowers/raises the camera slider, the **listener moves** with the camera; anchor positions in USD are unchanged. See `environmental-sounds.mdc`.
 
 ## Pitfalls
 
 | Symptom | Likely cause |
 |---------|----------------|
-| Startup height ≠ slider at 1m70 | Mismatch between `first_person_camera.usda`, world state default, and `CU_DEFAULT_CAMERA_HEIGHT_CM` — all three must agree |
-| Eyes still above/below Saga after “fix” | Saga `avatars_layer` scale changed, or comparing to bubble offset (`engine.json` `positionOffset` [0,170,0] is **UI**, not mesh eyes) |
+| Startup height ≠ slider at 1m70 | Mismatch between `first_person_camera.usda`, world state default, and `CU_DEFAULT_CAMERA_HEIGHT_M` — all three must agree |
+| Eyes still above/below Saga after “fix” | Saga session Xform scale changed, or comparing to bubble offset (`engine.json` `positionOffset` [0, 1.70, 0] is **UI**, not mesh eyes) |
 | Old height after refresh | Stale share import bundle, or stored height not yet applied — check `userPrefs.cameraHeight` |
 | Dev slider “Average” band wrong | Dev labels in `CameraHeightSlider.tsx` are coarse hints; CU discrete steps are authoritative |
 

@@ -423,22 +423,23 @@ class FeatureCommandsService:
             )
 
             payload = normalize_event_payload(getattr(event, "payload", None) or {})
-            height_cm = float(payload.get("height", 125))
+            height_m = float(payload.get("height", 1.25))
 
-            from ..camera_height import apply_first_person_camera_height_cm
+            from ..camera_height import apply_first_person_camera_height_m, camera_height_to_m
 
-            if not apply_first_person_camera_height_cm(height_cm):
+            height_m = camera_height_to_m(height_m)
+            if not apply_first_person_camera_height_m(height_m):
                 return
 
             if self._world_state:
-                self._world_state.set("cameraHeight", height_cm)
+                self._world_state.set("cameraHeight", height_m)
 
             try:
                 import carb.eventdispatcher as _ed
 
                 _ed.get_eventdispatcher().dispatch_event(
                     "cameraHeightChangeResponse",
-                    {"result": "success", "height": height_cm},
+                    {"result": "success", "height": height_m},
                 )
             except Exception:
                 pass
