@@ -11,15 +11,17 @@ Visual overlays (heatmap density map, point cloud, sphere tracker) projected ont
 **Target camera**: `camera_main_entrance_exit` (hardcoded; prim path `/World/camera_main_entrance_exit`)
 
 ## Invariants
-- Visualization only — independent of camera NavMesh cost areas (`camera-navmesh-areas.mdc`). Heatmap and density cloud are mutually exclusive; sphere tracker can run with either.
-- Venue-map overlay streams a density grid over WebRTC — no USD prims (`venue-map.mdc` sensory).
+- Visualization only — independent of camera NavMesh cost areas (`camera-navmesh-areas.mdc`). Heatmap and density cloud are mutually exclusive; sphere tracker can run with either. Those three stay on `camera_main_entrance_exit` and `mqtt_messages.json`.
+- Venue-map overlay streams a density grid over WebRTC — no USD prims (`venue-map.mdc` sensory). The test camera uses the recorded clip. Each `camera_cctv_*` with `deviceSerial` adds a live tracker layer (`dataq/tracker/<serial>`, humans in the last 5 minutes).
+- One flat `cameraDataVisualizationMapOverlay` message per camera. The first has `reset: true`; the web hook merges the rest by `layerId`. A single nested `overlays[]` payload is large enough that the livestream drops it.
+- CCTV footprints use the full frame and 48 m (`camera_footprint.py`). The test camera stays at 15 m. Same outline as Show Areas.
 
 ## Key files
 - `younite.camera_data_visualization_extension/` (`heatmap_runner.py`, `density_cloud_runner.py`, `playback_runner.py`, `map_overlay_runner.py`)
 - `camera_footprint.py`
 
 ## Do not
-- Feed viz meshes into the bake orchestrator, or hardcode a second camera without a product ask.
+- Feed viz meshes into the bake orchestrator, or hardcode a second heatmap, density-cloud, or tracker camera. Map overlay may discover `camera_cctv_*`.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -168,7 +170,7 @@ State in `useEnvironmentHandlers.ts`: `cameraDataVizMode` (`off` | `heatmap` | `
 
 ## Venue map (CU production)
 
-`VenueMapPanel` **Sensory data** toggle starts `map_overlay` **timeline** mode. Kit merges all timeline bins and applies the same blurred display field as dev **Crowd density** (not the live heatmap loop); web draws soft overlapping teal blobs on the schematic. See `venue-map.mdc`.
+`VenueMapPanel` **Sensory data** toggle starts `map_overlay`. The test camera still merges the recorded clip the way dev **Crowd density** "Show all" does. Each placed CCTV adds a live layer from recent tracker pixels, clipped to that camera's footprint. Kit sends one flat message per layer; the web merges them. See `venue-map.mdc`.
 
 ## Interaction with other camera features
 

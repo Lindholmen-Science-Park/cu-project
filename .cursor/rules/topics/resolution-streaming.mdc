@@ -9,7 +9,8 @@ How the web app matches the Kit renderer resolution to the browser viewport, and
 
 ## Invariants
 - Primary control is livestream `resizeAppWindow` — do not fight it. Connect at encoder-aligned dims (`getAlignedResolution`). Desktop resize and orientation change reconnect.
-- **Height-locked FOV:** vertical angle stays the camera's authored vertical aperture (~45.7°) on every aspect. Horizontal aperture is `vertical × (width / height)` on the session layer. `focalLength` is never modified. A wider window shows more to the sides; the vertical slice stays the same. Do not restore a width-locked horizontal FOV or the old portrait-only 55° cap.
+- **Height-locked FOV:** on the walking camera and the entrance cameras, the vertical angle stays the authored vertical aperture (~45.7° for first person) on every aspect. Horizontal aperture is `vertical × (width / height)` on the session layer. `focalLength` is never modified. A wider window shows more to the sides; the vertical slice stays the same. Do not restore a width-locked horizontal FOV or the old portrait-only 55° cap.
+- **CCTV presets** (`camera_cctv_*`) skip that lock. Their vertical aperture is `horizontalAperture × (1080/1280)`, the Composer 1280×1080 gate, and session-layer aperture opinions are cleared so the stream keeps that lens.
 - **iOS 18+ Safari** (and Chrome device mode that sends an iPhone user agent) connects at a fixed **1280×720 @ 30 fps** (`getStreamConnectResolution`). Rotate does not reconnect. `object-fit: cover` crops that frame. Do not send the phone's true aspect — Safari rejects streams above H.264 Level 3.1, and odd tall sizes break NVST.
 - `object-fit: cover` for NDC / overlay mapping (`computeVideoContentRect`). Resize reconnects; `safeTerminateStream` before a new connect.
 - Bird-eye pins: `autoMove: true` only on the **first** `scene.loaded`; reconnect in bird-eye must send `autoMove: false` (`map-markers.mdc`).
@@ -22,6 +23,7 @@ How the web app matches the Kit renderer resolution to the browser viewport, and
 ## Do not
 - Set `livestream.allowResize = 0`, or start Kit default above 640×360.
 - Lock horizontal FOV and let vertical FOV follow the window. Clear the session-layer apertures in landscape.
+- Run height-lock on `camera_cctv_*`. That replaces the Composer gate.
 - Dispatch high-frequency events before `/younite/client/connected`.
 
 ## Appendix — skip unless debugging this subsystem
@@ -95,6 +97,8 @@ new_h_ap = new_v_ap × (W / H)
 **Result (first-person camera, ~45.7° vertical):**
 - Landscape 16:9: hFOV ≈ 74°
 - Portrait 375×812: hFOV ≈ 22°
+
+**CCTV exception:** if the active camera name starts with `camera_cctv_`, `_adjust_portrait_fov` clears session-layer horizontal and vertical aperture opinions and returns. The authored gate is the Composer 1280×1080 frame (`verticalAperture = horizontalAperture × 1080/1280`, focal length 3.4). A browser window far from that aspect still crops the picture.
 
 **Timing**: The `changeResolutionRequest` fires before the camera exists during startup, so `_adjust_portrait_fov` silently returns (dimensions are cached; render size also falls back to `/app/renderer/resolution/*`). The `younite.player.ready` listener applies the lock as soon as the first-person camera is bound — well before the loading overlay hides. `_finalize_scene_load` dispatches `scene.loaded` **before** `loading.phase: ready` so any late lock on `scene.loaded` still runs before the web dismisses the overlay. `lookGrab.ts` uses the same ~45.7° vertical angle for every aspect so 360° and spatial-sound pointer look match the stream.
 

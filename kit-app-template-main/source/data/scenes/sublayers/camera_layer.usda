@@ -82,6 +82,7 @@ over "World"
         float focalLength = 3.4
         float focusDistance = 4
         float horizontalAperture = 5.8
+        float verticalAperture = 4.89375
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -0.04532043521494992)
         double3 xformOp:rotateYXZ = (-0.5814005157409099, -89.15973071060779, -34.67781663234504)
         double3 xformOp:scale = (0.009999999776482582, 0.009999999776482582, 0.009999999776482582)
@@ -106,6 +107,7 @@ over "World"
         float focalLength = 3.4
         float focusDistance = 4
         float horizontalAperture = 6.5
+        float verticalAperture = 5.484375
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4)
         double3 xformOp:rotateYXZ = (-12.006584031834052, 69.09095074673004, 28.56843269981769)
         double3 xformOp:scale = (0.009999999776482582, 0.009999999776482582, 0.009999999776482582)
@@ -130,6 +132,7 @@ over "World"
         float focalLength = 3.4
         float focusDistance = 4
         float horizontalAperture = 7.5
+        float verticalAperture = 6.328125
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4)
         double3 xformOp:rotateYXZ = (-31.277898263359276, -1.2806562059111002, -0.6649841034157191)
         double3 xformOp:scale = (0.009999999776482582, 0.009999999776482582, 0.009999999776482582)
@@ -154,6 +157,7 @@ over "World"
         float focalLength = 3.4
         float focusDistance = 4
         float horizontalAperture = 8
+        float verticalAperture = 6.75
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4)
         double3 xformOp:rotateYXZ = (-35.47322138003966, 9.790646074264487, 5.71862110409387)
         double3 xformOp:scale = (0.009999999776482582, 0.009999999776482582, 0.009999999776482582)
@@ -178,8 +182,8 @@ over "World"
         float focalLength = 3.4
         float focusDistance = 4
         float horizontalAperture = 7
+        float verticalAperture = 5.90625
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -0.0003184356886816983)
-        float verticalAperture = 15.2908
         double3 xformOp:rotateYXZ = (20.228019930684695, 121.24495352061001, 29.564250828024797)
         double3 xformOp:scale = (0.009999999776482582, 0.009999999776482582, 0.009999999776482582)
         double3 xformOp:translate = (4307.799700028423, 11.299673108098506, 2245.500296010926)
@@ -203,6 +207,7 @@ over "World"
         float focalLength = 3.4
         float focusDistance = 4
         float horizontalAperture = 6.2000003
+        float verticalAperture = 5.23125
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -4)
         double3 xformOp:rotateYXZ = (-1.663647366092988, -272.3651364109969, 35.10361551412504)
         double3 xformOp:scale = (0.009999999776482582, 0.009999999776482582, 0.009999999776482582)
@@ -229,6 +234,7 @@ over "World"
         float focusDistance = 4
         float horizontalAperture = 10.3
         float horizontalApertureOffset = 0
+        float verticalAperture = 8.690625
         custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -0.045539690022564076)
         double3 xformOp:rotateYXZ = (12.947634662503702, 160.21951641226707, 4.606969475112464)
         double3 xformOp:scale = (0.009999999776482582, 0.009999999776482582, 0.009999999776482582)

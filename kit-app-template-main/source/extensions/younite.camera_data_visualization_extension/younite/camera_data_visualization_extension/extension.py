@@ -28,6 +28,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._density_cloud_active = False
         self._tracker_active = False
         self._map_overlay_active = False
+        self._map_overlay_building = False
         self._footprint = None
         self._detection_map = None
         self._data_path: Optional[Path] = None
@@ -113,6 +114,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._density_cloud_active = False
         self._tracker_active = False
         self._map_overlay_active = False
+        self._map_overlay_building = False
         self._footprint = None
         self._detection_map = None
 
@@ -251,6 +253,34 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         if self._density_cloud_active:
             self._stop_mode("density_cloud")
 
+    def _start_map_overlay(self) -> None:
+        """Recorded test camera, plus live tracker grids for placed CCTV cameras."""
+        if self._map_overlay_building:
+            return
+        self._map_overlay_building = True
+        try:
+            if self._map_overlay_active:
+                from .map_overlay_runner import stop_map_overlay
+                stop_map_overlay()
+                self._map_overlay_active = False
+
+            footprint = self._ensure_footprint()
+            detection_map = self._ensure_detection_map() if footprint else None
+            from .map_overlay_runner import start_venue_map_overlays
+            start_venue_map_overlays(
+                test_camera_id=TARGET_CAMERA_ID,
+                default_data_path=self._get_extension_data_path() / "mqtt_messages.json",
+                test_footprint=footprint,
+                test_detection_map=detection_map,
+            )
+            self._map_overlay_active = True
+        except Exception as e:
+            print(f"[camera_data_viz] Failed to start map_overlay: {e}")
+            import traceback
+            traceback.print_exc()
+        finally:
+            self._map_overlay_building = False
+
     def _start_mode(
         self,
         mode: str,
@@ -258,6 +288,10 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         timeline_start_bin: Optional[int] = None,
         timeline_end_bin: Optional[int] = None,
     ):
+        if mode == "map_overlay":
+            self._start_map_overlay()
+            return
+
         from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
         footprint = self._ensure_footprint()
@@ -361,22 +395,6 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 self._tracker_active = True
                 print(f"[camera_data_viz] Sphere tracker started for {TARGET_CAMERA_ID}")
                 dispatch_to_events2("cameraDataVisualizationTrackerStatus", {"active": True})
-
-            elif mode == "map_overlay":
-                if self._map_overlay_active:
-                    from .map_overlay_runner import stop_map_overlay
-                    stop_map_overlay()
-                    self._map_overlay_active = False
-
-                from .map_overlay_runner import main as map_overlay_main
-                map_overlay_main(
-                    camera_id=TARGET_CAMERA_ID,
-                    data_source=None,
-                    default_data_path=default_json,
-                    footprint=footprint,
-                    detection_map=detection_map,
-                )
-                self._map_overlay_active = True
 
         except Exception as e:
             print(f"[camera_data_viz] Failed to start {mode}: {e}")

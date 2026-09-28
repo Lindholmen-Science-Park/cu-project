@@ -19,10 +19,14 @@ import omni.usd
 from pxr import Gf, Usd, UsdGeom
 
 MAX_RAY_DISTANCE = 15.0
+# AXIS P3285-LVE 10 mm lens at 3.4 mm: datasheet DORI detect distance.
+CCTV_MAX_RAY_DISTANCE = 48.0
+CCTV_NAME_PREFIX = "camera_cctv_"
 MIN_GROUND_NORMAL_Y = 0.5
 
 _U_STEPS = [i / 5.0 for i in range(-5, 6)]
 _V_STEPS = [-0.9 + i * 1.9 / 10.0 for i in range(11)]
+_V_STEPS_FULL = [i / 5.0 for i in range(-5, 6)]
 
 
 
@@ -173,12 +177,16 @@ def compute_camera_footprint(camera_prim_path: str) -> Optional[Dict]:
 
     all_xz: List[Tuple[float, float]] = []
     floor_ys: List[float] = []
+    cam_name = camera_prim_path.rsplit("/", 1)[-1]
+    is_cctv = cam_name.startswith(CCTV_NAME_PREFIX)
+    ray_distance = CCTV_MAX_RAY_DISTANCE if is_cctv else MAX_RAY_DISTANCE
+    v_steps = _V_STEPS_FULL if is_cctv else _V_STEPS
 
-    for v in _V_STEPS:
+    for v in v_steps:
         for u in _U_STEPS:
             local_dir = Gf.Vec3d(u * half_h, v * half_v, -1.0).GetNormalized()
             world_dir = rot_mtx.TransformDir(local_dir).GetNormalized()
-            result = _raycast(sqi, cam_pos, world_dir, MAX_RAY_DISTANCE)
+            result = _raycast(sqi, cam_pos, world_dir, ray_distance)
             if result is not None:
                 pos, normal = result
                 if normal[1] <= -MIN_GROUND_NORMAL_Y:

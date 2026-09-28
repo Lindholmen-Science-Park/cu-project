@@ -25,6 +25,9 @@ _NAV_LAYER_FILENAME = "navigation_layer.usda"
 CAMERA_AREAS_ROOT = "/World/NavmeshCameraAreas"
 GROUND_OFFSET = 0.005  # metres above ground
 MAX_RAY_DISTANCE = 15.0  # keeps footprint indoors
+# AXIS P3285-LVE 10 mm lens at 3.4 mm: datasheet DORI detect distance.
+CCTV_MAX_RAY_DISTANCE = 48.0
+CCTV_NAME_PREFIX = "camera_cctv_"
 MIN_GROUND_NORMAL_Y = 0.5
 
 _CAMERA_COLORS: List[Tuple[Tuple[float, float, float], float]] = [
@@ -38,6 +41,7 @@ _CAMERA_COLORS: List[Tuple[Tuple[float, float, float], float]] = [
 
 _U_STEPS = [i / 5.0 for i in range(-5, 6)]             # -1.0 … 1.0  (11)
 _V_STEPS = [-0.9 + i * 1.9 / 10.0 for i in range(11)]  # -0.9 … 1.0  (11)
+_V_STEPS_FULL = [i / 5.0 for i in range(-5, 6)]        # -1.0 … 1.0  (11)
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -288,13 +292,16 @@ def ensure_camera_area_cubes() -> List[str]:
         all_xz: List[Tuple[float, float]] = []
         floor_ys: List[float] = []
         stats = {"floor": 0, "wall": 0, "ceiling": 0, "miss": 0}
+        is_cctv = cam_name.startswith(CCTV_NAME_PREFIX)
+        ray_distance = CCTV_MAX_RAY_DISTANCE if is_cctv else MAX_RAY_DISTANCE
+        v_steps = _V_STEPS_FULL if is_cctv else _V_STEPS
 
-        for v in _V_STEPS:
+        for v in v_steps:
             for u in _U_STEPS:
                 local_dir = Gf.Vec3d(u * half_h, v * half_v, -1.0).GetNormalized()
                 world_dir = rot_mtx.TransformDir(local_dir).GetNormalized()
 
-                result = _raycast(sqi, cam_pos, world_dir, MAX_RAY_DISTANCE)
+                result = _raycast(sqi, cam_pos, world_dir, ray_distance)
                 if result is not None:
                     pos, normal = result
                     if normal[1] <= -MIN_GROUND_NORMAL_Y:
@@ -357,14 +364,14 @@ def set_camera_area_cubes_visible(visible: bool) -> None:
         return
     root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
     has_meshes = _root_has_mesh_children(stage, root)
-    if not has_meshes:
-        if visible:
-            ensure_camera_area_cubes()
-            root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
-            if not root or not root.IsValid():
-                return
-        else:
+    if visible:
+        # Rebuild so a longer CCTV scan replaces outlines created earlier.
+        ensure_camera_area_cubes()
+        root = stage.GetPrimAtPath(CAMERA_AREAS_ROOT)
+        if not root or not root.IsValid():
             return
+    elif not has_meshes:
+        return
     from younite.payload_orchestrator_core_extension import show_hide, Priority
     if not show_hide(CAMERA_AREAS_ROOT, visible, Priority.MEDIUM, source="camera_areas"):
         imageable = UsdGeom.Imageable(root)

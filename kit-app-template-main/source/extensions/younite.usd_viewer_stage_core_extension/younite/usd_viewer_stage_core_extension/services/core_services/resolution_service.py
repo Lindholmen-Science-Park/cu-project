@@ -172,6 +172,15 @@ class ResolutionService:
                 return
             camera = UsdGeom.Camera(cam_prim)
 
+            # CCTV presets keep the Composer 1280×1080 gate. Height-lock is for
+            # the walking camera; applying it here replaces the saved lens.
+            if cam_path.rsplit("/", 1)[-1].startswith("camera_cctv_"):
+                session = stage.GetSessionLayer()
+                with Usd.EditContext(stage, Usd.EditTarget(session)):
+                    camera.GetHorizontalApertureAttr().Clear()
+                    camera.GetVerticalApertureAttr().Clear()
+                return
+
             if cam_path not in self._cam_originals:
                 self._cam_originals[cam_path] = (
                     float(camera.GetFocalLengthAttr().Get() or 18.0),

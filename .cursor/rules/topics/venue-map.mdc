@@ -99,8 +99,10 @@ Player (parallel):
 Sensory ON
   → Web: cameraDataVisualizationRequest { action: "start", mode: "map_overlay", playback: "timeline" }
   → Kit: full-timeline bin merge + crowd-density blurred display field (same as dev Crowd density "Show all")
-  → cameraDataVisualizationMapOverlay { bbox, hullXz, gridW/H, values[] } (v1 flat; future `overlays[]`)
+  → one cameraDataVisualizationMapOverlay per camera { bbox, hullXz, gridW/H, values[] }
+  → first message reset:true replaces layers; later messages merge by layerId
   → interactionHandlers → parseKitMapOverlayPayload → sensory eventBus → VenueMapSensoryStack
+  Test camera: recorded clip. camera_cctv_*: live tracker pixels inside that camera's footprint.
 Sensory OFF / panel close
   → cameraDataVisualizationRequest { action: "stop", mode: "map_overlay" }
 ```

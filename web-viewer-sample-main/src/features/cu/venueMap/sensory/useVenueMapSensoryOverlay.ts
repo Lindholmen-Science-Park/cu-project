@@ -26,7 +26,14 @@ export function useVenueMapSensoryOverlay(enabled: boolean) {
                 if (!enabledRef.current) setSensoryState(null);
                 return;
             }
-            setSensoryState(state);
+            setSensoryState((current) => {
+                if (state.reset || !current?.active) {
+                    return { active: true, layers: state.layers };
+                }
+                const byId = new Map(current.layers.map((layer) => [layer.layerId, layer]));
+                for (const layer of state.layers) byId.set(layer.layerId, layer);
+                return { active: true, layers: [...byId.values()] };
+            });
         });
 
         requestVenueMapSensoryStart();

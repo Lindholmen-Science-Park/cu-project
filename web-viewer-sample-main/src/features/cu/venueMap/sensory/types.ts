@@ -17,4 +17,6 @@ export interface VenueMapDensityField {
 export interface VenueMapSensoryState {
     active: boolean;
     layers: VenueMapDensityField[];
+    /** First message of a Kit burst replaces layers. Later messages add by camera id. */
+    reset?: boolean;
 }
