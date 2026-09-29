@@ -32,6 +32,15 @@ export const VENUE_MAP_CONFIG: VenueMapTransformConfig = {
     layoutMirrorX: true,
 };
 
+/**
+ * Crowd patches use the schematic anchors only.
+ * 90° is the plan's square alignment. 96° is the extra turn used to seat the pins.
+ */
+export const VENUE_MAP_DENSITY_CONFIG: VenueMapTransformConfig = {
+    ...VENUE_MAP_CONFIG,
+    layoutRotationDeg: 90,
+};
+
 /** useMemo revision when tunable fields change via HMR (config object identity is stable). */
 export function venueMapTransformRevision(config: VenueMapTransformConfig): string {
     return JSON.stringify({

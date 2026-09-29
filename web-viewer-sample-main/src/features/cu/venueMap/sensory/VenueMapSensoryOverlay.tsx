@@ -5,24 +5,24 @@ import type { VenueMapDensityField } from './types';
 import './VenueMapSensoryOverlay.css';
 
 interface VenueMapSensoryOverlayProps {
-    layer: VenueMapDensityField;
+    layers: VenueMapDensityField[];
     originXz: VenueMapOriginXz | null;
 }
 
-const VenueMapSensoryOverlay: React.FC<VenueMapSensoryOverlayProps> = ({ layer, originXz }) => {
+const VenueMapSensoryOverlay: React.FC<VenueMapSensoryOverlayProps> = ({ layers, originXz }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
         const canvas = canvasRef.current;
-        if (!canvas || layer.values.length === 0) return undefined;
+        if (!canvas || layers.length === 0) return undefined;
 
-        const redraw = () => drawDensityFieldOverlay(canvas, layer, originXz);
+        const redraw = () => drawDensityFieldOverlay(canvas, layers, originXz);
         redraw();
 
         const observer = new ResizeObserver(redraw);
         observer.observe(canvas);
         return () => observer.disconnect();
-    }, [layer, originXz]);
+    }, [layers, originXz]);
 
     return <canvas ref={canvasRef} className="vm-sensory-overlay" aria-hidden />;
 };
