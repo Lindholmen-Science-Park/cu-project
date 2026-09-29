@@ -73,9 +73,12 @@ def startup_navmesh_route_services(ext) -> None:
     )
     ext._osm_route_overlay.start()
 
-    overlay_svc = ext._osm_route_overlay
-
     def _player_compose_may_use_osm_bridge() -> bool:
+        # Bird-eye pins may bridge. First-person clicks do not, including
+        # while the OSM route overlay is up — a gap ray inside the arena
+        # must not hunt for the nearest city road. The overlay opts in
+        # per click (mesh hit while on NavMesh, or NavMesh hit while on
+        # an OSM path) via set_player_osm_bridge_override.
         try:
             import carb
 
@@ -86,10 +89,7 @@ def startup_navmesh_route_services(ext) -> None:
                 return True
         except Exception:
             pass
-        try:
-            return bool(overlay_svc.is_overlay_visible())
-        except Exception:
-            return False
+        return False
 
     ext._svc.set_player_osm_bridge_policy(_player_compose_may_use_osm_bridge)
 

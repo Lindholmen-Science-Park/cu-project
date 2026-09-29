@@ -14,7 +14,6 @@ from .constants import (
     OSM_ROADS_PRIM,
     OSM_ROUTE_WALK_SPEED,
     OVERLAY_ROOT,
-    SNAP_PROXIMITY_M,
 )
 from .mesh import build_mesh_data, purge_overlay_prims, write_mesh
 from .path_planning import (
@@ -46,6 +45,8 @@ class OsmRouteOverlayService:
         self._visible_adj: Dict[str, List[Tuple[str, float]]] = {}
         self._direct_walk_active: bool = False
         self._player_attached: bool = False
+        # True after a NavMesh → OSM handoff until that player route resolves.
+        self._osm_handoff_to_osm: bool = False
 
     def is_overlay_visible(self) -> bool:
         return bool(self._visible)
@@ -78,6 +79,7 @@ class OsmRouteOverlayService:
             _alias("navmeshModeSet")
             _alias("autoMoveStatus")
             _alias("osmRouteOverlayAutoMove")
+            _alias("navmeshRouteWaypoints")
 
             self._subs.append(
                 ed.observe_event(
@@ -127,6 +129,14 @@ class OsmRouteOverlayService:
                     order=0,
                 )
             )
+            self._subs.append(
+                ed.observe_event(
+                    observer_name="younite.navmesh_route_extension/osm_route_overlay/waypoints",
+                    event_name="navmeshRouteWaypoints",
+                    on_event=self._on_player_waypoints,
+                    order=0,
+                )
+            )
         except Exception as e:
             print(f"[osm_route_overlay] start failed: {e}")
 
@@ -168,7 +178,43 @@ class OsmRouteOverlayService:
             pass
 
     def _on_nav_request(self, evt: Any) -> None:
+        handoff = ""
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+            payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+            handoff = str(payload.get("osmOverlayHandoff") or "")
+        except Exception:
+            handoff = ""
+        if handoff == "to_osm":
+            self._note_player_osm_bridge(True)
+            self._osm_handoff_to_osm = True
+            return
+        if handoff == "to_navmesh":
+            self._note_player_osm_bridge(True)
+            self._osm_handoff_to_osm = False
+            self._set_attached(False)
+            return
+        # Gap / approach / indoor ground click. Do not keep a previous
+        # handoff's bridge permission — that is what walked out of the arena.
+        self._note_player_osm_bridge(False)
+        self._osm_handoff_to_osm = False
         self._set_attached(False)
+
+    def _on_player_waypoints(self, evt: Any) -> None:
+        if not self._osm_handoff_to_osm:
+            return
+        try:
+            from younite.messaging_core_extension.message_utils import normalize_event_payload
+
+            payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+        except Exception:
+            return
+        if str(payload.get("routeId") or "") != "player":
+            return
+        self._osm_handoff_to_osm = False
+        if bool(payload.get("success", False)):
+            self._set_attached(True)
 
     def _set_attached(self, value: bool) -> None:
         if bool(value) == bool(self._player_attached):
@@ -325,6 +371,7 @@ class OsmRouteOverlayService:
             snap_reason = "none"
             snap_to_route = False
             same_chain_noop = False
+            handoff: Optional[str] = None
             ox, _, oz = self._get_osm_roads_offset()
 
             if self._road_snap:
@@ -348,7 +395,7 @@ class OsmRouteOverlayService:
                 else:
                     target = (visible_hit[0], visible_hit[1], visible_hit[2])
                     player_xyz = get_player_xyz()
-                    if (
+                    same_chain = (
                         self._player_attached
                         and player_xyz is not None
                         and is_same_chain_as_player(
@@ -359,60 +406,42 @@ class OsmRouteOverlayService:
                             ox=ox,
                             oz=oz,
                         )
-                    ):
+                    )
+                    if same_chain:
                         snap_reason = (
                             f"same_chain dist={visible_hit[3]:.2f} m"
                             " (use Play to advance)"
                         )
                         same_chain_noop = True
-                    else:
+                    elif self._player_off_navmesh():
                         snap_reason = f"route_attach dist={visible_hit[3]:.2f} m"
                         snap_to_route = True
+                    else:
+                        # On NavMesh: bridge to this clicked edge only.
+                        # Do not search for a nearer road.
+                        snap_reason = f"bridge_to_osm dist={visible_hit[3]:.2f} m"
+                        handoff = "to_osm"
             elif self._visible:
                 from ..route_composer.types import NAVMESH_TOLERANCE_M
 
-                visible_hit = closest_point_on_edge(
-                    wx,
-                    wz,
-                    graph=self._ensure_osm_graph(),
-                    mode=self._active_osm_mode(),
-                    ox=ox,
-                    oz=oz,
-                    visible_only=True,
-                )
                 nm_dist = self._distance_to_navmesh((wx, wy, wz))
-                off_navmesh = nm_dist is None or nm_dist > float(NAVMESH_TOLERANCE_M)
-
-                if not off_navmesh:
-                    nearest = visible_hit[3] if visible_hit is not None else -1
-                    snap_reason = (
-                        f"jump_off nearest={nearest:.2f} m"
-                        f" nm_dist={nm_dist:.2f} m"
-                    )
+                on_navmesh_click = (
+                    nm_dist is not None
+                    and nm_dist <= float(NAVMESH_TOLERANCE_M)
+                )
+                if on_navmesh_click and self._player_off_navmesh():
+                    snap_reason = f"bridge_to_navmesh nm_dist={nm_dist:.2f} m"
+                    handoff = "to_navmesh"
+                elif on_navmesh_click:
+                    snap_reason = f"jump_off nm_dist={nm_dist:.2f} m"
                 else:
                     nm_label = (
                         f" nm_dist={nm_dist:.2f} m"
                         if nm_dist is not None
                         else " nm_unknown"
                     )
-                    if (
-                        visible_hit is not None
-                        and visible_hit[3] <= SNAP_PROXIMITY_M
-                    ):
-                        target = (visible_hit[0], visible_hit[1], visible_hit[2])
-                        snap_reason = f"near_route dist={visible_hit[3]:.2f} m{nm_label}"
-                        snap_to_route = True
-                    else:
-                        snapped = self._snap_off_navmesh(wx, wy, wz)
-                        if snapped is not None:
-                            target = snapped
-                            snap_reason = (
-                                f"off_navmesh{nm_label}"
-                                f" tol={float(NAVMESH_TOLERANCE_M):.2f} m"
-                            )
-                            snap_to_route = True
-                        else:
-                            snap_reason = f"off_navmesh_no_osm{nm_label}"
+                    # Miss / gap. Never project onto the closest OSM edge.
+                    snap_reason = f"ignored_off_navmesh{nm_label}"
 
             print(
                 f"[osm_route_overlay] click world=({wx:.0f},{wy:.0f},{wz:.0f}) "
@@ -422,6 +451,12 @@ class OsmRouteOverlayService:
             )
 
             if same_chain_noop:
+                return
+
+            if handoff in ("to_osm", "to_navmesh"):
+                self._handoff_to_composer(
+                    target, pick_path, to_osm=(handoff == "to_osm"),
+                )
                 return
 
             if snap_to_route:
@@ -458,6 +493,44 @@ class OsmRouteOverlayService:
         except Exception as e:
             print(f"[osm_route_overlay] click handler failed: {e}")
 
+    def _player_off_navmesh(self) -> bool:
+        """True when the player is standing off the baked walkable mesh."""
+        from ..route_composer.types import NAVMESH_TOLERANCE_M
+
+        player_xyz = get_player_xyz()
+        if player_xyz is None:
+            return False
+        dist = self._distance_to_navmesh(player_xyz)
+        return dist is not None and dist > float(NAVMESH_TOLERANCE_M)
+
+    def _note_player_osm_bridge(self, allowed: Optional[bool]) -> None:
+        svc = self._navmesh_route_service
+        if svc is None:
+            return
+        try:
+            svc.set_player_osm_bridge_override(allowed)
+        except Exception as e:
+            print(f"[osm_route_overlay] osm bridge override failed: {e}")
+
+    def _handoff_to_composer(
+        self,
+        target: Tuple[float, float, float],
+        pick_path: str,
+        *,
+        to_osm: bool,
+    ) -> None:
+        """Walk NavMesh ↔ the clicked OSM edge through RouteComposer."""
+        self._direct_walk_active = False
+        self._osm_handoff_to_osm = bool(to_osm)
+        self._note_player_osm_bridge(True)
+        if not to_osm:
+            self._set_attached(False)
+        self._dispatch_nav_request(
+            target,
+            pick_path,
+            osm_overlay_handoff="to_osm" if to_osm else "to_navmesh",
+        )
+
     def _snap_off_navmesh(
         self, wx: float, wy: float, wz: float
     ) -> Optional[Tuple[float, float, float]]:
@@ -477,7 +550,9 @@ class OsmRouteOverlayService:
 
     @staticmethod
     def _dispatch_nav_request(
-        world: Tuple[float, float, float], pick_path: str
+        world: Tuple[float, float, float],
+        pick_path: str,
+        osm_overlay_handoff: str = "",
     ) -> None:
         try:
             import carb.eventdispatcher
@@ -491,6 +566,8 @@ class OsmRouteOverlayService:
             }
             if pick_path:
                 evt_payload["pickPrimPath"] = pick_path
+            if osm_overlay_handoff:
+                evt_payload["osmOverlayHandoff"] = osm_overlay_handoff
             carb.eventdispatcher.get_eventdispatcher().dispatch_event(
                 "younite.navigation.requestPoint",
                 evt_payload,
