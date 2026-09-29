@@ -16,6 +16,8 @@ export const FIGMA_EVENT_CALENDAR_WIDTH_PX = 18;
 export const FIGMA_EVENT_CALENDAR_HEIGHT_PX = 20;
 /** Search landing cards — 48×48 glyph. */
 export const FIGMA_SEARCH_CARD_ICON_PX = 48;
+/** Sensory sheet crowd and loud glyphs. */
+export const FIGMA_SENSORY_MODE_ICON_PX = 32;
 
 export type CuSvgFromRawProps = {
     raw: string;

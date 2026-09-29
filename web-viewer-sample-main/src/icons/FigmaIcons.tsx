@@ -14,6 +14,7 @@ import {
     FIGMA_EVENT_CALENDAR_WIDTH_PX,
     FIGMA_EVENT_CALENDAR_HEIGHT_PX,
     FIGMA_SEARCH_CARD_ICON_PX,
+    FIGMA_SENSORY_MODE_ICON_PX,
 } from './cuSvgFromRaw';
 import personWalkingRaw from '@icons/figma/person_walking.svg?raw';
 import wheelchairMovingRaw from '@icons/figma/wheelchair_moving.svg?raw';
@@ -108,6 +109,9 @@ import headphonesMediaPlayerRaw from '@icons/figma/headphones_media_player.svg?r
 import rotate3dGyroRaw from '@icons/figma/rotate_3d_gyro.svg?raw';
 import playbackSpeedTurtleRaw from '@icons/figma/playback_speed_turtle.svg?raw';
 import playbackSpeedRabbitRaw from '@icons/figma/playback_speed_rabbit.svg?raw';
+import loudRaw from '@icons/figma/loud.svg?raw';
+import layersRaw from '@icons/figma/layers.svg?raw';
+import crowdRaw from '@icons/figma/crowd.svg?raw';
 
 export type FigmaIconProps = {
     width?: number | string;
@@ -499,6 +503,29 @@ export function QuietAreaIcon(props: FigmaIconProps) {
     return figmaIcon(quietAreaRaw, 'figma-icon figma-icon--quiet_area', props);
 }
 
+/** Venue map sensory footer — stacked layers, 24×24. */
+export function LayersIcon(props: FigmaIconProps) {
+    return figmaIcon(layersRaw, 'figma-icon figma-icon--layers', props);
+}
+
+/** Sensory sheet crowd density, 32×32. */
+export function CrowdIcon(props: FigmaIconProps) {
+    return figmaIcon(crowdRaw, 'figma-icon figma-icon--crowd', {
+        width: FIGMA_SENSORY_MODE_ICON_PX,
+        height: FIGMA_SENSORY_MODE_ICON_PX,
+        ...props,
+    });
+}
+
+/** Sensory sheet sound level, 32×32. */
+export function LoudIcon(props: FigmaIconProps) {
+    return figmaIcon(loudRaw, 'figma-icon figma-icon--loud', {
+        width: FIGMA_SENSORY_MODE_ICON_PX,
+        height: FIGMA_SENSORY_MODE_ICON_PX,
+        ...props,
+    });
+}
+
 export function CreditCardIcon(props: FigmaIconProps) {
     return figmaIcon(creditCardRaw, 'figma-icon figma-icon--credit_card', props);
 }
@@ -616,7 +643,6 @@ export { default as venueMapPinQuietUrl } from '@icons/figma/venue_map_pin_quiet
 export { default as venueMapPinEmergencyExitUrl } from '@icons/figma/venue_map_pin_emergency_exit.svg';
 export { default as venueMapPinKioskUrl } from '@icons/figma/venue_map_pin_kiosk.svg';
 export { default as venueMapPinTicketOfficeUrl } from '@icons/figma/venue_map_pin_ticket_office.svg';
-export { default as venueMapSensoryDataUrl } from '@icons/figma/venue_map_sensory_data.svg';
 export { default as venueMapDensityPersonLowUrl } from '@icons/figma/venue_map_density_person_low.svg';
 export { default as venueMapDensityPersonHighUrl } from '@icons/figma/venue_map_density_person_high.svg';
 
@@ -629,5 +655,6 @@ export {
     FIGMA_BOOKMARK_ARROW_ICON_PX,
     FIGMA_EVENT_CALENDAR_WIDTH_PX,
     FIGMA_EVENT_CALENDAR_HEIGHT_PX,
+    FIGMA_SENSORY_MODE_ICON_PX,
     CuSvgFromRaw,
 };

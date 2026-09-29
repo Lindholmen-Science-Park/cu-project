@@ -8,17 +8,10 @@ interface VenueMapSensoryStackProps {
     originXz: VenueMapOriginXz | null;
 }
 
-/** Renders one canvas per density layer (multi-camera / multi-zone ready). */
+/** One canvas. Overlapping cameras keep the higher people-per-square-metre cell. */
 const VenueMapSensoryStack: React.FC<VenueMapSensoryStackProps> = ({ layers, originXz }) => {
     if (layers.length === 0) return null;
-
-    return (
-        <>
-            {layers.map((layer) => (
-                <VenueMapSensoryOverlay key={layer.layerId} layer={layer} originXz={originXz} />
-            ))}
-        </>
-    );
+    return <VenueMapSensoryOverlay layers={layers} originXz={originXz} />;
 };
 
 export default VenueMapSensoryStack;

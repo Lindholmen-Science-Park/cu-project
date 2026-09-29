@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import venueMapImgUrl from './assets/venue_map.svg';
 import {
     VenueMapFindOnMapIcon,
+    VenueMapSensoryDataIcon,
     venueMapPinAccessibleUrl,
     venueMapPinEmergencyExitUrl,
     venueMapPinKioskUrl,
@@ -10,7 +11,6 @@ import {
     venueMapPinTicketOfficeUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,
-    venueMapSensoryDataUrl,
 } from './VenueMapIcons';
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
@@ -24,11 +24,13 @@ import { useVenueMapPlayerLocation } from './useVenueMapPlayerLocation';
 import { DEFAULT_VENUE_MAP_FIND_FILTER, filterVenueMapMarkers } from './venueMapFilter';
 import VenueMapFindOnMapPanel from './VenueMapFindOnMapPanel';
 import VenueMapPoiSheet from './VenueMapPoiSheet';
+import VenueMapSensorySheet from './VenueMapSensorySheet';
 import {
     VenueMapCrowdDensityMeter,
     VenueMapSensoryStack,
     useVenueMapSensoryOverlay,
 } from './sensory';
+import { formatVenueDay, SENSORY_HISTORY_DAYS, SENSORY_RANGE_DAYS, venueCalendarDay } from './sensory/venueDay';
 import type { VenueMapFindFilterState, VenueMapMarker, VenueMapPinType } from './venueMapTypes';
 import './VenueMapPanel.css';
 
@@ -66,7 +68,7 @@ const PIN_ICON_URL: Record<VenueMapPinType, string> = {
 };
 
 const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const dialogRef = useRef<HTMLDivElement>(null);
     const { markers, originXz, loading, error } = useVenueMapMarkers(true);
     const playerPose = useVenueMapPlayerLocation(true);
@@ -74,10 +76,19 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
     const [findOnMapOpen, setFindOnMapOpen] = useState(false);
     const [findFilter, setFindFilter] = useState<VenueMapFindFilterState>(DEFAULT_VENUE_MAP_FIND_FILTER);
     const [sensoryActive, setSensoryActive] = useState(false);
-    const { sensoryState } = useVenueMapSensoryOverlay(sensoryActive);
+    const [sensorySheetOpen, setSensorySheetOpen] = useState(false);
+    const [sensorySource, setSensorySource] = useState<'live' | 'range'>('live');
+    const [sensoryFrom, setSensoryFrom] = useState(() => venueCalendarDay(1 - SENSORY_RANGE_DAYS));
+    const [sensoryTo, setSensoryTo] = useState(() => venueCalendarDay(0));
+    const { sensoryState } = useVenueMapSensoryOverlay({
+        enabled: sensoryActive,
+        source: sensorySource,
+        from: sensoryFrom,
+        to: sensoryTo,
+    });
 
     const sheetOpen = selectedPrimPath !== null;
-    const overlayOpen = findOnMapOpen || sheetOpen;
+    const overlayOpen = findOnMapOpen || sheetOpen || sensorySheetOpen;
 
     useModalAccessibility(dialogRef, { enabled: !overlayOpen });
 
@@ -89,21 +100,28 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
         setFindOnMapOpen(false);
     }, []);
 
-    const toggleSensory = useCallback(() => {
-        setSensoryActive((prev) => {
-            const next = !prev;
-            if (next) {
-                setSelectedPrimPath(null);
-            }
-            return next;
-        });
+    const openSensorySheet = useCallback(() => {
+        setFindOnMapOpen(false);
+        setSelectedPrimPath(null);
+        setSensorySheetOpen(true);
+    }, []);
+
+    const closeSensorySheet = useCallback(() => {
+        setSensorySheetOpen(false);
+    }, []);
+
+    const setSensoryLive = useCallback((next: boolean) => {
+        setSensoryActive(next);
+        if (next) {
+            setSelectedPrimPath(null);
+        }
     }, []);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             // Find panel owns Escape (swipe-dismiss exit); do not unmount it here.
-            if (findOnMapOpen) {
+            if (findOnMapOpen || sensorySheetOpen) {
                 e.stopPropagation();
                 return;
             }
@@ -117,7 +135,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose, selectedPrimPath, dismissSheet, findOnMapOpen]);
+    }, [onClose, selectedPrimPath, dismissSheet, findOnMapOpen, sensorySheetOpen]);
 
     const transformRevision = venueMapTransformRevision(VENUE_MAP_CONFIG);
 
@@ -154,7 +172,12 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
     }, [playerPose, originXz, transformRevision]);
 
     const liveStatus = sensoryActive
-        ? t('venueMap.sensoryActive')
+        ? sensorySource === 'range'
+            ? t('venueMap.sensoryActivePeriod', {
+                from: formatVenueDay(sensoryFrom, i18n.language),
+                to: formatVenueDay(sensoryTo, i18n.language),
+            })
+            : t('venueMap.sensoryActiveLive')
         : loading
           ? t('venueMap.loadingMarkers')
           : error
@@ -332,15 +355,21 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                 </p>
             </div>
 
-            <div className="vm-crowd-meter-wrap" aria-hidden={!sensoryActive}>
-                <VenueMapCrowdDensityMeter className={sensoryActive ? undefined : 'vm-crowd-meter--hidden'} />
+            <div className="vm-crowd-meter-wrap" aria-hidden={!(sensoryActive && !sensorySheetOpen)}>
+                <VenueMapCrowdDensityMeter
+                    className={sensoryActive && !sensorySheetOpen ? undefined : 'vm-crowd-meter--hidden'}
+                    onOpen={sensoryActive && !sensorySheetOpen ? openSensorySheet : undefined}
+                />
             </div>
 
             <footer className="vm-panel-footer" onClick={(e) => e.stopPropagation()}>
                 <button
                     type="button"
                     className="vm-panel-action-btn"
-                    onClick={() => setFindOnMapOpen(true)}
+                    onClick={() => {
+                        setSensorySheetOpen(false);
+                        setFindOnMapOpen(true);
+                    }}
                 >
                     <VenueMapFindOnMapIcon width={24} height={24} aria-hidden />
                     <span>{t('venueMap.findOnMap')}</span>
@@ -350,9 +379,10 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     className={`vm-panel-action-btn${sensoryActive ? ' vm-panel-action-btn--active' : ''}`}
                     aria-label={t('venueMap.sensoryData')}
                     aria-pressed={sensoryActive}
-                    onClick={toggleSensory}
+                    aria-expanded={sensorySheetOpen}
+                    onClick={openSensorySheet}
                 >
-                    <img src={venueMapSensoryDataUrl} alt="" width={26} height={26} aria-hidden />
+                    <VenueMapSensoryDataIcon width={24} height={24} aria-hidden />
                     <span>{t('venueMap.sensoryData')}</span>
                 </button>
             </footer>
@@ -362,6 +392,24 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     filter={findFilter}
                     onFilterChange={setFindFilter}
                     onClose={closeFindOnMap}
+                />
+            )}
+
+            {sensorySheetOpen && (
+                <VenueMapSensorySheet
+                    shown={sensoryActive}
+                    onShownChange={setSensoryLive}
+                    source={sensorySource}
+                    onSourceChange={setSensorySource}
+                    rangeFrom={sensoryFrom}
+                    rangeTo={sensoryTo}
+                    onRangeChange={(from, to) => {
+                        setSensoryFrom(from);
+                        setSensoryTo(to);
+                    }}
+                    dayMin={venueCalendarDay(-SENSORY_HISTORY_DAYS)}
+                    dayMax={venueCalendarDay(0)}
+                    onClose={closeSensorySheet}
                 />
             )}
 

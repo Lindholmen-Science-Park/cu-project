@@ -4,17 +4,21 @@ Venue-map sensory overlay — crowd-density grids for the CU schematic.
 Placed CCTV cameras (camera_cctv_* with customData.deviceSerial) each add a
 layer from recent Axis tracker pixels, mapped through that camera's frustum.
 The recorded test-camera clip is not part of this overlay.
-One cameraDataVisualizationMapOverlay event carries overlays[].
+One cameraDataVisualizationMapOverlay event per camera. Counts are people per
+square metre at one moment. The map draws those counts in 3 m patches.
 
 Web Twin reads the same USDA serials on its own. This module does not call it.
-Sound areas can reuse the same uint8 grid contract with a different kind.
+Sound areas can reuse the grid contract with a different kind.
 """
 
 import json
+import math
 import time
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -26,14 +30,23 @@ MAP_OVERLAY_CAMERA_ID = "camera_main_entrance_exit"
 # Each request returns at most 1000 rows, newest first. Two pages keep the toggle
 # from blocking on a full day of samples; quiet cameras still reach back 24 hours.
 CCTV_EVENTS_URL = "https://2rnjtxuvhj.execute-api.eu-central-1.amazonaws.com/events"
-LIVE_WINDOW_MS = 24 * 60 * 60 * 1000
+# Tracker rows are stored at most once per person per 30 s, so a few minutes is "now".
+LIVE_WINDOW_MS = 5 * 60 * 1000
+HISTORY_MAX_AGE_DAYS = 90
+HISTORY_MAX_SPAN_DAYS = 7
 _PAGE_LIMIT = 1000
 _MAX_PAGES = 2
+_RANGE_PAGES = 1
 # Axis P3285-LVE max frame. Pixel x,y are in this image, not a crop of whoever was seen.
 _FRAME_W = 1920.0
 _FRAME_H = 1080.0
 _MAX_HIT_M = 48.0
-_MAP_GRID = 32
+# Analysis cell. The colour is people in that square at one moment.
+_CELL_M = 1.0
+# Map patch. A queue of people in neighbouring metres fills one readable area.
+_DISPLAY_CELL_M = 3.0
+# Matches the store: at most one sample of each tracked person per 30 s.
+_OCCUPANCY_BUCKET_MS = 30_000
 CCTV_NAME_PREFIX = "camera_cctv_"
 _FETCH_TIMEOUT_S = 8.0
 
@@ -80,19 +93,18 @@ def _event_serial(event: dict) -> str:
     return ""
 
 
-def _detection_bounds(xs: List[float], ys: List[float]) -> Tuple[float, float, float, float]:
-    min_x, max_x = min(xs), max(xs)
-    min_y, max_y = min(ys), max(ys)
-    pad_x = max(1.0, (max_x - min_x) * 0.05)
-    pad_y = max(1.0, (max_y - min_y) * 0.05)
-    return (min_x - pad_x, max_x + pad_x, min_y - pad_y, max_y + pad_y)
+def _person_id(payload: dict, timestamp: int, px: float, py: float) -> str:
+    raw = payload.get("id")
+    if raw is not None and str(raw).strip():
+        return str(raw).strip()
+    return f"{timestamp}:{px}:{py}"
 
 
 def tracker_frames_by_serial(
     events: List[Any],
-) -> Dict[str, Tuple[List[int], Dict[int, List[Tuple[float, float]]], Tuple[float, float, float, float]]]:
-    """Group Human tracker pixels by camera serial. Skips ids, colours, and paths."""
-    grouped: Dict[str, Dict[int, List[Tuple[float, float]]]] = {}
+) -> Dict[str, List[Tuple[int, str, float, float]]]:
+    """Human samples per camera: timestamp ms, tracker id, pixel x, pixel y."""
+    grouped: Dict[str, List[Tuple[int, str, float, float]]] = {}
     for event in events:
         if not isinstance(event, dict):
             continue
@@ -112,20 +124,72 @@ def tracker_frames_by_serial(
         if not serial:
             continue
         try:
-            point = (float(payload["x"]), float(payload["y"]))
+            px = float(payload["x"])
+            py = float(payload["y"])
             timestamp = int(payload.get("timestamp", event.get("receivedAtMs")))
         except (TypeError, ValueError):
             continue
-        grouped.setdefault(serial, {}).setdefault(timestamp, []).append(point)
+        grouped.setdefault(serial, []).append((timestamp, _person_id(payload, timestamp, px, py), px, py))
+    return grouped
 
-    packed: Dict[str, Tuple[List[int], Dict[int, List[Tuple[float, float]]], Tuple[float, float, float, float]]] = {}
-    for serial, by_ts in grouped.items():
-        xs = [point[0] for points in by_ts.values() for point in points]
-        ys = [point[1] for points in by_ts.values() for point in points]
-        if not xs:
-            continue
-        packed[serial] = (sorted(by_ts), dict(by_ts), _detection_bounds(xs, ys))
-    return packed
+
+def _display_cell(metre_x: int, metre_z: int) -> Tuple[int, int]:
+    """Group 1 m analysis cells into the larger patch drawn on the map."""
+    span = int(_DISPLAY_CELL_M / _CELL_M)
+    return (math.floor(metre_x / span), math.floor(metre_z / span))
+
+
+def peak_people_grid(
+    hits: List[Tuple[int, str, float, float]],
+) -> Optional[Dict[str, Any]]:
+    """Peak people in each 1 m square, drawn as the busiest metre in each 3 m patch.
+
+    A tracker id counts once per 30 s bucket, so someone waiting in line does not
+    pile up a sample every half-minute. Neighbouring metres share one map patch,
+    so a queue reads as an area. The patch colour is still that busiest metre.
+    """
+    buckets: Dict[int, Dict[Tuple[int, int], Set[str]]] = defaultdict(lambda: defaultdict(set))
+    for timestamp, person_id, hit_x, hit_z in hits:
+        bucket = int(timestamp) // _OCCUPANCY_BUCKET_MS
+        cell = (math.floor(hit_x / _CELL_M), math.floor(hit_z / _CELL_M))
+        buckets[bucket][cell].add(person_id)
+
+    peak: Dict[Tuple[int, int], int] = {}
+    for cells in buckets.values():
+        for cell, people in cells.items():
+            count = len(people)
+            if count > peak.get(cell, 0):
+                peak[cell] = count
+    if not peak:
+        return None
+
+    display: Dict[Tuple[int, int], int] = {}
+    for (col, row), count in peak.items():
+        patch = _display_cell(col, row)
+        if count > display.get(patch, 0):
+            display[patch] = count
+
+    cols = [col for col, _row in display]
+    rows = [row for _col, row in display]
+    min_c, max_c = min(cols), max(cols)
+    min_r, max_r = min(rows), max(rows)
+    grid_w = max_c - min_c + 1
+    grid_h = max_r - min_r + 1
+    values = [0] * (grid_w * grid_h)
+    for (col, row), count in display.items():
+        values[(row - min_r) * grid_w + (col - min_c)] = count
+    return {
+        "bbox": [
+            float(min_c * _DISPLAY_CELL_M),
+            float((max_c + 1) * _DISPLAY_CELL_M),
+            float(min_r * _DISPLAY_CELL_M),
+            float((max_r + 1) * _DISPLAY_CELL_M),
+        ],
+        "gridW": grid_w,
+        "gridH": grid_h,
+        "values": values,
+        "unit": "peoplePerM2",
+    }
 
 
 def _fetch_json(url: str) -> dict:
@@ -135,44 +199,127 @@ def _fetch_json(url: str) -> dict:
     return body if isinstance(body, dict) else {}
 
 
-def fetch_tracker_events(serials: List[str]) -> List[dict]:
-    since = int(time.time() * 1000) - LIVE_WINDOW_MS
+def _last_sunday(year: int, month: int) -> date:
+    last = date(year, month, 31)
+    return last - timedelta(days=(last.weekday() + 1) % 7)
 
+
+def _stockholm_offset(civil: date) -> timedelta:
+    """CET or CEST at local midnight. Kit Python has no tzdata, so this is the EU rule."""
+    if _last_sunday(civil.year, 3) < civil <= _last_sunday(civil.year, 10):
+        return timedelta(hours=2)
+    return timedelta(hours=1)
+
+
+def _stockholm_today() -> date:
+    now_utc = datetime.now(timezone.utc)
+    spring = _last_sunday(now_utc.year, 3)
+    autumn = _last_sunday(now_utc.year, 10)
+    dst_start = datetime(spring.year, spring.month, spring.day, 1, tzinfo=timezone.utc)
+    dst_end = datetime(autumn.year, autumn.month, autumn.day, 1, tzinfo=timezone.utc)
+    offset = timedelta(hours=2) if dst_start <= now_utc < dst_end else timedelta(hours=1)
+    return now_utc.astimezone(timezone(offset)).date()
+
+
+def _civil_bounds(picked: date) -> Tuple[int, int]:
+    start = datetime(
+        picked.year, picked.month, picked.day, tzinfo=timezone(_stockholm_offset(picked))
+    )
+    next_day = picked + timedelta(days=1)
+    end = datetime(
+        next_day.year, next_day.month, next_day.day, tzinfo=timezone(_stockholm_offset(next_day))
+    )
+    return int(start.timestamp() * 1000), int(end.timestamp() * 1000) - 1
+
+
+def _parse_civil(value: Optional[str]) -> Optional[date]:
+    try:
+        return datetime.strptime(value or "", "%Y-%m-%d").date()
+    except ValueError:
+        print(f"[camera_data_viz] map overlay ignored date {value!r}")
+        return None
+
+
+def resolve_tracker_windows(
+    window: str, day: Optional[str], end: Optional[str] = None
+) -> Optional[List[Tuple[int, int]]]:
+    """Live is one short window. A period is one Stockholm day per selected date, at most a week."""
+    if window in ("day", "range"):
+        start = _parse_civil(day)
+        if start is None:
+            return None
+        finish = _parse_civil(end) if window == "range" and end else start
+        if finish is None:
+            return None
+        if finish < start:
+            print(f"[camera_data_viz] map overlay period {start}…{finish} is reversed")
+            return None
+        span = (finish - start).days + 1
+        if span > HISTORY_MAX_SPAN_DAYS:
+            print(f"[camera_data_viz] map overlay period is {span} days; max is {HISTORY_MAX_SPAN_DAYS}")
+            return None
+        today = _stockholm_today()
+        oldest = today - timedelta(days=HISTORY_MAX_AGE_DAYS)
+        if start < oldest or finish > today:
+            print(f"[camera_data_viz] map overlay period {start}…{finish} is outside {oldest}…{today}")
+            return None
+        windows: List[Tuple[int, int]] = []
+        cursor = start
+        while cursor <= finish:
+            windows.append(_civil_bounds(cursor))
+            cursor += timedelta(days=1)
+        return windows
+    now_ms = int(time.time() * 1000)
+    return [(now_ms - LIVE_WINDOW_MS, now_ms + 60_000)]
+
+
+def _fetch_serial_window(serial: str, since_ms: int, until_ms: int, max_pages: int) -> List[dict]:
+    until = until_ms
+    collected: List[dict] = []
+    for page in range(max_pages):
+        query = urlencode({
+            "topic": f"dataq/tracker/{serial}",
+            "since": str(since_ms),
+            "until": str(until),
+            "limit": str(_PAGE_LIMIT),
+        })
+        try:
+            body = _fetch_json(f"{CCTV_EVENTS_URL}?{query}")
+        except Exception as exc:
+            print(f"[camera_data_viz] tracker fetch failed for …{serial[-4:]}: {exc}")
+            break
+        raw = body.get("events")
+        events = [event for event in raw if isinstance(event, dict)] if isinstance(raw, list) else []
+        if not events:
+            break
+        collected.extend(events)
+        if len(events) < _PAGE_LIMIT:
+            break
+        stamps = [
+            int(event["receivedAtMs"])
+            for event in events
+            if isinstance(event.get("receivedAtMs"), (int, float))
+        ]
+        if not stamps:
+            break
+        oldest = min(stamps)
+        if oldest <= since_ms or oldest >= until:
+            break
+        until = oldest - 1
+        if page == max_pages - 1:
+            print(f"[camera_data_viz] tracker window truncated for …{serial[-4:]}")
+    return collected
+
+
+def fetch_tracker_events(
+    serials: List[str],
+    windows: List[Tuple[int, int]],
+    max_pages: int,
+) -> List[dict]:
     def one(serial: str) -> List[dict]:
-        until = int(time.time() * 1000) + 60_000
         collected: List[dict] = []
-        for page in range(_MAX_PAGES):
-            query = urlencode({
-                "topic": f"dataq/tracker/{serial}",
-                "since": str(since),
-                "until": str(until),
-                "limit": str(_PAGE_LIMIT),
-            })
-            try:
-                body = _fetch_json(f"{CCTV_EVENTS_URL}?{query}")
-            except Exception as exc:
-                print(f"[camera_data_viz] tracker fetch failed for …{serial[-4:]}: {exc}")
-                break
-            raw = body.get("events")
-            events = [event for event in raw if isinstance(event, dict)] if isinstance(raw, list) else []
-            if not events:
-                break
-            collected.extend(events)
-            if len(events) < _PAGE_LIMIT:
-                break
-            stamps = [
-                int(event["receivedAtMs"])
-                for event in events
-                if isinstance(event.get("receivedAtMs"), (int, float))
-            ]
-            if not stamps:
-                break
-            oldest = min(stamps)
-            if oldest <= since or oldest >= until:
-                break
-            until = oldest - 1
-            if page == _MAX_PAGES - 1:
-                print(f"[camera_data_viz] tracker window truncated for …{serial[-4:]}")
+        for since_ms, until_ms in windows:
+            collected.extend(_fetch_serial_window(serial, since_ms, until_ms, max_pages))
         return collected
 
     unique = [serial for serial in dict.fromkeys(serials) if serial]
@@ -316,7 +463,7 @@ def stop_map_overlay() -> None:
 def _overlay_from_pixels(
     prim_path: str,
     camera_id: str,
-    frames: Dict[int, List[Tuple[float, float]]],
+    samples: List[Tuple[int, str, float, float]],
 ) -> Optional[Dict[str, Any]]:
     """Place tracker pixels on the ground the camera can see."""
     import omni.usd
@@ -341,24 +488,23 @@ def _overlay_from_pixels(
     plane_y = float(ground_y) + HUMAN_HEIGHT_M
     cam_x, cam_y, cam_z = float(cam_pos[0]), float(cam_pos[1]), float(cam_pos[2])
 
-    kept: List[Tuple[float, float]] = []
-    for points in frames.values():
-        for px, py in points:
-            if px < 0 or py < 0 or px > _FRAME_W or py > _FRAME_H:
-                continue
-            u = (px / _FRAME_W - 0.5) * 2.0
-            v = (0.5 - py / _FRAME_H) * 2.0
-            local_dir = Gf.Vec3d(u * half_h, v * half_v, -1.0).GetNormalized()
-            world_dir = rot_mtx.TransformDir(local_dir).GetNormalized()
-            dir_y = float(world_dir[1])
-            if dir_y >= -1e-4:
-                continue
-            travel = (plane_y - cam_y) / dir_y
-            if travel <= 0.0 or travel > _MAX_HIT_M:
-                continue
-            hit_x = cam_x + float(world_dir[0]) * travel
-            hit_z = cam_z + float(world_dir[2]) * travel
-            kept.append((hit_x, hit_z))
+    kept: List[Tuple[int, str, float, float]] = []
+    for timestamp, person_id, px, py in samples:
+        if px < 0 or py < 0 or px > _FRAME_W or py > _FRAME_H:
+            continue
+        u = (px / _FRAME_W - 0.5) * 2.0
+        v = (0.5 - py / _FRAME_H) * 2.0
+        local_dir = Gf.Vec3d(u * half_h, v * half_v, -1.0).GetNormalized()
+        world_dir = rot_mtx.TransformDir(local_dir).GetNormalized()
+        dir_y = float(world_dir[1])
+        if dir_y >= -1e-4:
+            continue
+        travel = (plane_y - cam_y) / dir_y
+        if travel <= 0.0 or travel > _MAX_HIT_M:
+            continue
+        hit_x = cam_x + float(world_dir[0]) * travel
+        hit_z = cam_z + float(world_dir[2]) * travel
+        kept.append((timestamp, person_id, hit_x, hit_z))
 
     # The ground plane continues across the rink. Keep only hits on the floor
     # this camera can actually see. One cached footprint, not a ray per person.
@@ -367,71 +513,56 @@ def _overlay_from_pixels(
     if len(hull) < 3:
         return None
     from .camera_footprint import point_in_convex_hull
-    kept = [hit for hit in kept if point_in_convex_hull(hit[0], hit[1], hull)]
-
-    if len(kept) < 1:
+    kept = [hit for hit in kept if point_in_convex_hull(hit[2], hit[3], hull)]
+    grid = peak_people_grid(kept)
+    if not grid:
         return None
-
-    min_x = min(x for x, _ in kept)
-    max_x = max(x for x, _ in kept)
-    min_z = min(z for _, z in kept)
-    max_z = max(z for _, z in kept)
-    pad = 1.0
-    min_x -= pad
-    max_x += pad
-    min_z -= pad
-    max_z += pad
-    span_x = max(max_x - min_x, 2.0)
-    span_z = max(max_z - min_z, 2.0)
-    max_x = min_x + span_x
-    max_z = min_z + span_z
-
-    counts = [0] * (_MAP_GRID * _MAP_GRID)
-    for hit_x, hit_z in kept:
-        col = min(_MAP_GRID - 1, max(0, int((hit_x - min_x) / span_x * _MAP_GRID)))
-        row = min(_MAP_GRID - 1, max(0, int((hit_z - min_z) / span_z * _MAP_GRID)))
-        counts[row * _MAP_GRID + col] += 1
-    peak = max(counts)
-    if peak <= 0:
-        return None
-    values = [int(round(count * 255.0 / peak)) for count in counts]
     return {
         "cameraId": camera_id,
-        "bbox": [float(min_x), float(max_x), float(min_z), float(max_z)],
         "hullXz": [[float(x), float(z)] for x, z in hull],
-        "gridW": _MAP_GRID,
-        "gridH": _MAP_GRID,
-        "values": values,
+        **grid,
     }
 
 
-def start_venue_map_overlays() -> None:
-    """Dispatch one layer per CCTV camera that saw people in the live window."""
+def start_venue_map_overlays(
+    window: str = "live", day: Optional[str] = None, end: Optional[str] = None
+) -> bool:
+    """Dispatch one layer per CCTV camera. Returns false when the requested window is rejected."""
+    windows = resolve_tracker_windows(window, day, end)
+    if not windows:
+        _dispatch_overlay(False)
+        return False
+    max_pages = _RANGE_PAGES if window in ("day", "range") else _MAX_PAGES
     overlays: List[Dict[str, Any]] = []
     cameras = discover_cctv_cameras()
     frames_by_serial = tracker_frames_by_serial(
-        fetch_tracker_events([serial for _camera_id, _prim_path, serial in cameras])
+        fetch_tracker_events(
+            [serial for _camera_id, _prim_path, serial in cameras],
+            windows,
+            max_pages,
+        )
     ) if cameras else {}
 
     for camera_id, prim_path, serial in cameras:
-        packed = frames_by_serial.get(serial)
-        if not packed:
+        samples = frames_by_serial.get(serial)
+        if not samples:
             print(f"[camera_data_viz] no recent people for {camera_id}")
             continue
-        _timestamps, frames, _bounds = packed
-        fields = _overlay_from_pixels(prim_path, camera_id, frames)
+        fields = _overlay_from_pixels(prim_path, camera_id, samples)
         if fields:
             overlays.append(fields)
+            busiest = max(fields["values"])
             print(
                 f"[camera_data_viz] map overlay {camera_id}: "
-                f"{sum(len(points) for points in frames.values())} samples, "
-                f"{sum(1 for value in fields['values'] if value)} cells"
+                f"{len(samples)} samples, "
+                f"{sum(1 for value in fields['values'] if value)} cells, "
+                f"busiest {busiest}/m²"
             )
 
     if not overlays:
         print("[camera_data_viz] map overlay: no layers")
         _dispatch_overlay(False)
-        return
+        return True
     # One flat message per camera. A nested overlays[] blob is large enough that the
     # livestream drops it, which also hid the original test-camera splat.
     for index, fields in enumerate(overlays):
@@ -440,6 +571,7 @@ def start_venue_map_overlays() -> None:
             payload["reset"] = True
         _dispatch_overlay(True, payload)
     print(f"[camera_data_viz] map overlay: {len(overlays)} layers")
+    return True
 
 
 def main(

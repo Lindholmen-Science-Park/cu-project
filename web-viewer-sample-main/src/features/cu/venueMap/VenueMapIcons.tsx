@@ -7,6 +7,9 @@ import {
     FemaleToiletsIcon,
     LocationPinIcon,
     MaleToiletsIcon,
+    CrowdIcon,
+    LayersIcon,
+    LoudIcon,
     QuietAreaIcon,
     TicketIcon,
     UnisexToiletsIcon,
@@ -19,7 +22,6 @@ import {
     venueMapPinTicketOfficeUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,
-    venueMapSensoryDataUrl,
     type FigmaIconProps,
 } from '@icons/FigmaIcons';
 
@@ -28,6 +30,21 @@ type VenueMapIconProps = FigmaIconProps;
 /** Footer “Find on map” — same glyph as `location_pin.svg`. */
 export function VenueMapFindOnMapIcon(props: VenueMapIconProps) {
     return <LocationPinIcon className="vm-panel-action-icon" {...props} />;
+}
+
+/** Footer “Sensory data” — `layers.svg`, 24×24. */
+export function VenueMapSensoryDataIcon(props: VenueMapIconProps) {
+    return <LayersIcon className="vm-panel-action-icon" {...props} />;
+}
+
+/** Sensory sheet crowd density — `crowd.svg`, 32×32. */
+export function VenueMapCrowdIcon(props: VenueMapIconProps) {
+    return <CrowdIcon {...props} />;
+}
+
+/** Sensory sheet sound level — `loud.svg`, 32×32. */
+export function VenueMapLoudIcon(props: VenueMapIconProps) {
+    return <LoudIcon {...props} />;
 }
 
 export function VenueMapFilterUnisexIcon(props: VenueMapIconProps) {
@@ -74,7 +91,6 @@ export {
     venueMapPinQuietUrl,
     venueMapPinUnisexUrl,
     venueMapPinWomenUrl,
-    venueMapSensoryDataUrl,
     venueMapDensityPersonLowUrl,
     venueMapDensityPersonHighUrl,
 };
