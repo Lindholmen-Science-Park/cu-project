@@ -9240,6 +9240,14 @@ over "World"
                     uniform token physics:approximation = "none"
                     bool physics:collisionEnabled = 1
                 }
+
+                over "Object346" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+                }
             }
 
             over "_05_Backsection"
@@ -12406,6 +12414,15 @@ over "World"
                 {
                     uniform token physics:approximation = "none"
                     bool physics:collisionEnabled = 1
+                }
+
+                over "SM_Skandi_Arena_Wheelchairramp" (
+                    prepend apiSchemas = ["PhysicsCollisionAPI", "PhysxCollisionAPI", "PhysxTriangleMeshCollisionAPI", "PhysicsMeshCollisionAPI"]
+                )
+                {
+                    uniform token physics:approximation = "none"
+                    bool physics:collisionEnabled = 1
+                    token visibility = "inherited"
                 }
             }
 

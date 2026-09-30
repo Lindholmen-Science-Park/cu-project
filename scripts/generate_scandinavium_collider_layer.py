@@ -179,6 +179,10 @@ MANUAL_KEEP = {
     "sm_skandi_arena_sm_golv_unknown_001",
     "sm_skandi_arena_sm_inside_stadium_stairs_000",
     "sm_skandi_arena_sm_inside_stadium_stairs_009",
+    # Hand-authored on collider_layer: front-section Object346 (allow-list
+    # miss) and the surroundings wheelchair ramp.
+    "object346",
+    "sm_skandi_arena_wheelchairramp",
     # Old elevator door prims (removed in 260909; new cabs use prefix below)
     "elvdoorc_001",
     "elvdoorc_001_shape",
