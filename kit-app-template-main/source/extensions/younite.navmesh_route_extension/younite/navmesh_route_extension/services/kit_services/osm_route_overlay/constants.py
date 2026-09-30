@@ -25,6 +25,8 @@ OVERLAY_OPACITY = 0.22
 OVERLAY_EMISSIVE_GAIN = 0.06
 OVERLAY_ROUGHNESS = 0.18
 
+# Kept for the dev "Force OSM snap" mental model. Click handling does not
+# use it: a miss must not snap to the nearest road (arena gap rays).
 SNAP_PROXIMITY_M = 0.90
 AT_JUNCTION_RADIUS_M = 2.0
 NEAR_ROUTE_RADIUS_M = 2.50

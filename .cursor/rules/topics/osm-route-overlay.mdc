@@ -66,18 +66,21 @@ The user's mental model splits clicks and walking cleanly:
 
 - **Click is for state** — attach to a route, detach from a route, or change lanes between routes. *Not* for progressing along a route.
 - **Play is for motion** — the auto-advance FAB is the only way to walk *along* a route (to the next junction or dead-end).
-- **NavMesh always wins** when terrain has NavMesh underneath. The route is "the only walkable surface" only where NavMesh is absent (bridges, elevated walkways, plazas outside the bake, areas where PhysX doesn't resolve to a real prim — i.e. "world" hits).
+- **NavMesh always wins** on a terrain hit that is actually on the bake. A click joins an OSM path only when it hits the route mesh (bridge from NavMesh) or the player is already off NavMesh. A gap / empty-world ray does not search for a road.
 
 When `osmRouteOverlayVisible === true`, the web sets `intent: "osmRouteOverlayMarker"` on every pick request (`AppStream.tsx`), and `younite.interactions_extension/services/kit_services/click_router.py` routes **every** hit (including ones with empty `pickPrimPath` — "world" background hits) through `younite.osm_route_overlay.click`. The orchestrator's normal `younite.navigation.requestPoint` is **not** fired at the click router; the OSM overlay service is the sole decision point and re-emits the nav request itself for the NavMesh fall-through case.
 
 `_on_osm_route_overlay_click` resolution (full decision table in the handler docstring):
 
-| PhysX result | NavMesh proximity | Player attached? | Action |
-|---|---|---|---|
-| Hit route mesh | (any) | No, OR yes but click is on a *different* chain | Snap to projected route point, plan + dispatch direct polyline |
-| Hit route mesh | (any) | Yes, click is on the *same* degree-2 chain | **No-op** — quiet hint to use Play |
-| Hit terrain | On / near NavMesh (≤ `NAVMESH_TOLERANCE_CM = 50` cm) | (any) | Re-emit `navigation.requestPoint`, NavMesh handles it. Player auto-detaches via `_on_nav_request → _set_attached(False)` |
-| Hit terrain, OR "world" hit (no resolved prim) | Off NavMesh (> `NAVMESH_TOLERANCE_CM`, or NavMesh unqueryable) | (any) | Snap to nearest visible route within `SNAP_PROXIMITY_CM = 90` cm; else broader `_snap_off_navmesh` (any walkable OSM edge); else fall through to NavMesh request (will likely fail-quiet) |
+| PhysX result | Where the player is | Action |
+|---|---|---|
+| Hit route mesh | On NavMesh, click is on the *same* degree-2 chain and already attached | **No-op** — quiet hint to use Play |
+| Hit route mesh | On NavMesh | **Bridge** via `RouteComposer` to that projected edge (`osmOverlayHandoff: to_osm`). Attach when the player route succeeds. Not the nearest road |
+| Hit route mesh | Off NavMesh, same chain, attached | **No-op** |
+| Hit route mesh | Off NavMesh, different chain | Direct visible polyline (lane change) |
+| Hit terrain | On NavMesh, player also on NavMesh | Re-emit `navigation.requestPoint` with OSM bridge **off**. Detach |
+| Hit terrain | On NavMesh, player off NavMesh | **Bridge** `RouteComposer` OSM → that NavMesh point (`osmOverlayHandoff: to_navmesh`). Detach |
+| Hit terrain or world, off NavMesh | (any) | **Ignore** for OSM. No nearest-edge search. Fall through to a NavMesh request that refuses the off-mesh click |
 
 After resolving, the walk path runs:
 
@@ -191,7 +194,7 @@ Direct dispatch sidesteps all three by feeding the auto-mover the exact polyline
 | `OVERLAY_ROUGHNESS` | 0.18 | Specular sharpness. >0.50 reads as chalk/matte; <0.10 produces denoiser flicker on a 1.1 m wide surface |
 | `OVERLAY_WIDTH_CM` | 110.0 | Surface width — touch-target vs visual flooding |
 | `OVERLAY_HOVER_CM` | 35.0 | Hover above ground. Must stay below CCT `stepOffset` (40 cm) |
-| `SNAP_PROXIMITY_CM` | 90.0 | Off-route, off-NavMesh / "world" click → route snap radius (slightly > half-width). Used **only** when the NavMesh is too far to handle the click |
+| `SNAP_PROXIMITY_M` | 0.90 | Unused by click handling. Misses must not snap to the nearest edge. Dev **Force OSM snap** still searches with no radius |
 | `NAVMESH_TOLERANCE_CM` (in `route_composer.types`) | 50.0 | Terrain-click NavMesh-priority threshold. Click within this XZ distance of the NavMesh → re-emit `navigation.requestPoint`. **Re-used** here, not duplicated |
 | `OSM_ROUTE_WALK_SPEED` | alias of `OSM_SEGMENT_SPEED` (~5.36) | Auto-mover multiplier so overlay clicks stay at ~7.5 m/s |
 | `AT_JUNCTION_RADIUS_CM` | 200.0 | Player-near-junction shortcut radius for auto-advance |
@@ -241,7 +244,7 @@ Direct dispatch sidesteps all three by feeding the auto-mover the exact polyline
 - **Don't unsubscribe `_on_nav_request` "for performance"** — it fires on every NavMesh point-click and looks expensive, but `_set_attached` early-returns on no-op flips so the actual cost is one `bool == bool` compare per click. Removing it would leave the FAB stuck visible after every jump-off.
 - **Don't add a NavMesh-priority gate to route-mesh hits** — an earlier iteration tried to make the route "fall through to NavMesh when NavMesh was nearby" using a 60 cm threshold. It backfired: the route hovers ~35 cm above ground, so NavMesh's "closest point" to the elevated click landed on the wrong side of the route and the player teleported across. The user explicitly described this as "clicked on ground and it just jumped on other side of that osmroute". The current model — *PhysX hit on route mesh = OSM action, period* — is the correct one. NavMesh-priority belongs on **terrain hits**, where the click XZ is actually on or near the navmesh polygon the user pointed at.
 - **Don't walk the player on every route-mesh click** — when the player is already attached and the click projects to an edge on their current degree-2 chain, return silently. The user's explicit preference: "I dont really need to walk by osmroutes when clicking along it. Play button already handles this really well. Clicking is used to attach/detach from osm paths." Walking on same-chain clicks is the bug, not the feature.
-- **Don't ignore "world" hits** — a PhysX hit with no resolved `pickPrimPath` is **not** a no-op; it means the ray landed on something that doesn't sit on the bake (background terrain, plaza, bridge surface). Treat it as off-NavMesh and snap to the nearest visible OSM route via `_snap_off_navmesh`. Earlier iterations dropped these clicks on the floor — the result was "clicked off the route, nothing happens" UX dead zones in exactly the areas where the route is the only walkable surface.
+- **Don't snap a miss to the nearest OSM edge** — a gap ray inside Scandinavium (no resolved prim, or terrain far from the bake) must not call `_snap_off_navmesh` or a proximity snap. That built long bridges out of the arena. OSM bridging from a click happens only when PhysX hit the route mesh, or when the player is already off NavMesh and the click is on NavMesh. The dev **Force OSM snap** toggle is the only path that still searches for the closest edge.
 
 ---
 

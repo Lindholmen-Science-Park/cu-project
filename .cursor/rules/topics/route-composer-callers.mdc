@@ -10,7 +10,7 @@ Parent: `route-composer.mdc`. How `_compute_path`, bird-eye preview, and directi
 ## Invariants
 - Engine has no `_compute_via_composer` / `_compute_multi_segment` — everything is `compose()` / `compose_with_measure()`.
 - Directions commit is throwaway preview compose + `navigationStateSet { useComposer: true }`; engine composes again.
-- Player thread passes `allow_osm_bridge` only when bird-eye or OSM overlay is visible.
+- Player thread passes `allow_osm_bridge` for bird-eye, or for one OSM-overlay handoff (clicked the route mesh, or clicked NavMesh while off it). Overlay visibility alone does not.
 
 ## Key files
 - `route_engine/compute.py`, `route_engine/player_route.py`
@@ -30,7 +30,7 @@ Parent: `route-composer.mdc`. How `_compute_path`, bird-eye preview, and directi
 2. Read the route's `RouteConfig.use_composer` flag (set from the dispatch payload's `useComposer`) and propagate it as `enable_corridor_routing` to the composer.
 3. Read camera + sound area costs from the service callbacks.
 4. For non-player routes: call `compose_with_measure()` if measure is enabled (default), or plain `compose()` otherwise. The measure helper handles base/actual/delta breakdowns.
-5. For the player route: call plain `compose()` with `is_stale=lambda: my_gen != self._player_calc_gen` and `allow_osm_bridge` from the service policy (bird-eye or OSM overlay on — see **`allow_osm_bridge`** under Public API) so a newer click cancels the in-flight compute and FP gap-clicks do not activate OSM.
+5. For the player route: call plain `compose()` with `is_stale=lambda: my_gen != self._player_calc_gen` and `allow_osm_bridge` from the service policy (bird-eye, or an explicit OSM-overlay handoff — see **`allow_osm_bridge`** under Public API) so a newer click cancels the in-flight compute and FP gap-clicks do not activate OSM.
 6. Smooth pure-NavMesh polylines via `smooth_path_xz` (skipped when the route has any OSM leg or via-points — those vertices must stay where they are).
 7. Draw the curve, cache positions, dispatch waypoints + measure.
 
