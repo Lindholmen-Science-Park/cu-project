@@ -28,7 +28,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 |---------|-----------|
 | **GF** (under hamburger, 16px gap) | Floor stub — disabled, no multi-floor logic yet |
 | **Find on map** | Opens swipeable filter sheet |
-| **Sensory data** | Toggle — hides amenity pins, streams camera crowd-density heatmap on schematic + crowd density meter |
+| **Sensory data** | Opens a sheet. A dropdown chooses **Live** (last few minutes, refresh about once a minute) or **Time period** (up to 7 Stockholm days, within the last 90; From/To only then). The show-on-map switch sits beside that dropdown. Sound stays disabled. Closing the sheet leaves the overlay and the crowd legend. |
 
 ## Module layout
 
@@ -37,7 +37,8 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 | File | Role |
 |------|------|
 | `VenueMapPanel.tsx` / `.css` | Full-screen dialog, pins, GF stub, footer actions |
-| `VenueMapFindOnMapPanel.tsx` / `.css` | Find on map sheet (toilets + entrance/exits + quiet filters, clear, search dock) |
+| `VenueMapSensorySheet.tsx` / `.css` | Sensory sheet: Live / Time period dropdown, dates, show-on-map switch, crowd and sound buttons |
+| `VenueMapSensorySourceDropdown.tsx` | Live / Time period listbox (event-dropdown chrome, not CMS events) |
 | `venueMapFilter.ts` | Client-side pin visibility from filter state |
 | `VenueMapPoiSheet.tsx` | Inline bottom POI sheet (bookmark, directions, teleport, metadata rows) |
 | `venueMapPoiNavigation.ts` | Camera-mode branches → `NavigationContext` + Kit events |
@@ -61,9 +62,9 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 | `kitRequests.ts` | `cameraDataVisualizationRequest` start/stop for `map_overlay` |
 | `eventBus.ts` | In-process bus between handler and hook |
 | `useVenueMapSensoryOverlay.ts` | Toggle lifecycle + strict-mode retry |
-| `heatmapField.ts` | Blur, percentile stretch, teal ramp |
+| `heatmapField.ts` | Shared people-per-square-metre bands (≤1, 2–3, ≥4) |
 | `drawOverlay.ts` | Pure canvas draw (no React) |
-| `VenueMapSensoryStack.tsx` | One canvas per layer |
+| `VenueMapSensoryStack.tsx` | One canvas; overlapping cameras keep the higher people-per-square-metre cell |
 | `VenueMapSensoryOverlay.tsx` / `.css` | Single-layer canvas |
 | `VenueMapCrowdDensityMeter.tsx` / `.css` | Low → High legend |
 
@@ -71,7 +72,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 
 **Menu:** `CUControls.tsx` → `VenueMapPanel`; entry in `ControlsMenu.tsx`.
 
-**Icons:** map pins and sensory assets `@icons/figma/venue_map_pin_*` (including `venue_map_pin_emergency_exit`), `venue_map_sensory_data`, `venue_map_density_person_*`; filter glyphs via `VenueMapIcons.tsx` → `FigmaIcons` (`EmergencyExitsIcon` for exit filter); footer “Find on map” uses `LocationPinIcon`; player arrow `@icons/figma/location_arrow.svg`.
+**Icons:** map pins `@icons/figma/venue_map_pin_*` (including `venue_map_pin_emergency_exit`); legend still uses `venue_map_density_person_*`. Footer “Sensory data” and the sheet title use `layers.svg` (24×24). Crowd density and sound level use `crowd.svg` and `loud.svg` (32×32). Filter glyphs via `VenueMapIcons.tsx` → `FigmaIcons` (`EmergencyExitsIcon` for exit filter); footer “Find on map” uses `LocationPinIcon`; player arrow `@icons/figma/location_arrow.svg`.
 
 ## Event flow
 
@@ -93,22 +94,27 @@ Player (parallel):
 | `venueMapMarkersRequest` | Web → Kit | `{}` |
 | `venueMapMarkersResult` | Kit → Web | `markers[]`, `originXz?`, `error?` |
 
-**Sensory data (CU toggle):**
+**Sensory data (CU sheet, Live or Time period):**
 
 ```
 Sensory ON
-  → Web: cameraDataVisualizationRequest { action: "start", mode: "map_overlay", playback: "timeline" }
-  → Kit: full-timeline bin merge + crowd-density blurred display field (same as dev Crowd density "Show all")
-  → cameraDataVisualizationMapOverlay { bbox, hullXz, gridW/H, values[] } (v1 flat; future `overlays[]`)
+  → Web: cameraDataVisualizationRequest { action: "start", mode: "map_overlay", playback: "timeline", window: "live"|"range", day?: "YYYY-MM-DD", end?: "YYYY-MM-DD", refresh?: true }
+  → Kit: place CCTV tracker pixels on the ground (1920×1080 frame, drop past 48 m, clip to that camera's footprint)
+  → one cameraDataVisualizationMapOverlay per camera { bbox, hullXz, gridW/H, values[], unit: "peoplePerM2" }
+  → values are the busiest 1 m count inside each 3 m patch (tracker id once per 30 s). Bands ≤1, 2–3, ≥4 are the same for every camera.
+  → first message reset:true replaces layers; later messages merge by layerId
   → interactionHandlers → parseKitMapOverlayPayload → sensory eventBus → VenueMapSensoryStack
+  camera_cctv_* only. Live is the last 5 minutes and the web refreshes it about once a minute.
+  Time period is each Europe/Stockholm date from day through end, at most 7 days, not older than 90, one page per day.
+  A window can leave a patch just outside the wall.
 Sensory OFF / panel close
   → cameraDataVisualizationRequest { action: "stop", mode: "map_overlay" }
 ```
 
 | Event | Direction | Payload |
 |-------|-----------|---------|
-| `cameraDataVisualizationRequest` | Web → Kit | `{ action, mode: "map_overlay", playback?: "timeline" }` |
-| `cameraDataVisualizationMapOverlay` | Kit → Web | `{ active, cameraId, bbox, hullXz, gridW, gridH, values }` |
+| `cameraDataVisualizationRequest` | Web → Kit | `{ action, mode: "map_overlay", playback?: "timeline", window?: "live"|"range", day?: "YYYY-MM-DD", end?: "YYYY-MM-DD", refresh?: true }` |
+| `cameraDataVisualizationMapOverlay` | Kit → Web | `{ active, cameraId, bbox, hullXz, gridW, gridH, values, unit: "peoplePerM2" }` |
 
 Subscribe **before** `sendMessage` in `useVenueMapMarkers` (race on fast Kit response).
 
@@ -171,7 +177,7 @@ Shared pipeline in `worldDeltaToSvgOffset()`:
 3. **`layoutMirrorX`** — horizontal mirror (toilet pin order vs Figma).
 4. `mapCenterSvg` anchor on the schematic (tune for bowl centre vs seat-bbox origin).
 
-Pins and player share the **same** transform. Heading maps world forward through the same rotation via `worldForwardToMapPlaneOffset()` + `atan2`.
+Pins and player share the **same** transform, including `layoutRotationDeg` **96** (the pin nudge past a square 90°). Heading maps world forward through the same rotation via `worldForwardToMapPlaneOffset()` + `atan2`. Crowd patches use `VENUE_MAP_DENSITY_CONFIG`: the same centre, scale, and axis, at **90°**, so they stay square to the plan.
 
 ### Calibration knobs (`venueMapConfig.ts`)
 

@@ -59,10 +59,10 @@ export function parseKitMapOverlayPayload(raw: unknown): VenueMapSensoryState | 
             .map((item) => (item && typeof item === 'object' ? parseDensityField(item as Record<string, unknown>) : null))
             .filter((layer): layer is VenueMapDensityField => layer !== null);
         if (layers.length === 0) return null;
-        return { active: true, layers };
+        return { active: true, layers, reset: true };
     }
 
     const layer = parseDensityField(p);
     if (!layer) return null;
-    return { active: true, layers: [layer] };
+    return { active: true, layers: [layer], reset: p.reset === true };
 }

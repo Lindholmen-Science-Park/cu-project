@@ -139,10 +139,50 @@ MANUAL_KEEP = {
     "lod48935",
     "sm_skandi_arena_sm_orange_wall_glod",
     "sm_skandi_arena_sm_wall_white_bredvid_glod",
+    # Hand-authored so a camera footprint stops at the foyer wall instead of
+    # bleeding through. Orange plate facade 014–017 and the facade posts.
+    "sm_skandi_arena_sm_orange_platfasad_interior_014",
+    "sm_skandi_arena_sm_orange_platfasad_interior_015",
+    "sm_skandi_arena_sm_orange_platfasad_interior_016",
+    "sm_skandi_arena_sm_orange_platfasad_interior_017",
+    "sm_skandi_arena_sm_fasad_stolpar_del2_konstruktion_000",
+    "sm_skandi_arena_sm_fasad_stolpar_del3_konstruktion",
+    # Hand-authored foyer stops added on collider_layer after the first set:
+    # more facade posts and orange plates, wardrobes, McDonald's, Espresso
+    # House, a kiosk, and two elevator shafts. Kiosk/ceiling/shaft would
+    # otherwise be denied.
+    "sm_skandi_arena_sm_fasad_stolpar_del3_konstruktion_006",
+    "sm_skandi_arena_sm_fasad_stolpar_del3_konstruktion_007",
+    "sm_skandi_arena_sm_fasad_stolpar_del3_konstruktion_008",
+    "sm_skandi_arena_sm_fasad_stolpar_del3_konstruktion_009",
+    "sm_skandi_arena_sm_orange_platfasad_interior_027",
+    "sm_skandi_arena_sm_orange_platfasad_interior_028",
+    "sm_skandi_arena_sm_orange_platfasad_interior_029",
+    "sm_skandi_arena_sm_orange_platfasad_interior_030",
+    "sm_skandi_arena_sm_garderober",
+    "sm_skandi_arena_sm_garderob_socklar_metall_01",
+    "sm_skandi_arena_sm_plane001_2",
+    "sm_skandi_arena_sm_mcdonalds_disk_red",
+    "sm_skandi_arena_sm_mcdonald_sockel_grey",
+    "sm_skandi_arena_sm_mcdonalds_stangt",
+    "sm_skandi_arena_sm_eh_front_kylar",
+    "sm_skandi_arena_sm_espresso_house_sockel_svart",
+    "sm_skandi_arena_sm_espresso_house_sockel_metall",
+    "sm_skandi_arena_sm_espresso_house_wood",
+    "sm_skandi_arena_sm_espresso_house_metal_mesh_ceiling_",
+    "sm_skandi_arena_sm_soptunnor_sortering045",
+    "sm_skandi_arena_sm_kiosk_bench007",
+    "sm_skandi_arena_sm_kiosk_insidor_light_green_002",
+    "sm_skandelevatorshaft_004",
+    "sm_skandelevatorshaft_025_shape",
     "sm_karmar_159",
     "sm_skandi_arena_sm_golv_unknown_001",
     "sm_skandi_arena_sm_inside_stadium_stairs_000",
     "sm_skandi_arena_sm_inside_stadium_stairs_009",
+    # Hand-authored on collider_layer: front-section Object346 (allow-list
+    # miss) and the surroundings wheelchair ramp.
+    "object346",
+    "sm_skandi_arena_wheelchairramp",
     # Old elevator door prims (removed in 260909; new cabs use prefix below)
     "elvdoorc_001",
     "elvdoorc_001_shape",

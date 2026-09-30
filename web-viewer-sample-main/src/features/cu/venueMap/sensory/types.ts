@@ -10,6 +10,7 @@ export interface VenueMapDensityField {
     hullXz: [number, number][];
     gridW: number;
     gridH: number;
+    /** Peak people in each 1 m cell at one moment. Same meaning on every camera. */
     values: number[];
 }
 
@@ -17,4 +18,6 @@ export interface VenueMapDensityField {
 export interface VenueMapSensoryState {
     active: boolean;
     layers: VenueMapDensityField[];
+    /** First message of a Kit burst replaces layers. Later messages add by camera id. */
+    reset?: boolean;
 }

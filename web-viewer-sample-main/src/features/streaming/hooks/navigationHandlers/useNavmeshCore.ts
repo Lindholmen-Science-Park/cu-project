@@ -97,6 +97,7 @@ export function useNavmeshCore(
      * ON by default in CU and dev; dev menu can turn OFF for testing.
      */
     const [shortcutsActive, setShortcutsActive] = useState(true);
+    const [gateNodemapActive, setGateNodemapActive] = useState(false);
     /**
      * "Prefer shortcuts" sub-toggle (dev-only). Effective only while
      * `shortcutsActive` is also true.
@@ -176,6 +177,7 @@ export function useNavmeshCore(
         if (!streamReady) return;
         try {
             sendMessage('shortcutsToggle', { active: shortcutsActive });
+            sendMessage('gateNodemapToggle', { active: gateNodemapActive });
         } catch { /* noop */ }
     // Sync Kit once per stream connect; default is shortcuts ON.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: not on every toggle
@@ -306,6 +308,16 @@ export function useNavmeshCore(
         } catch {}
     }, [preferShortcutsActive]);
 
+    const handleGateNodemapToggle = useCallback(() => {
+        setGateNodemapActive((prev) => {
+            const next = !prev;
+            try {
+                sendMessage('gateNodemapToggle', { active: next });
+            } catch { /* noop */ }
+            return next;
+        });
+    }, []);
+
     const handlePoiTeleport = useCallback((primPath: string, options?: { transitionMessageKey?: string }) => {
         if (!primPath) return;
         const msgKey = options?.transitionMessageKey || 'streaming.switchingFirstPerson';
@@ -414,6 +426,7 @@ export function useNavmeshCore(
         pointClickCostsActive,
         shortcutsActive, setShortcutsActive,
         preferShortcutsActive, setPreferShortcutsActive,
+        gateNodemapActive,
         osmRouteOverlayVisible,
         setOsmRouteOverlayVisible,
         osmRouteOverlayRoadSnap,
@@ -436,6 +449,7 @@ export function useNavmeshCore(
         handlePointClickCostsToggle,
         handleShortcutsToggle,
         handlePreferShortcutsToggle,
+        handleGateNodemapToggle,
         handlePoiTeleport,
         handleGeoTeleport,
         accessibilityDiffVisible,

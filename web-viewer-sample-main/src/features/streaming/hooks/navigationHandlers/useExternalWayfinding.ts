@@ -98,6 +98,14 @@ export function useExternalWayfinding() {
         destH,
     ]);
 
+    const handleExternalWayfindShowNodes = useCallback(() => {
+        const requestId = `ew-nodes-${Date.now()}-${++requestIdRef.current}`;
+        setLoading(true);
+        setError(null);
+        setResult(null);
+        sendMessage('externalWayfindShowNodes', { requestId, model });
+    }, [model]);
+
     const applyExternalWayfindResult = useCallback((payload: Record<string, unknown>) => {
         setLoading(false);
         if (payload.cleared) {
@@ -106,10 +114,14 @@ export function useExternalWayfinding() {
             return;
         }
         if (payload.success === true) {
+            const kind = payload.kind === 'graph' ? 'graph' : 'route';
             setResult({
+                kind,
                 distanceMeters: Number(payload.distanceMeters) || 0,
                 estimatedDurationSeconds: Number(payload.estimatedDurationSeconds) || 0,
                 waypointCount: Number(payload.waypointCount) || 0,
+                nodeCount: payload.nodeCount != null ? Number(payload.nodeCount) : undefined,
+                edgeCount: payload.edgeCount != null ? Number(payload.edgeCount) : undefined,
                 drawnCount:
                     payload.drawnCount != null ? Number(payload.drawnCount) : undefined,
             });
@@ -150,6 +162,7 @@ export function useExternalWayfinding() {
         handleExternalWayfindClose,
         handleExternalWayfindClear,
         handleExternalWayfindFetch,
+        handleExternalWayfindShowNodes,
         applyExternalWayfindResult,
     };
 }

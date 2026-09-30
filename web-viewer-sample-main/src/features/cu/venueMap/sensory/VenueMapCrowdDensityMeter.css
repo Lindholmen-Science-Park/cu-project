@@ -21,6 +21,16 @@
     background: rgba(255, 255, 255, 0.92);
     border: 1px solid rgba(33, 23, 64, 0.12);
     box-shadow: 0 2px 10px rgba(33, 23, 64, 0.06);
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    display: block;
+    cursor: pointer;
+}
+
+.vm-crowd-meter:focus-visible {
+    outline: 2px solid var(--Dark-Purple, #351a84);
+    outline-offset: 2px;
 }
 
 .vm-crowd-meter-title {
@@ -81,6 +91,7 @@
     pointer-events: none;
 }
 
+.vm-crowd-meter-seg--mid .vm-crowd-meter-seg-label,
 .vm-crowd-meter-seg--high .vm-crowd-meter-seg-label {
     color: #fff;
 }

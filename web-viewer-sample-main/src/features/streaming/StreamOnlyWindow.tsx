@@ -7,6 +7,7 @@ import type { AppMode } from '../../context/AppModeContext';
 import { useTranslation } from 'react-i18next';
 
 import { AppStreamConnected } from './AppStream';
+import { useWasdStreamInput } from './wasd/wasdStreamInput';
 import './DarkMode.css';
 import type { AppProps } from './connection/types';
 import { registerViewTransitionBegin, useViewTransitionController } from './viewTransition';
@@ -350,20 +351,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
     }, []);
 
     // Video focus for WASD / fly mode (Kit carb.input only sees keys while #remote-video is focused)
-    useEffect(() => {
-        if (!stream.streamReady || (ctrl.controlMode !== 'wasd' && !nav.playerFlyMode)) return;
-        const video = document.getElementById('remote-video') as HTMLVideoElement | null;
-        if (!video) return;
-        video.tabIndex = 0;
-        video.focus();
-        const refocus = (e: FocusEvent) => {
-            // Tab/Shift+Tab sets relatedTarget to the next focusable — never steal focus back to the stream.
-            if (e.relatedTarget) return;
-            requestAnimationFrame(() => video.focus());
-        };
-        video.addEventListener('blur', refocus);
-        return () => video.removeEventListener('blur', refocus);
-    }, [stream.streamReady, ctrl.controlMode, nav.playerFlyMode]);
+    useWasdStreamInput(stream.streamReady, ctrl.controlMode === 'wasd', nav.playerFlyMode);
 
     // Kit → React event handler bridge
     const events = useCustomEventHandler({

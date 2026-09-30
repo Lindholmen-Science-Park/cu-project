@@ -138,6 +138,8 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Black sky after Horse Show / CMS / faster navmesh / after cm→metres / far in the city | `lighting-init.mdc` — metre SkySphere ~100 m on an ~8 km² offset city; snap `/World/Environment` to the camera before overlay, on teleport, and while walking. `office2.hdr` RTX error is months-old noise |
 | Totally black stream until refresh if the browser was not focused at connect | `resolution-streaming.mdc` — `play()` on focus/visible; reconnect if `videoWidth` stays 0; not DomeLight IBL |
 | Avatar / billboard size changes between a tall window and a wide one | `resolution-streaming.mdc` — height-locked vertical FOV (~45.7°); width only adds the sides |
+| CCTV view in the stream does not match the Composer frame | `resolution-streaming.mdc` — `camera_cctv_*` skips height-lock; vertical aperture is the 1280×1080 gate |
+| Camera area colour missing on a ramp / under the camera | `camera-navmesh-areas.mdc` — flat sheet at the median floor height sits under the raised aisle |
 | iPhone rotate has no resolution overlay / stream stays 1280×720 | `resolution-streaming.mdc` — iOS 18+ fixed connect; `object-fit: cover` crops; do not send the phone aspect |
 | Avatars / CMS assets appear after the loading overlay drops (late browser join) | `stage-init.mdc` — first `ui.ready` holds `scene.loaded` until client `cmsEventSelect` compose; `cms-content-pipeline.mdc` restore always sends select |
 | Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |

@@ -6,6 +6,20 @@ from typing import Any
 
 import omni.kit.app as kit_app
 
+from .cct_entry import (
+    current_view_type,
+    enter_first_person_from_bird_eye,
+    ensure_physics_simulation_running,
+    set_first_person_view_type,
+)
+from .wasd_fp_pose import (
+    bind_eye_to_point_click,
+    cct_center_offset_m,
+    clamp_step_offset,
+    restore_authored_eye,
+    set_cct_center,
+)
+
 
 class PhysxBootstrap:
     """
@@ -207,14 +221,13 @@ class PhysxBootstrap:
         player_path = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
         print(f"[player_core] Activating PhysX CCT for WASD mode at {player_path}...")
 
-        h._camera_view_type = "firstPerson"
-        try:
-            import carb.settings as _carb_settings
-            _carb_settings.get_settings().set("/younite/camera/viewType", "firstPerson")
-        except Exception:
-            pass
+        ensure_physics_simulation_running()
+        if current_view_type(h) == "birdEye":
+            enter_first_person_from_bird_eye(h, player_path, self._teleport_to_first_person_spawn)
+        else:
+            set_first_person_view_type(h)
 
-        # Make capsule visible again for CCT (enable_first_person handles the camera)
+        # Make capsule visible again for CCT (viewport stays on first_person_camera)
         try:
             import omni.usd as _omni_usd
             from pxr import UsdGeom
@@ -226,13 +239,13 @@ class PhysxBootstrap:
         except Exception:
             pass
 
+        clamp_step_offset(player_path)
+
         if not self._try_setup_cct(player_path):
             print("⚠️ CCT activation failed")
             return False
 
-        # Teleport AFTER CCT is active so the CCT physics capsule moves too.
-        # USD-only transforms are overridden by the CCT's cached position.
-        self._teleport_to_first_person_spawn(player_path)
+        bind_eye_to_point_click(h, player_path, getattr(h, "_nv_cct_interface", None))
 
         h._physx_initialized = True
         h._nvidia_controls_active = True
@@ -294,19 +307,13 @@ class PhysxBootstrap:
             s_op.Set(Gf.Vec3d(1, 1, 1))
             px.SetXformOpOrder([t_op, r_op, s_op])
 
-            # Move the CCT physics capsule to match.
-            # set_position expects (str, carb.Double3), not three separate floats.
-            cct = getattr(self._h, "_nv_cct_interface", None)
-            if cct:
-                try:
-                    import carb
-                    pos = carb.Double3(target_pos[0], target_pos[1], target_pos[2])
-                    if hasattr(cct, "set_position"):
-                        cct.set_position(player_path, pos)
-                    elif hasattr(cct, "teleport"):
-                        cct.teleport(player_path, pos)
-                except Exception as e:
-                    print(f"[player_core] CCT teleport call failed: {e}")
+            set_cct_center(
+                getattr(self._h, "_nv_cct_interface", None),
+                player_path,
+                float(target_pos[0]),
+                float(target_pos[1]) + cct_center_offset_m(self._h),
+                float(target_pos[2]),
+            )
 
             cam_path = f"{player_path}/first_person_camera"
             cam_prim = stage.GetPrimAtPath(cam_path)
@@ -419,6 +426,8 @@ class PhysxBootstrap:
                         from .speed_tuner import BASE_CCT_SPEED
                         initial_speed = BASE_CCT_SPEED * float(getattr(h, "_movement_speed_multiplier", 1.0))
                         controller.setup_controls(initial_speed)
+                        from .jump_controller import apply_cct_jump_speed
+                        apply_cct_jump_speed(getattr(controller, "control_state", None))
                     except Exception:
                         pass
 
@@ -486,6 +495,8 @@ class PhysxBootstrap:
                         break
                     except Exception:
                         pass
+
+        restore_authored_eye(h, player_path)
 
         # Clear CCT state
         h._nv_cct_interface = None

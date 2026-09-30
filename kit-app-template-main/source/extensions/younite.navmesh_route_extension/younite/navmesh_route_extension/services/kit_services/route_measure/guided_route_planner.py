@@ -151,6 +151,34 @@ def plan_guided_route(
         stage=stage,
     )
 
+    from ..navigation_graph.nodemap_route import gate_nodemap_enabled, plan_nodemap_route
+
+    if gate_nodemap_enabled():
+        route = plan_nodemap_route(
+            player_pos,
+            dest_pos,
+            corridor_section=sec or None,
+            target_seat_id=target_seat_id,
+            log_plan=True,
+            use_gate=True,
+        )
+        if route is not None and route.start_node == "gate_start":
+            walk_vias = list(route.vias)
+            print(
+                f"[guided_route] Gate nodemap: {len(walk_vias)} vias "
+                f"(our elevator chain skipped)"
+            )
+            return _walk_only_plan(
+                player_pos,
+                dest_pos,
+                graph_end,
+                walk_vias,
+                sec,
+                stage,
+                speed_m_per_s,
+            )
+        print("[guided_route] Gate nodemap missed; using our planner")
+
     if not enable_shortcuts:
         from ..navigation_graph.nodemap_route import plan_nodemap_route
 

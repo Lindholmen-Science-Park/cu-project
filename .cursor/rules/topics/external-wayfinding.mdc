@@ -1,5 +1,5 @@
 ---
-description: Gate AI external wayfinding (dev) — SWEREF UI, API fetch, height bridge; not NavMesh routing.
+description: Gate AI external wayfinding (dev) — API fetch and nodemap via toggle. Start z ~5 m snaps to an 8 m node. An outdoor start beside the arena snaps to the nearest node, not a door. Do not compensate.
 globs:
   - "**/younite.external_wayfinding_extension/**"
   - "**/useExternalWayfinding.ts"
@@ -21,17 +21,20 @@ status: stable
 | **Related geo** | `cesium-geolocation.mdc`, `city-tile-georeferencing.mdc` |
 
 ## Invariants
-- Dev kit only. Debug spheres + polyline on the **session** layer. Does **not** drive NavMesh, auto-move, turn-by-turn, or world-state.
+- Dev kit only for the debug spheres. **Gate nodemap navigation** (Dev → Navigation) is also dev-only: when ON, guided walks send player and destination WGS84 to Gate `/route` and stitch the returned nodes on our NavMesh (`via_points`). Our `navigation_graph.json` is the fallback if the API fails. List ETAs stay on our graph. Does **not** publish to `WorldStateSyncService`.
 - Gate API is WGS84 lon/lat + **RH2000** `z`. SWEREF UI converts before POST. Does not work in bird-eye.
-- Horizontal stadium graph may disagree with our Skandinavium translate until CBO alignment.
+- **Start `z` is not matched like destination `z`.** Sending the player’s walkable height (`5.28 m` in Gate’s own shortest-path tool; `5.08 m` on the A-6-9 call) returns a first node at **8+ m**. The enriched graph already has entrance-level nodes at about **4.6–5.8 m** in that same area (foyer node 455 is `6.42 m`; the snapped node was **13678** at `8.55 m`, ~14 m away and ~3.5 m up). The destination height is applied as the floor we sent. The start height is not: the same number does not select those entrance nodes. Reading: Gate treats the sent start height against some other zero, not as the absolute height stored on the entrance nodes. Do not offset our payload to chase it.
+- **No inside/outside test.** A start outside the stadium, off to the side of the arena rather than at the entrance, snaps to the geometrically nearest node within the ~50 m limit. That node need not be a door. Gate does not know the player is outside, so the route can enter through a side wall or concourse node instead of an entrance. The forecourt graph is sparse; nearest wins. Web Twin already forces plaza starts onto the front-door connector. This dev toggle does not.
 
 ## Key files
 - `younite.external_wayfinding_extension/`
 - `ExternalWayfindWidget.tsx`, `useExternalWayfinding.ts`
 
 ## Do not
-- Feed Gate polylines into `RouteComposer` / `viaPoints`, or publish results to `WorldStateSyncService`.
+- Feed Gate polylines into `RouteComposer` except through the dev **Gate nodemap navigation** toggle (`gateNodemapToggle`), which supplies via points only.
+- Publish Gate results to `WorldStateSyncService`.
 - POST raw EPSG:5845 — convert to WGS84 first.
+- Add a start-height offset on our side. The 5 m → 8 m snap is Gate’s datum, observed in their tool and in our log. Leave the sent `z` as walkable world Y.
 
 ## Appendix — skip unless debugging this subsystem
 

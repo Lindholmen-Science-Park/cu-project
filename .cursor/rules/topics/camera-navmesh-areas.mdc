@@ -10,23 +10,25 @@ Automatically computes the ground coverage area of each fixed camera and creates
 **Implementation**: `younite.navmesh_route_extension/.../scripts/camera_navmesh_areas.py`
 
 ## Invariants
-- Frustum scan → ground footprint **cost polygons** on the **navigation sublayer**. Area names must exist in `main_scene` at load (`navmesh-areas.mdc`).
-- Not heatmap / point-cloud viz (`camera-data-visualization.mdc`).
-- Rebake via Bake Orchestrator — PhysX rays, not the renderer.
+- Frustum scan → ground footprint **cost polygons** on the **navigation sublayer**. Area names must exist in `main_scene` at load (`navmesh-areas.mdc`). CCTV names are `camera_cctv_01_area` … `07_area` (keys 15–21).
+- `camera_cctv_*` samples the whole frame (V −1…1) out to **48 m** (AXIS P3285-LVE 10 mm lens at 3.4 mm, DORI detect). Other cameras stay at 15 m and V −0.9…1.0.
+- The mesh is one flat sheet at the median floor height. A rising aisle covers that sheet; the XZ outline still includes that ground. Venue-map density uses the same outline (`camera-data-visualization.mdc`).
+- Not heatmap / point-cloud viz. Rebake via Bake Orchestrator — PhysX rays, not the renderer. Showing areas rebuilds the meshes.
 
 ## Key files
-- `camera_navmesh_areas.py`, `navigation_layer.usda`
+- `camera_navmesh_areas.py`, `navigation_layer.usda`, `main_scene.usda` (`navmeshSettings.areas`)
 
 ## Do not
 - Author camera cost meshes on the session layer, or conflate this with depth-capture hull obstacles.
+- Give the 48 m full-frame scan to entrance cameras, or drape the cost polygon up a ramp.
 
 ## Appendix — skip unless debugging this subsystem
 
 ## Pipeline
 
 1. **Discover cameras**: all `UsdGeom.Camera` prims directly under `/World`.
-2. **Frustum ray grid**: per camera, uses `focalLength`, `horizontalAperture`, `verticalAperture`; 11×11 grid of ray directions (U: -1..1, V: -0.9..1.0, biased downward).
-3. **Raycast**: `omni.physx.get_physx_scene_query_interface().raycast_closest()`, max 15 m (`MAX_RAY_DISTANCE = 1500` cm). Classification by hit normal:
+2. **Frustum ray grid**: per camera, uses `focalLength`, `horizontalAperture`, `verticalAperture`; 11×11 grid (U: −1…1). Other cameras use V −0.9…1.0. `camera_cctv_*` uses V −1…1.
+3. **Raycast**: `omni.physx.get_physx_scene_query_interface().raycast_closest()`. Other cameras: 15 m (`MAX_RAY_DISTANCE`). `camera_cctv_*`: 48 m (`CCTV_MAX_RAY_DISTANCE`). Classification by hit normal:
    - **Floor** (normal Y ≥ 0.5): XZ + Y for ground height.
    - **Wall** (|normal Y| < 0.5): XZ for footprint boundary.
    - **Ceiling** (normal Y ≤ -0.5): discard.
@@ -34,19 +36,19 @@ Automatically computes the ground coverage area of each fixed camera and creates
 4. **Ground Y**: median of floor-hit Y; fallback = straight-down ray from camera.
 5. **Outlier filter**: drop points whose lateral distance (perpendicular to camera forward) exceeds 5× median lateral distance.
 6. **Convex hull**: 2D convex hull (Andrew's monotone chain) of cleaned XZ points.
-7. **Mesh**: flat triangulated polygon on the **navigation sublayer** with `NavMeshAreaAPI`, `nav:area = "<camera_name>_area"`, `subdivisionScheme = "none"`, upward normals, `GROUND_OFFSET = 0.5` cm above ground. Unique emissive material per camera.
+7. **Mesh**: flat triangulated polygon on the **navigation sublayer** with `NavMeshAreaAPI`, `nav:area = "<camera_name>_area"`, `subdivisionScheme = "none"`, upward normals, `GROUND_OFFSET = 0.005` m above the median floor Y. Unique emissive material per camera. One Y for the whole polygon, so a ramp hides the colour where the aisle is higher.
 
 ## Constants to tweak
 
-- `MAX_RAY_DISTANCE` (1500.0 = 15 m): how far cameras "see".
+- `MAX_RAY_DISTANCE` (15 m): how far non-CCTV cameras "see". `CCTV_MAX_RAY_DISTANCE` (48 m) is the P3285-LVE wide-end detect distance.
 - `MIN_GROUND_NORMAL_Y` (0.5): floor vs wall threshold.
-- `GROUND_OFFSET` (0.5 cm): polygon height above ground (keep minimal for walkable NavMesh).
+- `GROUND_OFFSET` (0.005 m): polygon height above the median floor (keep minimal for walkable NavMesh).
 - `_filter_outliers` factor (5.0): lateral tolerance; lower = more filtering, higher = more corners but risk of window leaks.
 - Ray grid: `_U_STEPS` / `_V_STEPS` (11 each = 121 rays); more = more accurate, slower.
 
 ## Frontend integration
 
-- **Show Camera Areas**: `showNavmeshCameraAreasRequest` with `{ visible: bool }`.
+- **Show Camera Areas**: `showNavmeshCameraAreasRequest` with `{ visible: bool }`. Showing rebuilds the meshes.
 - **Camera Data Affects Calculations**: `cameraDataCalcToggle` with `{ active: bool }`. On: create area meshes (if needed) → rebake NavMesh → hide areas. Off: remove mesh prims → rebake.
 - **Per-camera cost**: `navmeshCameraAreaCostUpdate` with `{ areaName, cost }`. Query-time only; no rebake. Frontend debounce 150 ms per area.
 - Area names: `<camera_prim_name>_area` (e.g. `camera_vip_entrance_area`).

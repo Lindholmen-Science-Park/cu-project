@@ -47,6 +47,9 @@ class NavMeshRouteService:
         self._shortcuts_active: bool = True
         self._prefer_shortcuts: bool = False
         self._player_osm_bridge_policy: Optional[Callable[[], bool]] = None
+        # One player click. ``None`` falls through to the policy (bird-eye).
+        # The OSM overlay sets True only for an explicit NavMesh ↔ path handoff.
+        self._player_osm_bridge_override: Optional[bool] = None
 
     def set_player_osm_bridge_policy(
         self, policy: Optional[Callable[[], bool]],
@@ -56,10 +59,25 @@ class NavMeshRouteService:
         When ``policy()`` is False, :meth:`RouteComposer.compose` is
         called with ``allow_osm_bridge=False`` for the threaded player
         compute — off-NavMesh clicks fail without loading the city graph.
+        A per-click override from the OSM route overlay wins over the policy.
         """
         self._player_osm_bridge_policy = policy
 
+    def set_player_osm_bridge_override(self, allowed: Optional[bool]) -> None:
+        """Force the next player compose to allow or refuse an OSM bridge.
+
+        ``None`` clears the override so the registered policy decides.
+        Consumed once, when the player route starts its compute.
+        """
+        self._player_osm_bridge_override = allowed
+
     def _eval_player_osm_bridge_allowed(self) -> bool:
+        override = self._player_osm_bridge_override
+        self._player_osm_bridge_override = None
+        # True is an explicit NavMesh ↔ OSM handoff for this click.
+        # False only clears a pending handoff; bird-eye still follows policy.
+        if override is True:
+            return True
         if self._player_osm_bridge_policy is None:
             return False
         try:

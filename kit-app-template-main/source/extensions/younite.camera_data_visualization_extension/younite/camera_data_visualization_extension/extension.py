@@ -28,6 +28,9 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._density_cloud_active = False
         self._tracker_active = False
         self._map_overlay_active = False
+        self._map_overlay_building = False
+        self._map_overlay_ready_at = 0.0
+        self._map_overlay_key = None
         self._footprint = None
         self._detection_map = None
         self._data_path: Optional[Path] = None
@@ -63,6 +66,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                         playback=playback,
                         timeline_start_bin=timeline_start,
                         timeline_end_bin=timeline_end,
+                        map_request=payload,
                     )
                 elif action == "stop":
                     self._stop_mode(mode)
@@ -113,6 +117,9 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._density_cloud_active = False
         self._tracker_active = False
         self._map_overlay_active = False
+        self._map_overlay_building = False
+        self._map_overlay_ready_at = 0.0
+        self._map_overlay_key = None
         self._footprint = None
         self._detection_map = None
 
@@ -251,13 +258,59 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         if self._density_cloud_active:
             self._stop_mode("density_cloud")
 
+    def _start_map_overlay(self, request: Optional[dict] = None) -> None:
+        """CCTV crowd grids. window=live is the last few minutes; window=range is up to a week."""
+        import time
+
+        request = request or {}
+        window = str(request.get("window") or "live").strip().lower()
+        if window not in ("live", "day", "range"):
+            window = "live"
+        day = str(request.get("day") or "").strip() if window in ("day", "range") else ""
+        end = str(request.get("end") or "").strip() if window == "range" else ""
+        refresh = bool(request.get("refresh"))
+        key = (window, day, end)
+        if self._map_overlay_building:
+            return
+        # The web retries while this call is still blocking. A live refresh sets refresh.
+        if (
+            self._map_overlay_active
+            and key == getattr(self, "_map_overlay_key", None)
+            and not refresh
+            and (time.time() - getattr(self, "_map_overlay_ready_at", 0.0)) < 20.0
+        ):
+            return
+        self._map_overlay_building = True
+        try:
+            if self._map_overlay_active:
+                from .map_overlay_runner import stop_map_overlay
+                stop_map_overlay()
+                self._map_overlay_active = False
+
+            from .map_overlay_runner import start_venue_map_overlays
+            started = start_venue_map_overlays(window=window, day=day or None, end=end or None)
+            self._map_overlay_active = bool(started)
+            self._map_overlay_key = key if started else None
+            self._map_overlay_ready_at = time.time() if started else 0.0
+        except Exception as e:
+            print(f"[camera_data_viz] Failed to start map_overlay: {e}")
+            import traceback
+            traceback.print_exc()
+        finally:
+            self._map_overlay_building = False
+
     def _start_mode(
         self,
         mode: str,
         playback: str = "loop",
         timeline_start_bin: Optional[int] = None,
         timeline_end_bin: Optional[int] = None,
+        map_request: Optional[dict] = None,
     ):
+        if mode == "map_overlay":
+            self._start_map_overlay(map_request)
+            return
+
         from younite.messaging_core_extension.message_utils import dispatch_to_events2
 
         footprint = self._ensure_footprint()
@@ -362,22 +415,6 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 print(f"[camera_data_viz] Sphere tracker started for {TARGET_CAMERA_ID}")
                 dispatch_to_events2("cameraDataVisualizationTrackerStatus", {"active": True})
 
-            elif mode == "map_overlay":
-                if self._map_overlay_active:
-                    from .map_overlay_runner import stop_map_overlay
-                    stop_map_overlay()
-                    self._map_overlay_active = False
-
-                from .map_overlay_runner import main as map_overlay_main
-                map_overlay_main(
-                    camera_id=TARGET_CAMERA_ID,
-                    data_source=None,
-                    default_data_path=default_json,
-                    footprint=footprint,
-                    detection_map=detection_map,
-                )
-                self._map_overlay_active = True
-
         except Exception as e:
             print(f"[camera_data_viz] Failed to start {mode}: {e}")
             import traceback
@@ -420,6 +457,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 from .map_overlay_runner import stop_map_overlay
                 stop_map_overlay()
                 self._map_overlay_active = False
+                self._map_overlay_key = None
 
         except Exception as e:
             print(f"[camera_data_viz] Failed to stop {mode}: {e}")

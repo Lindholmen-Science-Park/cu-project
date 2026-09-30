@@ -6,6 +6,13 @@ const AREAS = [
     { area: 'camera_vip_entrance_area', label: 'VIP Entrance' },
     { area: 'camera_main_entrance_exit_area', label: 'Main Exit' },
     { area: 'camera_main_entrance_entry_area', label: 'Main Entry' },
+    { area: 'camera_cctv_01_area', label: 'CCTV 1' },
+    { area: 'camera_cctv_02_area', label: 'CCTV 2' },
+    { area: 'camera_cctv_03_area', label: 'CCTV 3' },
+    { area: 'camera_cctv_04_area', label: 'CCTV 4' },
+    { area: 'camera_cctv_05_area', label: 'CCTV 5' },
+    { area: 'camera_cctv_06_area', label: 'CCTV 6' },
+    { area: 'camera_cctv_07_area', label: 'CCTV 7' },
 ] as const;
 
 const CameraPathfindingWidget: React.FC = () => {

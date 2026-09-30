@@ -23,6 +23,8 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
     const onShortcutsToggle = nav.handleShortcutsToggle;
     const preferShortcutsActive = nav.preferShortcutsActive;
     const onPreferShortcutsToggle = nav.handlePreferShortcutsToggle;
+    const gateNodemapActive = nav.gateNodemapActive;
+    const onGateNodemapToggle = nav.handleGateNodemapToggle;
     const onOpenOsmNavigateWidget = useCallback(() => nav.setOsmNavigateOpen(true), [nav.setOsmNavigateOpen]);
     const onOpenExternalWayfindWidget = useCallback(
         () => nav.setExternalWayfindOpen(true),
@@ -86,6 +88,16 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 {onOpenExternalWayfindWidget != null && (
                     <button className="controls-menu-button" onClick={() => { onOpenExternalWayfindWidget(); closeMenu(); }}>
                         <div className="controls-button-icon">🧭</div><span>Gate wayfinding (API debug)</span>
+                    </button>
+                )}
+                {onGateNodemapToggle != null && (
+                    <button
+                        type="button"
+                        className={`controls-menu-button ${gateNodemapActive ? 'active' : ''}`}
+                        onClick={() => onGateNodemapToggle()}
+                    >
+                        <div className="controls-button-icon">{gateNodemapActive ? '🧭' : '🗺️'}</div>
+                        <span>{gateNodemapActive ? 'Gate nodemap navigation ON' : 'Gate nodemap navigation OFF'}</span>
                     </button>
                 )}
                 {onOsmRouteOverlayToggle != null && (
