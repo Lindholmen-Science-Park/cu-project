@@ -275,6 +275,10 @@ html[data-theme='dark'] :focus-visible {
   gap: 8px;
 }
 
+.controls-menu__actions + .controls-menu__actions {
+  margin-top: 8px;
+}
+
 .controls-menu__actions .text-button {
   width: 100%;
 }
@@ -709,6 +713,30 @@ html[data-theme='dark'] .chrome-view-toggle:focus-visible {
 .map-fallback {
   width: 100%;
   height: 100%;
+}
+
+.cesium-city,
+.cesium-city__host,
+.cesium-city .cesium-viewer,
+.cesium-city .cesium-viewer-cesiumWidgetContainer,
+.cesium-city .cesium-widget,
+.cesium-city .cesium-widget canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.cesium-city {
+  position: relative;
+}
+
+.cesium-city__status {
+  position: absolute;
+  left: 16px;
+  bottom: 48px;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .map-shell--walk .map-canvas {

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { CmsPin } from '../../services/cmsRows';
+import { CesiumCityView } from '../map/CesiumCityView';
+import type { CityEngine } from '../map/cityEngine';
 import { MapView } from '../map/MapView';
 import type { MapCameraId } from '../map/mapCameras';
 import type { PlayerPose, WalkingRoute } from '../navigation/routeTypes';
@@ -20,6 +22,7 @@ export type StageMode = 'map' | 'venue' | 'walk';
 
 type ModeStageProps = {
   mode: StageMode;
+  cityEngine?: CityEngine;
   pins: CmsPin[];
   onSelectPin: (pin: CmsPin) => void;
   mapEnabled: boolean;
@@ -48,6 +51,7 @@ function cameraForMode(mode: StageMode): MapCameraId {
 
 export function ModeStage({
   mode,
+  cityEngine = 'mapbox',
   pins,
   onSelectPin,
   mapEnabled,
@@ -77,7 +81,7 @@ export function ModeStage({
   useEffect(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
-    const reduced = prefersReducedMotion();
+    const reduced = prefersReducedMotion() || cityEngine === 'cesium';
 
     const later = (fn: () => void, ms: number) => {
       const id = window.setTimeout(fn, ms);
@@ -113,10 +117,11 @@ export function ModeStage({
       timersRef.current.forEach((id) => window.clearTimeout(id));
       timersRef.current = [];
     };
-  }, [mode, mapEnabled]);
+  }, [mode, mapEnabled, cityEngine]);
 
   if (!mapEnabled) {
-    return mode === 'venue' ? (
+    return (
+      mode === 'venue' ? (
       <VenueView
         pins={pins}
         onSelectPin={onSelectPin}
@@ -132,20 +137,31 @@ export function ModeStage({
         onPickGround={onPickGround}
         gateGraph={gateGraph}
       />
-    ) : (
-      <MapView
-        pins={pins}
-        onSelectPin={onSelectPin}
-        camera={mode === 'walk' ? 'walk' : 'city'}
-        route={route}
-        playerPose={playerPose}
-        onPlayerPoseChange={onPlayerPoseChange}
-        onOpenVenue={onOpenVenue}
-        onChooseMapPoint={onChooseMapPoint}
-        routePicking={routePicking}
-        showRoute
-      />
-    );
+    ) : cityEngine === 'cesium' ? (
+        <CesiumCityView
+          pins={pins}
+          onSelectPin={onSelectPin}
+          route={route}
+          playerPose={playerPose}
+          onChooseMapPoint={onChooseMapPoint}
+          routePicking={routePicking}
+          showRoute
+        />
+      ) : (
+        <MapView
+          pins={pins}
+          onSelectPin={onSelectPin}
+          camera={mode === 'walk' ? 'walk' : 'city'}
+          route={route}
+          playerPose={playerPose}
+          onPlayerPoseChange={onPlayerPoseChange}
+          onOpenVenue={onOpenVenue}
+          onChooseMapPoint={onChooseMapPoint}
+          routePicking={routePicking}
+          showRoute
+        />
+        )
+      );
   }
 
   const mapInteractive = mode !== 'venue' && !venueVisible;
@@ -161,20 +177,35 @@ export function ModeStage({
         aria-hidden={venueVisible || undefined}
         {...(venueVisible ? { inert: '' } : {})}
       >
-        <MapView
-          pins={pins}
-          onSelectPin={onSelectPin}
-          camera={mapCamera}
-          interactive={mapInteractive}
-          showPins={showMapPins}
-          route={route}
-          playerPose={playerPose}
-          onPlayerPoseChange={onPlayerPoseChange}
-          onOpenVenue={onOpenVenue}
-          onChooseMapPoint={onChooseMapPoint}
-          routePicking={routePicking}
-          showRoute={mapInteractive}
-        />
+        {cityEngine === 'cesium' ? (
+          mode === 'venue' ? null : (
+            <CesiumCityView
+              pins={pins}
+              onSelectPin={onSelectPin}
+              showPins={showMapPins}
+              route={route}
+              playerPose={playerPose}
+              onChooseMapPoint={onChooseMapPoint}
+              routePicking={routePicking}
+              showRoute={mapInteractive}
+            />
+          )
+        ) : (
+          <MapView
+            pins={pins}
+            onSelectPin={onSelectPin}
+            camera={mapCamera}
+            interactive={mapInteractive}
+            showPins={showMapPins}
+            route={route}
+            playerPose={playerPose}
+            onPlayerPoseChange={onPlayerPoseChange}
+            onOpenVenue={onOpenVenue}
+            onChooseMapPoint={onChooseMapPoint}
+            routePicking={routePicking}
+            showRoute={mapInteractive}
+          />
+        )}
       </div>
       {venueMounted ? (
         <div className={`mode-stage__venue${venueVisible ? ' is-visible' : ''}`} aria-hidden={!venueVisible || undefined}>

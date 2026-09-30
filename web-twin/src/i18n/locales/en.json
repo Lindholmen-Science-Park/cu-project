@@ -34,6 +34,9 @@
     "theme": "Theme",
     "themeLight": "Light",
     "themeDark": "Dark",
+    "cityMap": "City map",
+    "cityMapMapbox": "Mapbox",
+    "cityMapCesium": "Cesium",
     "export": {
       "open": "Export settings",
       "title": "Export settings",
@@ -70,6 +73,8 @@
     "walkLabel": "Walking mode",
     "playerLocation": "Your location on the map",
     "missingToken": "Mapbox token is not configured. Add VITE_MAPBOX_TOKEN to the repo-root .env.",
+    "cesiumLoading": "Loading Cesium…",
+    "cesiumFailed": "Cesium could not be loaded.",
     "cluster": "{{count}} places",
     "clickScandinaviumForVenue": "Click Scandinavium to open the venue map",
     "clickForDirections": "Click a place on the map to get directions"

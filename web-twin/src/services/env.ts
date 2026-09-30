@@ -14,7 +14,7 @@ export type WebTwinEnv = {
   foyerSplatUrl: string;
 };
 
-function read(name: keyof ImportMetaEnv | 'CMS_API_BASE_URL'): string {
+function read(name: keyof ImportMetaEnv | 'CMS_API_BASE_URL' | 'CESIUM_ION_TOKEN'): string {
   return String((import.meta.env as Record<string, string | undefined>)[name] ?? '').trim();
 }
 
@@ -40,7 +40,7 @@ export function readWebTwinEnv(): WebTwinEnv {
     shareApiEndpoint,
     sharePublicBaseUrl: read('VITE_SHARE_PUBLIC_BASE_URL'),
     aiAgentApiUrl: resolveAiAgentApiUrl(shareApiEndpoint),
-    cesiumIonToken: read('VITE_CESIUM_ION_TOKEN'),
+    cesiumIonToken: read('VITE_CESIUM_ION_TOKEN') || read('CESIUM_ION_TOKEN'),
     waqiToken: read('VITE_WAQI_TOKEN'),
     gbfsBikeUrl: read('VITE_GBFS_BIKE_URL'),
     gateWayfindingApiUrl: import.meta.env.DEV ? '/gate-wayfinding' : gateUrl,

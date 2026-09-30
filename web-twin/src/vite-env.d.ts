@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_SHARE_PUBLIC_BASE_URL?: string;
   readonly VITE_AI_AGENT_API_URL?: string;
   readonly VITE_CESIUM_ION_TOKEN?: string;
+  readonly CESIUM_ION_TOKEN?: string;
   readonly VITE_WAQI_TOKEN?: string;
   readonly VITE_GBFS_BIKE_URL?: string;
   readonly VITE_GATE_WAYFINDING_API_KEY?: string;

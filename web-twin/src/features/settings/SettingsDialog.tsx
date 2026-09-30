@@ -2,15 +2,18 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SUPPORTED_LANGUAGES } from '../../i18n';
+import type { CityEngine } from '../map/cityEngine';
 import { usePrefs } from './PrefsContext';
 import { ExportShareDialog } from './ExportShareDialog';
 
 type SettingsDialogProps = {
   open: boolean;
+  cityEngine: CityEngine;
+  onCityEngineChange: (engine: CityEngine) => void;
   onClose: () => void;
 };
 
-export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ open, cityEngine, onCityEngineChange, onClose }: SettingsDialogProps) {
   const { t } = useTranslation();
   const { prefs, setTheme, setLanguage } = usePrefs();
   const [exportOpen, setExportOpen] = useState(false);
@@ -119,6 +122,28 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 onChange={() => setTheme('dark')}
               />
               {t('settings.themeDark')}
+            </label>
+          </fieldset>
+
+          <fieldset className="settings-fieldset">
+            <legend>{t('settings.cityMap')}</legend>
+            <label className="settings-radio">
+              <input
+                type="radio"
+                name="web-twin-city-map"
+                checked={cityEngine === 'mapbox'}
+                onChange={() => onCityEngineChange('mapbox')}
+              />
+              {t('settings.cityMapMapbox')}
+            </label>
+            <label className="settings-radio">
+              <input
+                type="radio"
+                name="web-twin-city-map"
+                checked={cityEngine === 'cesium'}
+                onChange={() => onCityEngineChange('cesium')}
+              />
+              {t('settings.cityMapCesium')}
             </label>
           </fieldset>
 

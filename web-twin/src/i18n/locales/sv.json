@@ -34,6 +34,9 @@
     "theme": "Tema",
     "themeLight": "Ljust",
     "themeDark": "Mörkt",
+    "cityMap": "Stadskarta",
+    "cityMapMapbox": "Mapbox",
+    "cityMapCesium": "Cesium",
     "export": {
       "open": "Exportera inställningar",
       "title": "Exportera inställningar",
@@ -70,6 +73,8 @@
     "walkLabel": "Gångläge",
     "playerLocation": "Din position på kartan",
     "missingToken": "Mapbox-token saknas. Lägg till VITE_MAPBOX_TOKEN i repots rot-.env.",
+    "cesiumLoading": "Läser in Cesium…",
+    "cesiumFailed": "Cesium kunde inte läsas in.",
     "cluster": "{{count}} platser",
     "clickScandinaviumForVenue": "Klicka på Scandinavium för att öppna arenakartan",
     "clickForDirections": "Klicka på en plats på kartan för vägbeskrivning"
