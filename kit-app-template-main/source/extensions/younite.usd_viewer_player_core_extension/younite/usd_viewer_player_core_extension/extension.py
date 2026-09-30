@@ -525,6 +525,11 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception as e:
             print(f"[player_core] player init failed: {e}")
 
+    def current_movement_mode(self) -> str:
+        """``pointClick`` / ``wasd`` / ``mobileJoystick`` from the navigation orchestrator."""
+        state = getattr(getattr(self, "_nav_orchestrator", None), "_state", None)
+        return str(getattr(state, "movement_mode", "") or "")
+
     def _on_movement_mode_changed(self, new_mode: str):
         """
         Callback from NavigationOrchestratorService when movement mode changes.
@@ -533,10 +538,10 @@ class PlayerCoreExtension(omni.ext.IExt):
         Camera look (touch/mouse) stays active in all modes.  WASD/joystick
         movement is gated in _on_movement_update based on current mode.
         """
-        if bool(getattr(self, "_player_fly_mode", False)):
-            return
         try:
             if new_mode in ("wasd", "mobileJoystick"):
+                if bool(getattr(self, "_player_fly_mode", False)):
+                    self.set_player_fly_mode(False)
                 if not getattr(self, "_physx_initialized", False):
                     print(f"[player_core] Mode changed to '{new_mode}' -> activating PhysX CCT...")
                     self._physx_bootstrap.activate_cct()

@@ -109,7 +109,11 @@ class SettingsWatchers:
                             mc.reset_rotation_state()
                         # Snap player to ground when returning to first-person
                         # (bird's eye spawn point may be at a different height)
-                        if h._camera_view_type == "firstPerson" and not getattr(h, "_player_fly_mode", False):
+                        if (
+                            h._camera_view_type == "firstPerson"
+                            and not getattr(h, "_player_fly_mode", False)
+                            and not getattr(h, "_physx_initialized", False)
+                        ):
                             try:
                                 import asyncio
                                 pb = getattr(h, "_physx_bootstrap", None)

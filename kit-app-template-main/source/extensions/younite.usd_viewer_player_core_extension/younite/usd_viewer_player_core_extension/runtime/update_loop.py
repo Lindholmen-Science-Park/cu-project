@@ -174,6 +174,18 @@ class PlayerUpdateLoop:
             if mc:
                 mc.update(dt)
 
+            try:
+                if getattr(h, "_physx_initialized", False) and h.current_movement_mode() in (
+                    "wasd",
+                    "mobileJoystick",
+                ):
+                    from ..player_core.wasd_fp_pose import hold_eye_height
+
+                    pp = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
+                    hold_eye_height(h, str(pp))
+            except Exception:
+                pass
+
             # Bird-eye cinematic tilt animation (panel open / close).
             # Runs after the movement controller so its writes to the camera's
             # local RotateXYZ are not stomped by the same-frame look pipeline.

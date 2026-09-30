@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../messaging';
+import { publishControlMode } from '../controlMode';
 import { ControlMode, type TransitLiveOverlayStatusState } from '../types';
 
 // Seated-crowd density variants the master "Display crowd" toggle drives.
@@ -209,13 +210,7 @@ export function useControlHandlers() {
             try { sendMessage('navmeshRouteStop', { routeId: 'player' }); } catch {}
         }
 
-        if (mode === 'pointClick') {
-            try { sendMessage('navigationStateSet', { movementMode: 'pointClick', navigationEnabled: true, drawPath: false, autoMove: true, routeId: 'player' }); } catch {}
-        } else if (mode === 'wasd') {
-            try { sendMessage('navigationStateSet', { movementMode: 'wasd', navigationEnabled: true, drawPath: false, autoMove: false, routeId: 'player' }); } catch {}
-        } else if (mode === 'joystick') {
-            try { sendMessage('navigationStateSet', { movementMode: 'mobileJoystick', navigationEnabled: true, drawPath: false, autoMove: false, routeId: 'player' }); } catch {}
-        }
+        publishControlMode(mode);
         if (mode !== 'pointClick') {
             setAccessibleStreamPointerEnabled(false);
         }
@@ -227,15 +222,7 @@ export function useControlHandlers() {
             const next = !prev;
             if (next && controlMode !== 'pointClick') {
                 setControlMode('pointClick');
-                try {
-                    sendMessage('navigationStateSet', {
-                        movementMode: 'pointClick',
-                        navigationEnabled: true,
-                        drawPath: false,
-                        autoMove: true,
-                        routeId: 'player',
-                    });
-                } catch {}
+                publishControlMode('pointClick');
             }
             return next;
         });

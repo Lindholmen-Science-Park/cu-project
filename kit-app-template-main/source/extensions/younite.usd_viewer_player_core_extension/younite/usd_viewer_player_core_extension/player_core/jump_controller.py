@@ -4,6 +4,28 @@ from typing import Any
 
 from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import PLAYER_CHARACTER_PATH
 
+# Nonzero UP starts the hop. Height comes from jump_speed, not this value.
+CCT_JUMP_UP_INPUT_SCALE = 0.38
+# Kit holds jump_speed as an upward velocity until gravity cancels it, so apex ∝ speed².
+# sqrt(1/2) makes the peak half as high as the sample (which uses walk speed).
+CCT_JUMP_SPEED_SCALE = 0.5 ** 0.5
+
+
+def apply_cct_jump_speed(control_state: Any) -> None:
+    """Set hop speed so the apex is half the Kit sample (walk speed)."""
+    if control_state is None or not hasattr(control_state, "jump_speed"):
+        return
+    from .speed_tuner import BASE_CCT_SPEED
+
+    speed = getattr(control_state, "speed", None)
+    try:
+        speed_m_s = float(speed) if speed is not None else float(BASE_CCT_SPEED)
+    except (TypeError, ValueError):
+        speed_m_s = float(BASE_CCT_SPEED)
+    if speed_m_s <= 0.0:
+        speed_m_s = float(BASE_CCT_SPEED)
+    control_state.jump_speed = speed_m_s * float(CCT_JUMP_SPEED_SCALE)
+
 
 class JumpController:
     """
@@ -61,6 +83,7 @@ class JumpController:
                         from .speed_tuner import BASE_CCT_SPEED
                         character_controller.setup_controls(BASE_CCT_SPEED)
                         control_state = getattr(character_controller, "control_state", None)
+                        apply_cct_jump_speed(control_state)
                         if control_state is None:
                             print("[JUMP] ❌ control_state still None after setup_controls()")
                             return False
@@ -71,6 +94,22 @@ class JumpController:
                 else:
                     print("[JUMP] ❌ CharacterController has no setup_controls() method")
                     return False
+
+            if hasattr(control_state, "inputs") and control_state.inputs is not None:
+                from omni.physxcct.scripts.utils import ControlAction
+
+                apply_cct_jump_speed(control_state)
+                up_idx = int(ControlAction.UP)
+                scale = float(CCT_JUMP_UP_INPUT_SCALE)
+                if isinstance(control_state.inputs, list):
+                    while len(control_state.inputs) <= up_idx:
+                        control_state.inputs.append(0.0)
+                    control_state.inputs[up_idx] = scale
+                elif isinstance(control_state.inputs, dict):
+                    control_state.inputs[up_idx] = scale
+                h._reset_jump_next_frame = True
+                h._jump_control_state = control_state
+                return True
 
             if hasattr(control_state, "action_callbacks"):
                 action_callbacks = control_state.action_callbacks
