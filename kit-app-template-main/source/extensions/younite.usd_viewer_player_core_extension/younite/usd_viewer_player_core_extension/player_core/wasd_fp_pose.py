@@ -22,11 +22,8 @@ CENTER_OFFSET_ATTR = "_cct_center_offset_m"
 def clamp_step_offset(player_path: str) -> None:
     """PhysX requires stepOffset < capsule height. Authored 0.40 m climbs a 0.22 m stub."""
     try:
-        import omni.usd as _omni_usd
-
-        stage = _omni_usd.get_context().get_stage()
-        player_prim = stage.GetPrimAtPath(player_path) if stage else None
-        if not player_prim or not player_prim.IsValid():
+        player_prim = _get_player_prim(player_path)
+        if not player_prim:
             return
         height_m = _capsule_total_height_m(player_prim)
         step_m = min(0.12, max(0.05, float(height_m) * 0.45))
@@ -65,6 +62,11 @@ def bind_eye_to_point_click(host: Any, player_path: str, cct: Any) -> None:
         )
     except Exception as e:
         print(f"[player_core] CCT pose sync failed: {e}")
+
+
+def cct_center_offset_m(host: Any) -> float:
+    """Offset stored by ``bind_eye_to_point_click``; 0 before the first WASD entry."""
+    return float(getattr(host, CENTER_OFFSET_ATTR, None) or 0.0)
 
 
 def hold_eye_height(host: Any, player_path: str) -> None:
@@ -130,44 +132,42 @@ def set_camera_local_y(player_path: str, local_y_m: float) -> None:
         pass
 
 
-def _capsule_total_height_m(player_prim) -> float:
+def _get_player_prim(player_path: str):
+    import omni.usd as _omni_usd
+
+    stage = _omni_usd.get_context().get_stage()
+    prim = stage.GetPrimAtPath(player_path) if stage else None
+    return prim if prim and prim.IsValid() else None
+
+
+def _capsule_dims_m(player_prim) -> tuple[float, float]:
+    """(cylinder height, radius) of the player capsule; stub defaults if not authored."""
     try:
         from pxr import UsdGeom
 
-        cap = UsdGeom.Capsule(player_prim)
+        cap = UsdGeom.Capsule(player_prim) if player_prim else None
         if cap:
             radius = float(cap.GetRadiusAttr().Get() or 0.0)
             height = float(cap.GetHeightAttr().Get() or 0.0)
-            total = height + (2.0 * radius)
-            if total > 0.05:
-                return total
-    except Exception:
-        pass
-    return float(CCT_CAPSULE_HEIGHT_FALLBACK_M)
-
-
-def _cylinder_and_radius(player_path: str) -> tuple[float, float]:
-    try:
-        import omni.usd as _omni_usd
-        from pxr import UsdGeom
-
-        stage = _omni_usd.get_context().get_stage()
-        player_prim = stage.GetPrimAtPath(player_path) if stage else None
-        if player_prim and player_prim.IsValid():
-            cap = UsdGeom.Capsule(player_prim)
-            if cap:
-                radius = float(cap.GetRadiusAttr().Get() or 0.0)
-                height = float(cap.GetHeightAttr().Get() or 0.0)
-                if radius > 0.0 or height > 0.0:
-                    return height, radius
+            if radius > 0.0 or height > 0.0:
+                return height, radius
     except Exception:
         pass
     return 0.02, 0.10
 
 
+def _capsule_total_height_m(player_prim) -> float:
+    cyl_h, radius = _capsule_dims_m(player_prim)
+    total = cyl_h + (2.0 * radius)
+    return total if total > 0.05 else float(CCT_CAPSULE_HEIGHT_FALLBACK_M)
+
+
 def _center_offset_m(player_path: str, cct: Any) -> float:
     """Metres from capsule bottom (feet) up to the collision center."""
-    cyl_h, radius = _cylinder_and_radius(player_path)
+    try:
+        cyl_h, radius = _capsule_dims_m(_get_player_prim(player_path))
+    except Exception:
+        cyl_h, radius = _capsule_dims_m(None)
     full_h = cyl_h + (2.0 * radius)
     cct_h = None
     if cct and hasattr(cct, "get_controller_height"):
@@ -184,12 +184,10 @@ def _center_offset_m(player_path: str, cct: Any) -> float:
 
 def _read_feet_world(player_path: str) -> tuple[float, float, float] | None:
     try:
-        import omni.usd as _omni_usd
         from pxr import UsdGeom
 
-        stage = _omni_usd.get_context().get_stage()
-        player_prim = stage.GetPrimAtPath(player_path) if stage else None
-        if not player_prim or not player_prim.IsValid():
+        player_prim = _get_player_prim(player_path)
+        if not player_prim:
             return None
         world_t = UsdGeom.XformCache().GetLocalToWorldTransform(player_prim).ExtractTranslation()
         return (float(world_t[0]), float(world_t[1]), float(world_t[2]))

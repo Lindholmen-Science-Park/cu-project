@@ -175,12 +175,14 @@ class PlayerUpdateLoop:
                 mc.update(dt)
 
             try:
-                if getattr(h, "_physx_initialized", False):
-                    if h.current_movement_mode() in ("wasd", "mobileJoystick"):
-                        pb = getattr(h, "_physx_bootstrap", None)
-                        pp = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
-                        if pb and hasattr(pb, "hold_wasd_eye_height"):
-                            pb.hold_wasd_eye_height(str(pp))
+                if getattr(h, "_physx_initialized", False) and h.current_movement_mode() in (
+                    "wasd",
+                    "mobileJoystick",
+                ):
+                    from ..player_core.wasd_fp_pose import hold_eye_height
+
+                    pp = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
+                    hold_eye_height(h, str(pp))
             except Exception:
                 pass
 

@@ -1,7 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { sendMessage } from '../messaging';
 import { publishControlMode } from '../controlMode';
-import { releaseWasdPointerLock, requestWasdPointerLock } from '../wasd/wasdStreamInput';
 import { ControlMode, type TransitLiveOverlayStatusState } from '../types';
 
 // Seated-crowd density variants the master "Display crowd" toggle drives.
@@ -212,11 +211,6 @@ export function useControlHandlers() {
         }
 
         publishControlMode(mode);
-        if (mode === 'wasd') {
-            requestWasdPointerLock();
-        } else {
-            releaseWasdPointerLock();
-        }
         if (mode !== 'pointClick') {
             setAccessibleStreamPointerEnabled(false);
         }
@@ -229,7 +223,6 @@ export function useControlHandlers() {
             if (next && controlMode !== 'pointClick') {
                 setControlMode('pointClick');
                 publishControlMode('pointClick');
-                releaseWasdPointerLock();
             }
             return next;
         });

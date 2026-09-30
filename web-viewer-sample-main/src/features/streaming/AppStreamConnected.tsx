@@ -196,7 +196,6 @@ export const AppStreamConnected: React.FC<{
             onIncidentClickConsumed={ctrl.handleIncidentClickConsumed}
             onCameraClickConsumed={ctrl.handleCameraClickConsumed}
             pointClickEnabled={ctrl.controlMode === 'pointClick'}
-            wasdLookEnabled={ctrl.controlMode === 'wasd'}
             activeFixedCamera={env.activeFixedCamera}
             onLoadingStatus={stream.setLoadingText}
             seatNavigationOverlay={seatNavigationOverlay}

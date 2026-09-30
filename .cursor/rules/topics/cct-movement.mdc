@@ -21,7 +21,7 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 ## Invariants
 - WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic. Dev Tools **Fly mode** is a separate noclip USD translate (`player-fly-mode.mdc`) — not this WASD path.
 - Dev Navigation → WASD: `activate_cct()` ensures timeline + `simulationEnabled`, publishes `physicsState: enabled`, turns off fly mode if it was on, clamps `physxCharacterController:stepOffset` below the stub capsule (~0.22 m; authored 0.40 m climbs while walking), activates CCT + `enable_first_person`. Pose math lives in `wasd_fp_pose.py`: `set_position` is the collision **center** (`carb.Double3`), placed **capsule-bottom-to-center** above the point-click feet, and `first_person_camera` local Y is **authored eye − that offset** (`hold_wasd_eye_height` each WASD frame). Do not park the center on the floor (scene `maxDepenetrationVelocity` is 0.1, so the prim slowly rises and the eye line ends above point-click). Do not call `set_controller_height`. Skip `snap_player_to_ground` while `_physx_initialized`. From bird-eye: dev-only switch to FP at stored `FpStateStore` pose or `PlayerSpawnPoint_01` (no view-transition overlay). `deactivate_cct()` restores the camera local eye height and does **not** stop the timeline. Jump sets `control_state.jump_speed` to walk speed × `CCT_JUMP_SPEED_SCALE` (`sqrt(1/2)` in `jump_controller.py`) so the apex is half the Kit sample. `ControlAction.UP` only starts the hop.
-- Dev WASD FPS look: the stream runs with `cursor: 'free'` (`AppStreamCore.tsx`), so the WebRTC client never locks the pointer and the `.kit` `enablePointerLock` / `relativeMouse` settings do nothing in the browser (carb mouse does not drive WASD look). `useWasdStreamInput` locks `#remote-video` itself with `unadjustedMovement: true` (falls back to a plain lock); without raw movement Chrome on Windows sends 1000-2000 px `movementX/Y` spikes on fast moves. The lock is requested on the mode click and again on pointer down; Esc or leaving WASD releases it. The page sends `wasdLookDelta` `{dx, dy}`; Kit `WasdLookWiring` forwards it to the look controller (`WASD_DEG_PER_PX`). Over Windows App / Remote Desktop into the vGPU VM the cursor can still leave the browser (lock drops without any page `exitPointerLock`); test from a local browser before debugging code. While WASD is on, `#remote-video` does **not** run grab-the-world gestures. Signs are FPS in `fp_look.py` (mouse right / up looks right / up); point-and-click keeps grab-the-world signs. All look writes go through `write_camera_look`: camera local `rotateXYZ = (pitch, yaw, 0)` (pitch about X, then yaw about the parent's Y), with the authored `rotateYXZ` held at zero. That is FPS order only while `PlayerCharacter` is upright; bird-eye yaw and teleports can leave the body tilted. On the first WASD look frame (and after any `set_view_angles`), `level_body_keep_view` zeroes the body rotation and moves the current view into camera yaw/pitch. Pitch is clamped to ±`WASD_PITCH_LIMIT_DEG` (70°; near ±90° sideways mouse spins the view around its center). Do not write look on `rotateYXZ` (yaw-then-pitch rolls the horizon when turning). Joystick mode does not use pointer lock.
+- Dev WASD look uses the same stream hold-and-drag look as point-and-click (`world-grab.mdc`); there is no page pointer lock. Product requirement, and a browser pointer lock cannot hold the cursor over Windows App / Remote Desktop into the vGPU VM (it escapes the browser). Camera local `rotateXYZ = (pitch, yaw, 0)` is written by `PlayerInputController`. Joystick look uses `lookInput`.
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
 - Idle FP point-and-click continuous hold-swipe: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
@@ -30,7 +30,7 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - Casual FP point-click: must hit walkable NavMesh in 3D (`PATHFIND_CLICK_ON_MESH_M` = 0.50 m); wall/counter collider → no walk (`ignored_click:off_navmesh`). Path length cap `PLAYER_CLICK_MAX_PATH_M` = **25 m** — `navmesh-path-refinement.mdc`. Rich-media medium-range walks use approach floor snap — `interactions-approach.mdc`.
 
 ## Key files
-- `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_M_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `wasd_fp_pose.py`, `fp_look.py`, `wasd_look_wiring.py`, `web_input_wiring.py`
+- `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_M_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `wasd_fp_pose.py`, `cct_entry.py`, `jump_controller.py`, `web_input_wiring.py`
 - Web switch: `controlMode.ts`, `wasd/wasdStreamInput.ts` (`useWasdStreamInput`)
 - `younite.usd_viewer_player_core_extension`
 - `younite.navmesh_route_extension` → `route_engine/player_route.py`, `route_engine/constants.py` (click caps + on-mesh guard)
@@ -253,9 +253,8 @@ Per-frame, reads `h._camera_view_type`:
 |------|---------|
 | `physx_bootstrap.py` | CCT lifecycle: setup, activate, deactivate, teleport |
 | `wasd_fp_pose.py` | Feet vs CCT center and camera eye offset for the WASD switch |
+| `cct_entry.py` | WASD entry preconditions: simulation running, first-person view, bird-eye → stored FP pose / spawn |
 | `keyboard_mouse_input.py` | Desktop WASD+Space via `carb.input` |
-| `wasd_look_wiring.py` | Subscribes to `wasdLookDelta` |
-| `fp_look.py` | Point-click vs WASD mouse-look signs |
 | `web_input_wiring.py` | Subscribes to `joystickInput`, `lookInput` messages from mobile |
 | `web_joystick_input.py` | Stores current forward/right/yaw/pitch values |
 | `player_input_controller.py` | Aggregates desktop + mobile input into unified movement_state |
@@ -271,7 +270,7 @@ Per-frame, reads `h._camera_view_type`:
 | `speed_tuner.py` | Runtime CCT speed changes via `control_state.speed` |
 | `extension.py` (player_core) | `_on_movement_mode_changed`, `jump()`, creates all input controllers |
 | `setup.py` (setup_extension) | Hides non-Viewport windows after startup |
-| `wasd/wasdStreamInput.ts` | Video focus, pointer lock, `wasdLookDelta` |
+| `wasd/wasdStreamInput.ts` | Keeps `#remote-video` focused for WASD / fly keys |
 | `controlMode.ts` | `navigationStateSet` payload for the three control modes |
 | `younite.usd_viewer_streaming_dev.kit` | PhysX CCT deps, UI suppression settings, WebRTC input forwarding settings |
 

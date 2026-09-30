@@ -350,7 +350,7 @@ const StreamOnlyWindowInner: React.FC<{ appProps: AppProps }> = ({ appProps }) =
         return () => window.removeEventListener('message', onWindowMessage);
     }, []);
 
-    // Video focus for WASD / fly. WASD also locks the pointer and sends look deltas.
+    // Video focus for WASD / fly mode (Kit carb.input only sees keys while #remote-video is focused)
     useWasdStreamInput(stream.streamReady, ctrl.controlMode === 'wasd', nav.playerFlyMode);
 
     // Kit → React event handler bridge

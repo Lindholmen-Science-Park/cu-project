@@ -49,8 +49,6 @@ export interface AppStreamCoreProps {
     onIncidentClickConsumed?: () => void;
     onCameraClickConsumed?: () => void;
     pointClickEnabled?: boolean;
-    /** Dev WASD: page pointer lock drives FPS look. Do not attach grab-the-world gestures. */
-    wasdLookEnabled?: boolean;
     /** Dev: stream picks use ``osmRouteOverlayMarker`` so OSM route overlay hits resolve like navigation targets. */
     osmRouteOverlayActive?: boolean;
     osmNavigateActive?: boolean;

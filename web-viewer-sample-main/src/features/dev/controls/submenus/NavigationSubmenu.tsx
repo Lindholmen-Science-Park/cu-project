@@ -221,11 +221,6 @@ const NavigationSubmenu: React.FC<Props> = ({ closeMenu }) => {
                 <button className={`control-mode-btn ${controlMode === 'wasd' ? 'active' : ''}`} onClick={() => { onControlModeChange('wasd'); closeMenu(); }}>⌨️ WASD</button>
                 <button className={`control-mode-btn ${controlMode === 'joystick' ? 'active' : ''}`} onClick={() => { onControlModeChange('joystick'); closeMenu(); }}>🕹️ Joystick</button>
             </div>
-            {controlMode === 'wasd' && (
-                <p className="controls-menu-hint">
-                    Mouse look uses normal FPS controls (Esc releases the pointer). WASD to walk, Space to jump.
-                </p>
-            )}
 
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Movement Speed</h4>
             <div className="speed-control">

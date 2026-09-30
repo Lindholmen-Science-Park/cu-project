@@ -1,7 +1,6 @@
 import omni.ext
 
 from .inputs import PlayerInputController
-from .inputs.wasd_look_wiring import WasdLookWiring
 from .inputs.mobile import WebInputWiring, WebJoystickInput
 from .inputs.point_click import (
     NavigationOrchestratorService,
@@ -108,7 +107,6 @@ class PlayerCoreExtension(omni.ext.IExt):
                 get_camera_path=lambda: getattr(self, "_camera_path", None)
                 or f"{getattr(self, '_player_character_path', '/World/PlayerCharacter')}/first_person_camera",
                 get_view_type=lambda: getattr(self, "_camera_view_type", "firstPerson"),
-                get_movement_mode=self.current_movement_mode,
                 mobile_joystick=self._web_joystick,
                 touch_look=self._touch_look_handler,
             )
@@ -447,14 +445,6 @@ class PlayerCoreExtension(omni.ext.IExt):
 
         self._web_input = WebInputWiring(joystick=getattr(self, "_web_joystick", WebJoystickInput()))
         self._web_input.start()
-
-        def _on_wasd_look_delta(dx: float, dy: float) -> None:
-            mc = getattr(self, "_movement_controller", None)
-            if mc and hasattr(mc, "add_wasd_look_delta"):
-                mc.add_wasd_look_delta(dx, dy)
-
-        self._wasd_look = WasdLookWiring(_on_wasd_look_delta)
-        self._wasd_look.start()
 
         if getattr(self, "_touch_look_handler", None):
             self._touch_look_handler.start()
@@ -964,13 +954,6 @@ class PlayerCoreExtension(omni.ext.IExt):
         except Exception:
             pass
         self._web_input = None
-
-        try:
-            if getattr(self, "_wasd_look", None):
-                self._wasd_look.stop()
-        except Exception:
-            pass
-        self._wasd_look = None
 
         try:
             if getattr(self, "_touch_look_handler", None):
