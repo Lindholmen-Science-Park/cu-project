@@ -64,6 +64,7 @@ const ExternalWayfindWidget: React.FC = () => {
         handleExternalWayfindClose,
         handleExternalWayfindClear,
         handleExternalWayfindFetch,
+        handleExternalWayfindShowNodes,
     } = nav;
 
     const [pos, setPos] = useState({ x: -1, y: 140 });
@@ -127,8 +128,8 @@ const ExternalWayfindWidget: React.FC = () => {
             </div>
 
             <p className="external-wayfind-hint">
-                SWEREF 99 12 00 (EPSG:5845). Fetches external route and draws orange debug
-                spheres only — no NavMesh navigation.
+                Gate nodes use the same CBO frame as this stage (X east, Y height, −Z north).
+                Show the graph, or fetch a route. Debug draw only — no NavMesh navigation.
             </p>
 
             <label className="external-wayfind-checkbox">
@@ -192,6 +193,15 @@ const ExternalWayfindWidget: React.FC = () => {
             <button
                 type="button"
                 className="external-wayfind-primary"
+                onClick={handleExternalWayfindShowNodes}
+                disabled={loading}
+            >
+                {loading ? 'Loading…' : 'Show Gate nodes'}
+            </button>
+
+            <button
+                type="button"
+                className="external-wayfind-primary"
                 onClick={handleExternalWayfindFetch}
                 disabled={loading}
             >
@@ -204,7 +214,18 @@ const ExternalWayfindWidget: React.FC = () => {
                 </div>
             )}
 
-            {result && (
+            {result && result.kind === 'graph' && (
+                <div className="external-wayfind-result">
+                    <div className="external-wayfind-result-distance">
+                        {(result.nodeCount ?? result.drawnCount ?? 0).toLocaleString()} nodes
+                    </div>
+                    <div>
+                        {(result.edgeCount ?? 0).toLocaleString()} edges drawn in the stage
+                    </div>
+                </div>
+            )}
+
+            {result && result.kind !== 'graph' && (
                 <div className="external-wayfind-result">
                     <div className="external-wayfind-result-distance">
                         {formatDistance(result.distanceMeters)}

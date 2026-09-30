@@ -17,6 +17,7 @@ def try_plan_unified_vias(
     target_seat_id: Optional[str] = None,
     ring_destination: bool = False,
     log_plan: bool = False,
+    use_gate: Optional[bool] = None,
 ) -> Optional[List[Point]]:
     """Return graph A* vias when navigation graph routing is enabled.
 
@@ -32,6 +33,7 @@ def try_plan_unified_vias(
         target_seat_id=target_seat_id,
         ring_only=ring_destination,
         log_plan=log_plan,
+        use_gate=use_gate,
     )
     if route is None:
         return None

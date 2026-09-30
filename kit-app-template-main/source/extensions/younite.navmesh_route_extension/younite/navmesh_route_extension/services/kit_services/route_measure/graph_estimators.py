@@ -57,6 +57,7 @@ def estimate_navigation_graph_route(
             corridor_section=sec or None,
             target_seat_id=target_seat_id,
             ring_destination=bool(sec and not target_seat_id),
+            use_gate=False,
         )
         if not vias:
             return None
