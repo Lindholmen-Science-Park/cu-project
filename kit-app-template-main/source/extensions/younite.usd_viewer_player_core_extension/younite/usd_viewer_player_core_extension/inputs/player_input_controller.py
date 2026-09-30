@@ -3,6 +3,13 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from .desktop import KeyboardMouseInput
+from .fp_look import (
+    WASD_DEG_PER_PX,
+    apply_mouse_look,
+    clamp_wasd_pitch,
+    level_body_keep_view,
+    write_camera_look,
+)
 from .mobile import WebJoystickInput
 from .point_click import TouchLookHandler
 
@@ -27,12 +34,14 @@ class PlayerInputController:
         jump_callback: Optional[Callable[[], bool]] = None,
         get_camera_path: Optional[Callable[[], Optional[str]]] = None,
         get_view_type: Optional[Callable[[], str]] = None,
+        get_movement_mode: Optional[Callable[[], str]] = None,
         mobile_joystick: Optional[WebJoystickInput] = None,
         touch_look: Optional[TouchLookHandler] = None,
     ):
         self._movement_callback = movement_callback
         self._get_camera_path = get_camera_path
         self._get_view_type = get_view_type
+        self._get_movement_mode = get_movement_mode
 
         self._desktop = KeyboardMouseInput(on_jump=jump_callback)
         self._mobile = mobile_joystick or WebJoystickInput()
@@ -40,6 +49,9 @@ class PlayerInputController:
         self._world_grab = None
 
         self._input_enabled = True
+        self._wasd_look_dx = 0.0
+        self._wasd_look_dy = 0.0
+        self._wasd_look_ready = False
 
         # View angles (degrees). Shared across all modes.
         self._yaw = 0.0
@@ -53,6 +65,20 @@ class PlayerInputController:
     @property
     def mobile_joystick(self) -> WebJoystickInput:
         return self._mobile
+
+    def add_wasd_look_delta(self, dx: float, dy: float) -> None:
+        """Pixel deltas from the browser while WASD pointer lock is held."""
+        try:
+            self._wasd_look_dx += float(dx)
+            self._wasd_look_dy += float(dy)
+        except Exception:
+            pass
+
+    def _consume_wasd_look(self) -> Tuple[float, float]:
+        dx, dy = self._wasd_look_dx, self._wasd_look_dy
+        self._wasd_look_dx = 0.0
+        self._wasd_look_dy = 0.0
+        return dx, dy
 
     def set_input_enabled(self, enabled: bool) -> None:
         self._input_enabled = bool(enabled)
@@ -148,6 +174,8 @@ class PlayerInputController:
         # switches back to first-person.
         if self._is_bird_eye():
             self._desktop.consume_mouse_delta()
+            self._consume_wasd_look()
+            self._wasd_look_ready = False
             return
 
         if world_grab_active:
@@ -156,6 +184,17 @@ class PlayerInputController:
 
         try:
             dx, dy = self._desktop.consume_mouse_delta()
+            wdx, wdy = self._consume_wasd_look()
+
+            fps_look = self._is_wasd_mode()
+            if fps_look:
+                # Browser pointer-lock pixels are the only WASD look input.
+                dx = float(wdx) * WASD_DEG_PER_PX
+                dy = float(wdy) * WASD_DEG_PER_PX
+                if not self._wasd_look_ready:
+                    self._enter_wasd_look()
+            else:
+                self._wasd_look_ready = False
 
             # Keyboard rotation (Q/E) affects yaw.
             if movement_state.get("Q", False):
@@ -163,10 +202,11 @@ class PlayerInputController:
             if movement_state.get("E", False):
                 self._yaw += -float(self._qe_yaw_step)
 
-            # Mouse delta
-            self._yaw += float(dx)
-            self._pitch += -float(dy)
-            self._pitch = max(self._pitch_min, min(self._pitch_max, float(self._pitch)))
+            self._yaw, self._pitch = apply_mouse_look(self._yaw, self._pitch, dx, dy, fps=fps_look)
+            if fps_look:
+                self._pitch = clamp_wasd_pitch(self._pitch)
+            else:
+                self._pitch = max(self._pitch_min, min(self._pitch_max, float(self._pitch)))
 
             # Mobile look joystick deltas
             lj_yaw, lj_pitch, mobile_look_active = self._mobile.get_look()
@@ -206,41 +246,54 @@ class PlayerInputController:
             ):
                 return
 
-            cam_path = None
-            try:
-                if callable(self._get_camera_path):
-                    cam_path = self._get_camera_path()
-            except Exception:
-                cam_path = None
-            if not cam_path:
-                return
-
-            import omni.usd
-            from pxr import UsdGeom, Gf
-
-            stage = omni.usd.get_context().get_stage()
-            if not stage:
-                return
-            cam_prim = stage.GetPrimAtPath(str(cam_path))
-            if not (cam_prim and cam_prim.IsValid()):
-                return
-
-            xform = UsdGeom.Xformable(cam_prim)
-            rot_op = xform.GetRotateXYZOp()
-            if not rot_op:
-                rot_op = xform.AddRotateXYZOp()
-            rot_op.Set(Gf.Vec3d(float(self._pitch), float(self._yaw), 0.0))
+            cam_prim = self._camera_prim()
+            if cam_prim is not None:
+                write_camera_look(cam_prim, self._pitch, self._yaw)
         except Exception:
             pass
+
+    def _is_wasd_mode(self) -> bool:
+        try:
+            return callable(self._get_movement_mode) and str(self._get_movement_mode()) == "wasd"
+        except Exception:
+            return False
+
+    def _camera_prim(self):
+        try:
+            cam_path = self._get_camera_path() if callable(self._get_camera_path) else None
+            if not cam_path:
+                return None
+            import omni.usd
+
+            stage = omni.usd.get_context().get_stage()
+            cam_prim = stage.GetPrimAtPath(str(cam_path)) if stage else None
+            return cam_prim if cam_prim and cam_prim.IsValid() else None
+        except Exception:
+            return None
+
+    def _enter_wasd_look(self) -> None:
+        """Level the body once so rotateXYZ(pitch, yaw) is FPS, keeping the current view."""
+        cam_prim = self._camera_prim()
+        if cam_prim is None:
+            return
+        try:
+            self._yaw, self._pitch = level_body_keep_view(cam_prim)
+            write_camera_look(cam_prim, self._pitch, self._yaw)
+            self._wasd_look_ready = True
+        except Exception as e:
+            print(f"[player_core] WASD look setup failed: {e}")
 
     def reset_rotation_state(self) -> None:
         self._yaw = 0.0
         self._pitch = 0.0
+        self._wasd_look_ready = False
 
     def get_view_angles(self) -> Tuple[float, float]:
         return float(self._yaw), float(self._pitch)
 
     def set_view_angles(self, yaw_deg: float, pitch_deg: Optional[float] = None) -> None:
+        # Teleports and restores rewrite the body too; re-level before the next WASD look.
+        self._wasd_look_ready = False
         try:
             self._yaw = float(yaw_deg)
         except Exception:

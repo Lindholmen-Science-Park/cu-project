@@ -20,6 +20,8 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 
 ## Invariants
 - WASD/joystick use PhysX CCT; point-and-click does not. CCT is kit-loaded at startup, not dynamic. Dev Tools **Fly mode** is a separate noclip USD translate (`player-fly-mode.mdc`) — not this WASD path.
+- Dev Navigation → WASD: `activate_cct()` ensures timeline + `simulationEnabled`, publishes `physicsState: enabled`, turns off fly mode if it was on, clamps `physxCharacterController:stepOffset` below the stub capsule (~0.22 m; authored 0.40 m climbs while walking), activates CCT + `enable_first_person`. Pose math lives in `wasd_fp_pose.py`: `set_position` is the collision **center** (`carb.Double3`), placed **capsule-bottom-to-center** above the point-click feet, and `first_person_camera` local Y is **authored eye − that offset** (`hold_wasd_eye_height` each WASD frame). Do not park the center on the floor (scene `maxDepenetrationVelocity` is 0.1, so the prim slowly rises and the eye line ends above point-click). Do not call `set_controller_height`. Skip `snap_player_to_ground` while `_physx_initialized`. From bird-eye: dev-only switch to FP at stored `FpStateStore` pose or `PlayerSpawnPoint_01` (no view-transition overlay). `deactivate_cct()` restores the camera local eye height and does **not** stop the timeline. Jump sets `control_state.jump_speed` to walk speed × `CCT_JUMP_SPEED_SCALE` (`sqrt(1/2)` in `jump_controller.py`) so the apex is half the Kit sample. `ControlAction.UP` only starts the hop.
+- Dev WASD FPS look: the stream runs with `cursor: 'free'` (`AppStreamCore.tsx`), so the WebRTC client never locks the pointer and the `.kit` `enablePointerLock` / `relativeMouse` settings do nothing in the browser (carb mouse does not drive WASD look). `useWasdStreamInput` locks `#remote-video` itself with `unadjustedMovement: true` (falls back to a plain lock); without raw movement Chrome on Windows sends 1000-2000 px `movementX/Y` spikes on fast moves. The lock is requested on the mode click and again on pointer down; Esc or leaving WASD releases it. The page sends `wasdLookDelta` `{dx, dy}`; Kit `WasdLookWiring` forwards it to the look controller (`WASD_DEG_PER_PX`). Over Windows App / Remote Desktop into the vGPU VM the cursor can still leave the browser (lock drops without any page `exitPointerLock`); test from a local browser before debugging code. While WASD is on, `#remote-video` does **not** run grab-the-world gestures. Signs are FPS in `fp_look.py` (mouse right / up looks right / up); point-and-click keeps grab-the-world signs. All look writes go through `write_camera_look`: camera local `rotateXYZ = (pitch, yaw, 0)` (pitch about X, then yaw about the parent's Y), with the authored `rotateYXZ` held at zero. That is FPS order only while `PlayerCharacter` is upright; bird-eye yaw and teleports can leave the body tilted. On the first WASD look frame (and after any `set_view_angles`), `level_body_keep_view` zeroes the body rotation and moves the current view into camera yaw/pitch. Pitch is clamped to ±`WASD_PITCH_LIMIT_DEG` (70°; near ±90° sideways mouse spins the view around its center). Do not write look on `rotateYXZ` (yaw-then-pitch rolls the horizon when turning). Joystick mode does not use pointer lock.
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
 - Idle FP point-and-click continuous hold-swipe: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
@@ -28,7 +30,8 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - Casual FP point-click: must hit walkable NavMesh in 3D (`PATHFIND_CLICK_ON_MESH_M` = 0.50 m); wall/counter collider → no walk (`ignored_click:off_navmesh`). Path length cap `PLAYER_CLICK_MAX_PATH_M` = **25 m** — `navmesh-path-refinement.mdc`. Rich-media medium-range walks use approach floor snap — `interactions-approach.mdc`.
 
 ## Key files
-- `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_M_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `web_input_wiring.py`
+- `cct_driver.py`, `update_loop.py`, `auto_mover.py` (`BASE_WALK_SPEED_M_PER_S`), `speed_tuner.py` (`BASE_CCT_SPEED`), `keyboard_mouse_input.py`, `wasd_fp_pose.py`, `fp_look.py`, `wasd_look_wiring.py`, `web_input_wiring.py`
+- Web switch: `controlMode.ts`, `wasd/wasdStreamInput.ts` (`useWasdStreamInput`)
 - `younite.usd_viewer_player_core_extension`
 - `younite.navmesh_route_extension` → `route_engine/player_route.py`, `route_engine/constants.py` (click caps + on-mesh guard)
 
@@ -77,11 +80,11 @@ Mobile joystick ── joystickInput msg ──────► WebInputWiring
 
 The `@nvidia/omniverse-webrtc-streaming-library` SDK only forwards keyboard events to Kit's `carb.input` when the `<video id="remote-video">` element **has browser focus**. Clicking any UI control (hamburger menu, mode switcher, etc.) moves focus away from the video, silently breaking WASD input.
 
-**Solution**: `StreamOnlyWindow.tsx` has a `useEffect` that, when `controlMode === 'wasd'` **or** `playerFlyMode` (dev Tools fly — `player-fly-mode.mdc`):
+**Solution**: `useWasdStreamInput` (`wasd/wasdStreamInput.ts`), mounted from `StreamOnlyWindow.tsx`, when `controlMode === 'wasd'` **or** `playerFlyMode` (dev Tools fly — `player-fly-mode.mdc`):
 1. Sets `tabIndex=0` on the video element (makes it focusable)
 2. Calls `video.focus()` to grab focus immediately
 3. Listens for `blur` events and refocuses the video via `requestAnimationFrame`
-4. Skips refocusing only if the new focus target is a text-entry input (`<input type="text|search|email|password">` or `<textarea>`). Non-text inputs like range sliders, buttons, and checkboxes do NOT suppress refocusing.
+4. Skips that refocus only when `blur` has a `relatedTarget` (Tab / Shift+Tab moved focus on purpose). A blur with no new target refocuses the video, including after a range slider or button click.
 
 When the user switches away from WASD mode, the cleanup function removes the blur listener and focus management stops — clicks work normally for point-and-click.
 
@@ -131,7 +134,7 @@ Called when user switches to WASD or joystick mode (`_on_movement_mode_changed` 
 1. Sets `h._camera_view_type = "firstPerson"` and the carb setting
 2. Makes player capsule visible
 3. `_try_setup_cct()` — activates CCT on the player prim, enables gravity, wires CharacterController. No dynamic extension loading needed — `omni.physxcct` is already available.
-4. `_teleport_to_first_person_spawn()` — moves player prim AND CCT physics capsule to `PlayerSpawnPoint_01` (ground level). Teleport MUST happen AFTER CCT setup because the CCT overrides USD transforms with its cached physics position.
+4. `_sync_cct_to_player_usd_translate()` — moves the CCT capsule to the player's current USD world translate (after bird-eye may have restored FP pose via `FpStateStore` or `_teleport_to_first_person_spawn()`). Sync MUST happen AFTER CCT setup because the CCT overrides USD transforms with its cached physics position.
 
 ### Phase 3: Deactivation (`deactivate_cct()`)
 
@@ -234,7 +237,7 @@ If you pass a hardcoded value, the CCT ignores the slider until the user moves i
 
 ### Video focus and the speed slider
 
-The speed slider is an `<input type="range">`. Interacting with it steals focus from the `<video>` element. The blur handler in `StreamOnlyWindow.tsx` must NOT skip refocusing for non-text inputs (range, checkbox, button), only for text-entry inputs (`text`, `search`, `email`, `password`) and `<textarea>`. If the blur handler blocks refocusing for all `<input>` types, dragging the slider permanently kills WASD.
+The speed slider is an `<input type="range">`. Interacting with it steals focus from the `<video>` element. `useWasdStreamInput` refocuses on `blur` unless `relatedTarget` is set. A mouse drag on the slider has no `relatedTarget`, so focus returns to the video. Do not treat every `<input>` blur as intentional focus.
 
 ## Movement routing (`ManualMovementRouter.drive()`)
 
@@ -249,7 +252,10 @@ Per-frame, reads `h._camera_view_type`:
 | File | Purpose |
 |------|---------|
 | `physx_bootstrap.py` | CCT lifecycle: setup, activate, deactivate, teleport |
+| `wasd_fp_pose.py` | Feet vs CCT center and camera eye offset for the WASD switch |
 | `keyboard_mouse_input.py` | Desktop WASD+Space via `carb.input` |
+| `wasd_look_wiring.py` | Subscribes to `wasdLookDelta` |
+| `fp_look.py` | Point-click vs WASD mouse-look signs |
 | `web_input_wiring.py` | Subscribes to `joystickInput`, `lookInput` messages from mobile |
 | `web_joystick_input.py` | Stores current forward/right/yaw/pitch values |
 | `player_input_controller.py` | Aggregates desktop + mobile input into unified movement_state |
@@ -265,17 +271,18 @@ Per-frame, reads `h._camera_view_type`:
 | `speed_tuner.py` | Runtime CCT speed changes via `control_state.speed` |
 | `extension.py` (player_core) | `_on_movement_mode_changed`, `jump()`, creates all input controllers |
 | `setup.py` (setup_extension) | Hides non-Viewport windows after startup |
-| `StreamOnlyWindow.tsx` | Video focus management for WASD mode |
+| `wasd/wasdStreamInput.ts` | Video focus, pointer lock, `wasdLookDelta` |
+| `controlMode.ts` | `navigationStateSet` payload for the three control modes |
 | `younite.usd_viewer_streaming_dev.kit` | PhysX CCT deps, UI suppression settings, WebRTC input forwarding settings |
 
 ## Troubleshooting WASD not working
 
-1. **Video element doesn't have focus** — Check browser DevTools: `document.activeElement` should be the `<video>` element. If not, the focus management `useEffect` in `StreamOnlyWindow.tsx` may not be running (wrong `controlMode`?).
+1. **Video element doesn't have focus** — Check browser DevTools: `document.activeElement` should be the `<video>` element. If not, `useWasdStreamInput` may not be running (wrong `controlMode`?).
 2. **`.kit` missing input settings** — Verify `transferKeyboardEvents = true` and `captureKeyboard = true` under `[settings.exts."omni.kit.livestream.webrtc"]`.
 3. **`ManualMovementRouter.drive()` throwing silently** — Any exception inside `drive()` is swallowed by `_drive_manual_movement`'s `try/except: pass`. Add temporary logging OUTSIDE the drive call to verify it's being reached.
 4. **CCT not activated** — Check Kit logs for `PhysX CCT activated for WASD mode`. If missing, `activate_cct()` failed.
 5. **Wrong view type** — `_camera_view_type` must be `"firstPerson"` for CCT routing. If it reads `"birdEye"`, the BirdEyeUsdTranslateMover handles input instead.
-6. **WASD dies after UI interaction (slider, button)** — A non-text `<input>` stole focus from the video. Check the blur handler in `StreamOnlyWindow.tsx` — it must only skip refocusing for text-entry inputs, not range sliders or buttons.
+6. **WASD dies after UI interaction (slider, button)** — Focus left the video and stayed there. `useWasdStreamInput` refocuses on `blur` only when `relatedTarget` is empty. A slider click should come back; Tab to another control should not.
 7. **Speed resets when switching to WASD/joystick** — `setup_controls()` in `_setup_character_controller_inputs` must pass `BASE_CCT_SPEED * _movement_speed_multiplier`, not a hardcoded value.
 8. **Auto-move / bird-eye speed varies with FPS** — `update_loop.py` or a standalone `GLOBAL_EVENT_UPDATE` handler is reading `event.dt` instead of `event.payload["dt"]`. Symptom: faster at high FPS, slower at low FPS. Fix: use the pattern in `events-api.mdc` § Delta time.
 

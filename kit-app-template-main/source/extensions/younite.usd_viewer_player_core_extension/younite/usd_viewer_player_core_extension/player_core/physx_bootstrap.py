@@ -6,6 +6,14 @@ from typing import Any
 
 import omni.kit.app as kit_app
 
+from .wasd_fp_pose import (
+    bind_eye_to_point_click,
+    clamp_step_offset,
+    hold_eye_height,
+    restore_authored_eye,
+    set_cct_center,
+)
+
 
 class PhysxBootstrap:
     """
@@ -207,14 +215,21 @@ class PhysxBootstrap:
         player_path = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
         print(f"[player_core] Activating PhysX CCT for WASD mode at {player_path}...")
 
-        h._camera_view_type = "firstPerson"
-        try:
-            import carb.settings as _carb_settings
-            _carb_settings.get_settings().set("/younite/camera/viewType", "firstPerson")
-        except Exception:
-            pass
+        self._ensure_physics_simulation_running()
 
-        # Make capsule visible again for CCT (enable_first_person handles the camera)
+        view_type = self._get_view_type()
+        from_bird_eye = str(view_type) == "birdEye"
+        if from_bird_eye:
+            self._prepare_bird_eye_for_cct(player_path)
+        else:
+            h._camera_view_type = "firstPerson"
+            try:
+                import carb.settings as _carb_settings
+                _carb_settings.get_settings().set("/younite/camera/viewType", "firstPerson")
+            except Exception:
+                pass
+
+        # Make capsule visible again for CCT (viewport stays on first_person_camera)
         try:
             import omni.usd as _omni_usd
             from pxr import UsdGeom
@@ -226,19 +241,138 @@ class PhysxBootstrap:
         except Exception:
             pass
 
+        clamp_step_offset(player_path)
+
         if not self._try_setup_cct(player_path):
             print("⚠️ CCT activation failed")
             return False
 
-        # Teleport AFTER CCT is active so the CCT physics capsule moves too.
-        # USD-only transforms are overridden by the CCT's cached position.
-        self._teleport_to_first_person_spawn(player_path)
+        bind_eye_to_point_click(h, player_path, getattr(h, "_nv_cct_interface", None))
 
         h._physx_initialized = True
         h._nvidia_controls_active = True
 
         print("[player_core] PhysX CCT activated for WASD mode")
         return True
+
+    def _ensure_physics_simulation_running(self) -> None:
+        """Timeline + simulation loop (same contract as physicsControlRequest start)."""
+        try:
+            import omni.timeline
+
+            tl = omni.timeline.get_timeline_interface()
+            if tl and not tl.is_playing():
+                tl.play()
+        except Exception:
+            pass
+        try:
+            import carb.settings as _carb_settings
+
+            _carb_settings.get_settings().set("/app/runLoops/mainLoop/simulationEnabled", True)
+        except Exception:
+            pass
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
+                get_world_state_sync_service,
+            )
+
+            wss = get_world_state_sync_service()
+            if wss:
+                wss.set("physicsState", "enabled")
+        except Exception:
+            pass
+
+    def _get_view_type(self) -> str:
+        h = self._h
+        view_type = getattr(h, "_camera_view_type", None) or "firstPerson"
+        try:
+            import carb.settings as _carb_settings
+
+            carb_vt = _carb_settings.get_settings().get("/younite/camera/viewType")
+            if carb_vt:
+                view_type = str(carb_vt)
+        except Exception:
+            pass
+        return str(view_type)
+
+    def _apply_first_person_view_type(self) -> None:
+        h = self._h
+        h._camera_view_type = "firstPerson"
+        try:
+            import carb.settings as _carb_settings
+
+            _carb_settings.get_settings().set("/younite/camera/viewType", "firstPerson")
+        except Exception:
+            pass
+        try:
+            import carb.eventdispatcher as _ed
+
+            _ed.get_eventdispatcher().dispatch_event(
+                "younite.camera.viewTypeChanged",
+                {"viewType": "firstPerson"},
+            )
+        except Exception:
+            pass
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_conventions import (
+                PLAYER_FIRST_PERSON_CAMERA_NAME,
+                player_camera_path,
+            )
+
+            player_path = getattr(h, "_player_character_path", None) or "/World/PlayerCharacter"
+            cam_path = player_camera_path(
+                player_path=str(player_path),
+                camera_name=PLAYER_FIRST_PERSON_CAMERA_NAME,
+            )
+            import omni.kit.viewport.utility as vp_utils
+            import omni.usd as _omni_usd
+
+            stage = _omni_usd.get_context().get_stage()
+            if stage:
+                cam_prim = stage.GetPrimAtPath(cam_path)
+                if cam_prim and cam_prim.IsValid():
+                    vp = vp_utils.get_active_viewport()
+                    if vp:
+                        vp.set_active_camera(cam_path)
+        except Exception:
+            pass
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.world_state_sync_service import (
+                get_world_state_sync_service,
+            )
+
+            wss = get_world_state_sync_service()
+            if wss:
+                wss.set("cameraViewType", "firstPerson")
+        except Exception:
+            pass
+
+    def _prepare_bird_eye_for_cct(self, player_path: str) -> None:
+        """Dev WASD from bird-eye: enter FP at stored pose or default spawn (no view-transition overlay)."""
+        self._apply_first_person_view_type()
+        try:
+            from younite.usd_viewer_stage_core_extension.services.core_services.feature_commands_service.fp_state import (
+                FpStateStore,
+            )
+            from younite.usd_viewer_stage_core_extension.teleport_registry import get_teleport_service
+
+            stored = FpStateStore(None).read()
+            tp = get_teleport_service()
+            if stored and stored.get("pos") and tp:
+                x, y, z = stored["pos"]
+                tp.teleport_to_coordinates(float(x), float(y), float(z))
+                FpStateStore(None).restore_rotation(stored)
+                print(
+                    f"[player_core] WASD CCT: restored FP pose ({float(x):.1f}, {float(y):.1f}, {float(z):.1f})"
+                )
+                return
+        except Exception as e:
+            print(f"[player_core] WASD CCT: stored FP restore failed, using spawn: {e}")
+        self._teleport_to_first_person_spawn(player_path)
+
+    def hold_wasd_eye_height(self, player_path: str) -> None:
+        """Keep the eye at the point-click height while the CCT origin sits at the capsule center."""
+        hold_eye_height(self._h, player_path)
 
     def _teleport_to_first_person_spawn(self, player_path: str):
         """Move the player prim AND the CCT physics capsule to PlayerSpawnPoint_01."""
@@ -294,19 +428,14 @@ class PhysxBootstrap:
             s_op.Set(Gf.Vec3d(1, 1, 1))
             px.SetXformOpOrder([t_op, r_op, s_op])
 
-            # Move the CCT physics capsule to match.
-            # set_position expects (str, carb.Double3), not three separate floats.
-            cct = getattr(self._h, "_nv_cct_interface", None)
-            if cct:
-                try:
-                    import carb
-                    pos = carb.Double3(target_pos[0], target_pos[1], target_pos[2])
-                    if hasattr(cct, "set_position"):
-                        cct.set_position(player_path, pos)
-                    elif hasattr(cct, "teleport"):
-                        cct.teleport(player_path, pos)
-                except Exception as e:
-                    print(f"[player_core] CCT teleport call failed: {e}")
+            center_offset = float(getattr(self._h, "_cct_center_offset_m", 0.0) or 0.0)
+            set_cct_center(
+                getattr(self._h, "_nv_cct_interface", None),
+                player_path,
+                float(target_pos[0]),
+                float(target_pos[1]) + center_offset,
+                float(target_pos[2]),
+            )
 
             cam_path = f"{player_path}/first_person_camera"
             cam_prim = stage.GetPrimAtPath(cam_path)
@@ -419,6 +548,8 @@ class PhysxBootstrap:
                         from .speed_tuner import BASE_CCT_SPEED
                         initial_speed = BASE_CCT_SPEED * float(getattr(h, "_movement_speed_multiplier", 1.0))
                         controller.setup_controls(initial_speed)
+                        from .jump_controller import apply_cct_jump_speed
+                        apply_cct_jump_speed(getattr(controller, "control_state", None))
                     except Exception:
                         pass
 
@@ -486,6 +617,8 @@ class PhysxBootstrap:
                         break
                     except Exception:
                         pass
+
+        restore_authored_eye(h, player_path)
 
         # Clear CCT state
         h._nv_cct_interface = None

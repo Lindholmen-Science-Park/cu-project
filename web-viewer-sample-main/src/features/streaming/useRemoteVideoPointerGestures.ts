@@ -31,6 +31,8 @@ export interface RemoteVideoPointerGesturesParams {
     onIncidentClickConsumed?: () => void;
     onCameraClickConsumed?: () => void;
     pointClickEnabled: boolean;
+    /** Dev WASD uses page pointer lock + `wasdLookDelta`, not grab-the-world. */
+    wasdLookEnabled?: boolean;
     osmNavigateActive: boolean;
     osmRouteOverlayActive: boolean;
     isBirdEye: boolean;
@@ -91,6 +93,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         vertexDragActive,
         immersiveMediaOverlayOpen = false,
         pointerGesturesDisabled = false,
+        wasdLookEnabled = false,
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
@@ -99,7 +102,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
     } = p;
 
     useEffect(() => {
-        if (!streamReady || isViewer || immersiveMediaOverlayOpen || pointerGesturesDisabled) return;
+        if (!streamReady || isViewer || immersiveMediaOverlayOpen || pointerGesturesDisabled || wasdLookEnabled) return;
 
         const video = document.getElementById('remote-video') as HTMLVideoElement | null;
         if (!video) return;
@@ -347,6 +350,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         onNavTourLookEnd,
         immersiveMediaOverlayOpen,
         pointerGesturesDisabled,
+        wasdLookEnabled,
         positionAdjustEnabled,
         positionAdjustHint,
     ]);
