@@ -141,6 +141,67 @@ def _plan_astar(
     return best
 
 
+GATE_NODEMAP_SETTING = "/younite/navigation/useGateNodemap"
+
+
+def gate_nodemap_enabled() -> bool:
+    """Dev toggle: Gate API nodes replace navigation_graph.json vias."""
+    try:
+        import carb
+
+        return bool(carb.settings.get_settings().get(GATE_NODEMAP_SETTING))
+    except Exception:
+        return False
+
+
+def _gate_nodemap_route(
+    player_pos: Point,
+    dest_pos: Point,
+    *,
+    corridor_section: Optional[str],
+    target_seat_id: Optional[str],
+    wheelchair: bool,
+) -> Optional[NodemapRoute]:
+    try:
+        from younite.external_wayfinding_extension.gate_nav import gate_vias_for_route
+    except Exception as exc:
+        print(f"[gate_nav] extension unavailable ({exc}); using our nodemap")
+        return None
+    try:
+        vias = gate_vias_for_route(
+            player_pos,
+            dest_pos,
+            wheelchair=wheelchair,
+        )
+    except Exception as exc:
+        print(f"[gate_nav] request failed ({exc}); using our nodemap")
+        return None
+    if not vias:
+        print("[gate_nav] no vias; using our nodemap")
+        return None
+    vias = prune_passed_via_points(player_pos, list(vias), dest_pos) or list(vias)
+    section = ""
+    try:
+        g = load_navigation_graph()
+        if g is not None:
+            section = _infer_section(
+                corridor_section=corridor_section,
+                target_seat_id=target_seat_id,
+                dest_pos=dest_pos,
+                g=g,
+            )
+    except Exception:
+        section = ""
+    print(f"[gate_nav] NavMesh stitch uses {len(vias)} Gate vias")
+    return NodemapRoute(
+        path_ids=[f"gate_{i}" for i in range(len(vias))],
+        vias=list(vias),
+        section=section,
+        start_node="gate_start",
+        goal_node="gate_goal",
+    )
+
+
 def plan_nodemap_route(
     player_pos: Point,
     dest_pos: Point,
@@ -150,6 +211,7 @@ def plan_nodemap_route(
     ring_only: bool = False,
     wheelchair: Optional[bool] = None,
     log_plan: bool = False,
+    use_gate: Optional[bool] = None,
 ) -> Optional[NodemapRoute]:
     """Attach → A* on navigation graph → via chain for NavMesh stitch.
 
@@ -165,6 +227,19 @@ def plan_nodemap_route(
         except Exception:
             wheelchair = False
     wheelchair = bool(wheelchair)
+
+    # None follows the dev toggle. Callers pass False to keep list estimates local.
+    want_gate = gate_nodemap_enabled() if use_gate is None else bool(use_gate)
+    if want_gate and gate_nodemap_enabled():
+        gated = _gate_nodemap_route(
+            player_pos,
+            dest_pos,
+            corridor_section=corridor_section,
+            target_seat_id=target_seat_id,
+            wheelchair=wheelchair,
+        )
+        if gated is not None:
+            return gated
 
     if not navigation_graph_enabled():
         return None

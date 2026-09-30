@@ -144,3 +144,24 @@ def register(ctx: NavmeshWireContext, dispatch_view_transition_ready, dispatch_v
             print(f"[navmesh_route] shortcutsPreferToggle failed: {e}")
 
     observe("shortcutsPreferToggle", _on_shortcuts_prefer_toggle)
+
+    def _on_gate_nodemap_toggle(evt):
+        try:
+            import carb
+
+            from ..services.kit_services.navigation_graph.nodemap_route import (
+                GATE_NODEMAP_SETTING,
+            )
+
+            payload = normalize_event_payload(getattr(evt, "payload", None) or {})
+            active = bool(payload.get("active", False))
+            carb.settings.get_settings().set(GATE_NODEMAP_SETTING, active)
+            print(
+                f"[gate_nav] nodemap {'ON' if active else 'OFF'} "
+                f"— {'Gate API nodes' if active else 'navigation_graph.json'} "
+                f"as NavMesh vias"
+            )
+        except Exception as e:
+            print(f"[navmesh_route] gateNodemapToggle failed: {e}")
+
+    observe("gateNodemapToggle", _on_gate_nodemap_toggle)

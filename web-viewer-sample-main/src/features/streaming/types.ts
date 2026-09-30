@@ -119,9 +119,12 @@ export interface OsmRouteInfo {
 }
 
 export interface ExternalWayfindResult {
+    kind?: 'route' | 'graph';
     distanceMeters: number;
     estimatedDurationSeconds: number;
     waypointCount: number;
+    nodeCount?: number;
+    edgeCount?: number;
     drawnCount?: number;
     error?: string;
 }

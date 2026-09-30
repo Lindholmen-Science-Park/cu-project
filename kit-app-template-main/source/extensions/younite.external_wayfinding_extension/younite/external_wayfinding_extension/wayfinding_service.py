@@ -4,15 +4,13 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from .api_client import WayfindingAPIError, fetch_coordinate_route
+from .api_client import fetch_coordinate_route
 from .crs_to_wgs84 import geo_block_to_api_point
-from .visualizer import clear_debug_visuals, draw_waypoint_markers
+from .gate_frame import gate_local_to_usd, load_gate_graph, wgs84_rh_to_usd
+from .visualizer import clear_debug_visuals, draw_node_graph, draw_waypoint_markers
 
 _LOG_TAG = "[external_wayfind]"
 
-# World Y (m) above which we treat the player as stadium-interior (Cesium RH2000 formula).
-_STADIUM_INTERIOR_Y_M = 30.0
-_CITY_TILE_BRIDGE_FALLBACK_Y_M = 0.0
 _WALKABLE_Y_MIN_M = 3.0
 _MULTIFLOOR_SNAP_MAX_DROP_M = 2.0
 _NAVMESH_FLOOR_HALF_HEIGHT_M = 2.50
@@ -23,7 +21,7 @@ def _player_walkable_y_m(x: float, y_raw: float, z: float) -> Tuple[float, str]:
     Walkable Y at the player's XZ without jumping to a basement / other-floor island.
 
     Full ``snap_geo_scene_position_to_ground`` searches a very tall Y extent and often
-    lands on the wrong NavMesh deck inside the stadium (foyer Y ~2370 → basement ~1997).
+    lands on the wrong NavMesh deck inside the stadium (foyer Y ~6.7 m → basement).
     """
     from younite.usd_viewer_stage_core_extension.services.core_services.geo_teleport_transform import (
         _navmesh_ground_y_near_height,
@@ -50,96 +48,6 @@ def _camera_view_type() -> str:
         return str(vt or "firstPerson")
     except Exception:
         return "firstPerson"
-
-
-def _read_city_tile_bridge_y_m() -> float:
-    """Composed-world Y (cm) where city-tile local RH2000=0 meets the scene bridge."""
-    try:
-        from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
-            ensure_goteverse_geo_importable,
-        )
-
-        if not ensure_goteverse_geo_importable():
-            return _CITY_TILE_BRIDGE_FALLBACK_Y_M
-        from goteverse_geo.config import load_georef_config
-
-        prim_path = (load_georef_config().get("sceneComposition") or {}).get(
-            "cityTilesPrimPath", "/World/CU_DT_8km2_Project_Scene"
-        )
-        import omni.usd
-        from pxr import Usd, UsdGeom
-
-        stage = omni.usd.get_context().get_stage()
-        if not stage:
-            return _CITY_TILE_BRIDGE_FALLBACK_Y_M
-        prim = stage.GetPrimAtPath(str(prim_path))
-        if not prim or not prim.IsValid():
-            return _CITY_TILE_BRIDGE_FALLBACK_Y_M
-        t = (
-            UsdGeom.Xformable(prim)
-            .ComputeLocalToWorldTransform(Usd.TimeCode.Default())
-            .ExtractTranslation()
-        )
-        return float(t[1])
-    except Exception:
-        return _CITY_TILE_BRIDGE_FALLBACK_Y_M
-
-
-def _rh2000_from_cbo_inverse(
-    x: float,
-    y_m: float,
-    z: float,
-    *,
-    origin_height_m: float,
-    city_tile_bridge_y_m: float,
-) -> Tuple[float, str]:
-    """
-    Prefer pipeline A inverse (composed USD → tile-local RH2000).
-
-    Stadium-interior points are not under CU_DT; accept CBO inverse only when
-    plausible, else fall back to the legacy bridge heuristic.
-    """
-    try:
-        from younite.usd_viewer_stage_core_extension.services.core_services.cbo_composed_world import (
-            composed_world_usd_to_gate_rh2000,
-        )
-
-        rh_cbo = composed_world_usd_to_gate_rh2000(x, y_m, z)
-    except Exception:
-        rh_cbo = None
-
-    if rh_cbo is not None:
-        rh = float(rh_cbo)
-        if y_m < _STADIUM_INTERIOR_Y_M and 0.0 <= rh <= 25.0:
-            return rh, "cbo_inverse(exterior)"
-        if y_m >= _STADIUM_INTERIOR_Y_M and 35.0 <= rh <= 95.0:
-            return rh, "cbo_inverse(interior)"
-
-    rh_heur = _scene_y_m_to_gate_rh2000(
-        y_m,
-        origin_height_m=origin_height_m,
-        city_tile_bridge_y_m=city_tile_bridge_y_m,
-    )
-    return rh_heur, "heuristic_bridge"
-
-
-def _scene_y_m_to_gate_rh2000(
-    y_m: float,
-    *,
-    origin_height_m: float,
-    city_tile_bridge_y_m: float,
-) -> float:
-    """
-    Map composed-world walkable Y to Gate's RH2000 ``z``.
-
-    City tiles sit on a Cesium-calibrated bridge but were lifted above glitchy globe
-    terrain; exterior RH2000 ≈ world_y − city_tile_bridge (stage metres). Stadium interior
-    uses the same Cesium offset formula as EPSG:5845 seat placement.
-    """
-    y = float(y_m)
-    if y >= _STADIUM_INTERIOR_Y_M:
-        return y + float(origin_height_m)
-    return max(0.0, y - float(city_tile_bridge_y_m))
 
 
 def _player_start_api_point() -> Dict[str, float]:
@@ -178,48 +86,48 @@ def _player_start_api_point() -> Dict[str, float]:
     lat, lon, h_ellipsoid = latlon
 
     y_walk, y_mode = _player_walkable_y_m(x, y_raw, z)
-    bridge_y = _read_city_tile_bridge_y_m()
-    origin_h = float(geo_svc.origin[2])
-    rh2000, rh_mode = _rh2000_from_cbo_inverse(
-        x,
-        y_walk,
-        z,
-        origin_height_m=origin_h,
-        city_tile_bridge_y_m=bridge_y,
-    )
+    # Stage Y is RH2000 now that the model shares Gate's false origin.
+    rh2000 = float(y_walk)
 
     print(
         f"{_LOG_TAG} player start: USD ({x:.1f}, {y_raw:.1f}, {z:.1f}) "
-        f"walk_y={y_walk:.1f} ({y_mode}) bridge_y={bridge_y:.1f} "
-        f"ellipsoid_h={h_ellipsoid:.1f} → RH2000={rh2000:.2f} m ({rh_mode}) "
+        f"walk_y={y_walk:.1f} ({y_mode}) "
+        f"ellipsoid_h={h_ellipsoid:.1f} → RH2000={rh2000:.2f} m (world_y) "
         f"WGS84 lat={lat:.8f} lon={lon:.8f}"
     )
-    return {"x": float(lon), "y": float(lat), "z": round(float(rh2000), 2)}
+    return {"x": float(lon), "y": float(lat), "z": round(rh2000, 2)}
 
 
-def _api_waypoints_to_usd(waypoints: List[Dict[str, Any]]) -> List[Tuple[float, float, float]]:
+def _waypoint_node_id(wp: Dict[str, Any]) -> Optional[int]:
+    raw = wp.get("nodeId")
+    if raw is None:
+        raw = wp.get("node_id")
+    if raw is None:
+        raw = wp.get("id")
+    if raw is None or raw == "":
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _api_waypoints_to_usd(
+    waypoints: List[Dict[str, Any]],
+    *,
+    model: str,
+) -> List[Tuple[float, float, float]]:
     """
-    Gate API waypoints: x=lon, y=lat, z=RH2000 height (m).
+    Gate API waypoints: x=lon, y=lat, z=RH2000 (m).
 
-    **Cesium XZ** + **CBO RH2000 Y** (``gate_api_point_to_usd_hybrid``). pyproj
-    full pipeline A is wrong horizontally for Gate lat/lon near the stadium.
+    Prefer the packed USDA node when the response names one. Otherwise map
+    lon/lat through the mellifica local frame and use API ``z`` as stage Y.
     """
-    from younite.usd_viewer_stage_core_extension.services.core_services.cbo_composed_world import (
-        gate_api_point_to_usd_hybrid,
-        log_cbo_vs_cesium_usd,
-    )
-    from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import (
-        get_geo_coordinate_service,
-    )
-    from younite.usd_viewer_stage_core_extension.services.core_services.geo_teleport_transform import (
-        snap_geo_scene_position_to_ground,
-    )
-
-    geo_svc = get_geo_coordinate_service()
-    if not geo_svc or not geo_svc.ready:
-        raise RuntimeError("GeoCoordinateService not ready")
-
-    _reasonable_y_min_m = 6.0
+    graph = None
+    try:
+        graph = load_gate_graph(model)
+    except Exception as exc:
+        print(f"{_LOG_TAG} node lookup unavailable ({exc}); using lon/lat")
 
     out: List[Tuple[float, float, float]] = []
     for i, wp in enumerate(waypoints):
@@ -229,51 +137,26 @@ def _api_waypoints_to_usd(waypoints: List[Dict[str, Any]]) -> List[Tuple[float, 
             lon = float(wp["x"])
             lat = float(wp["y"])
             rh2000_m = float(wp.get("z") or 0.0)
-            node_id = wp.get("nodeId") or wp.get("node_id") or ""
         except (KeyError, TypeError, ValueError):
             print(f"{_LOG_TAG} skip waypoint {i}: invalid coords")
             continue
-        try:
-            hybrid = gate_api_point_to_usd_hybrid(lon, lat, rh2000_m, geo_svc)
-            if hybrid:
-                x, y, z = hybrid
-                y_mode = "cesium_xz+cbo_y"
-                if y < _reasonable_y_min_m:
-                    _, y, _ = snap_geo_scene_position_to_ground(
-                        float(x), float(y), float(z), quiet=True
-                    )
-                    y_mode = "cesium_xz+cbo_y+snap@xz"
-                cesium_ref = geo_svc.latlon_to_usd(lat, lon, rh2000_m)
-                if cesium_ref:
-                    log_cbo_vs_cesium_usd(
-                        f"waypoint {i} {node_id!r}",
-                        lon,
-                        lat,
-                        rh2000_m,
-                        cesium_xyz=cesium_ref,
-                        hybrid_xyz=hybrid,
-                    )
-            else:
-                horizontal = geo_svc.latlon_to_usd(lat, lon, 0.0)
-                if not horizontal:
-                    raise RuntimeError("latlon_to_usd returned None")
-                x, _, z = horizontal
-                full = geo_svc.latlon_to_usd(lat, lon, rh2000_m)
-                y_ellipsoid = float(full[1]) if full else rh2000_m
-                if y_ellipsoid < _reasonable_y_min_m:
-                    _, y, _ = snap_geo_scene_position_to_ground(
-                        float(x), y_ellipsoid, float(z), quiet=True
-                    )
-                    y_mode = "cesium_fallback+snap@xz"
-                else:
-                    y = y_ellipsoid
-                    y_mode = "cesium_fallback"
-        except Exception as exc:
-            print(f"{_LOG_TAG} skip waypoint {i} ({node_id!r}): scene convert failed: {exc}")
-            continue
+        node_id = _waypoint_node_id(wp)
+        placed = None
+        mode = "wgs84_local"
+        if graph is not None and node_id is not None:
+            placed = graph.usd_by_id(node_id)
+            if placed is not None:
+                mode = "usda_node"
+        if placed is None:
+            try:
+                placed = wgs84_rh_to_usd(lon, lat, rh2000_m)
+            except Exception as exc:
+                print(f"{_LOG_TAG} skip waypoint {i} ({node_id!r}): {exc}")
+                continue
+        x, y, z = placed
         print(
             f"{_LOG_TAG} waypoint {i} {node_id!r}: WGS84 lon={lon:.8f} lat={lat:.8f} "
-            f"RH2000={rh2000_m:.2f} m → USD ({x:.1f}, {y:.1f}, {z:.1f}) [{y_mode}]"
+            f"RH2000={rh2000_m:.2f} m → USD ({x:.1f}, {y:.1f}, {z:.1f}) [{mode}]"
         )
         out.append((float(x), float(y), float(z)))
     return out
@@ -319,7 +202,7 @@ def fetch_and_visualize_route(
     )
 
     waypoints = api_data.get("waypoints") or []
-    usd_points = _api_waypoints_to_usd(waypoints)
+    usd_points = _api_waypoints_to_usd(waypoints, model=model)
     if not usd_points:
         raise RuntimeError("API returned waypoints but none converted to USD")
 
@@ -327,11 +210,54 @@ def fetch_and_visualize_route(
 
     return {
         "success": True,
+        "kind": "route",
         "distanceMeters": float(api_data.get("distanceMeters") or 0.0),
         "estimatedDurationSeconds": int(api_data.get("estimatedDurationSeconds") or 0),
         "waypointCount": len(waypoints),
         "drawnCount": drawn,
         "apiWaypointCount": len(waypoints),
+    }
+
+
+def fetch_and_visualize_nodes(*, model: str = "enriched") -> Dict[str, Any]:
+    """Load Gate's packed node graph and draw it in the shared CBO frame."""
+    graph = load_gate_graph(model)
+    order = sorted(graph.xyz_by_id)
+    index = {node_id: i for i, node_id in enumerate(order)}
+    positions = [gate_local_to_usd(*graph.xyz_by_id[node_id]) for node_id in order]
+    edges = [
+        (index[a], index[b])
+        for a, b in graph.edges
+        if a in index and b in index
+    ]
+    drawn = draw_node_graph(positions, edges)
+
+    foyer = graph.usd_by_id(455)
+    if foyer:
+        print(
+            f"{_LOG_TAG} foyer node 455 USD "
+            f"({foyer[0]:.2f}, {foyer[1]:.2f}, {foyer[2]:.2f}) "
+            f"model={graph.model}"
+        )
+    if positions:
+        xs = [p[0] for p in positions]
+        ys = [p[1] for p in positions]
+        zs = [p[2] for p in positions]
+        print(
+            f"{_LOG_TAG} graph bounds X {min(xs):.1f}..{max(xs):.1f} "
+            f"Y {min(ys):.1f}..{max(ys):.1f} Z {min(zs):.1f}..{max(zs):.1f}"
+        )
+
+    return {
+        "success": True,
+        "kind": "graph",
+        "model": graph.model,
+        "nodeCount": len(positions),
+        "edgeCount": len(edges),
+        "drawnCount": drawn,
+        "waypointCount": len(positions),
+        "distanceMeters": 0.0,
+        "estimatedDurationSeconds": 0,
     }
 
 
