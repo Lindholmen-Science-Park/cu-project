@@ -380,13 +380,11 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu, sh
                 </p>
             </div>
 
-            <div className="vm-crowd-meter-wrap" aria-hidden={!(sensoryActive && !sensorySheetOpen)}>
-                <VenueMapCrowdDensityMeter
-                    kind={sensoryKind}
-                    className={sensoryActive && !sensorySheetOpen ? undefined : 'vm-crowd-meter--hidden'}
-                    onOpen={sensoryActive && !sensorySheetOpen ? openSensorySheet : undefined}
-                />
-            </div>
+            {sensoryActive ? (
+                <div className="vm-crowd-meter-wrap">
+                    <VenueMapCrowdDensityMeter kind={sensoryKind} onOpen={openSensorySheet} />
+                </div>
+            ) : null}
 
             <footer className="vm-panel-footer" onClick={(e) => e.stopPropagation()}>
                 <button

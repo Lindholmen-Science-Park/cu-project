@@ -31,7 +31,6 @@ const SoundBars: React.FC<{ filled: number }> = ({ filled }) => (
 const VenueMapCrowdDensityMeter: React.FC<VenueMapCrowdDensityMeterProps> = ({ kind = 'crowd', className, onOpen }) => {
     const { t } = useTranslation();
     const sound = kind === 'sound';
-    const title = t(sound ? 'venueMap.sensorySoundLevel' : 'venueMap.crowdDensity');
     const scaleAria = t(sound ? 'venueMap.soundLevelScaleAria' : 'venueMap.crowdDensityScaleAria');
     const rootClass = ['vm-crowd-meter', sound ? 'vm-crowd-meter--sound' : '', className ?? ''].filter(Boolean).join(' ');
     const bar = (
@@ -52,37 +51,34 @@ const VenueMapCrowdDensityMeter: React.FC<VenueMapCrowdDensityMeterProps> = ({ k
         ? <SoundBars filled={4} />
         : <img src={venueMapDensityPersonHighUrl} alt="" width={28} height={20} aria-hidden />;
 
+    const scale = (
+        <div className="vm-crowd-meter-scale">
+            {lowGlyph}
+            {bar}
+            {highGlyph}
+        </div>
+    );
+
     if (onOpen) {
         return (
             <button
                 type="button"
                 className={rootClass}
+                aria-label={scaleAria}
                 onClick={(e) => {
                     e.stopPropagation();
                     onOpen();
                 }}
             >
-                <span className="vm-crowd-meter-title">{title}</span>
-                <div className="vm-crowd-meter-scale">
-                    {lowGlyph}
-                    {bar}
-                    {highGlyph}
-                </div>
-                <span className="sr-only">{scaleAria}</span>
-                <span className="sr-only">{t('venueMap.sensoryOpenFromLegend')}</span>
+                {scale}
             </button>
         );
     }
 
     return (
-        <section className={rootClass} aria-label={title}>
-            <h2 className="vm-crowd-meter-title">{title}</h2>
-            <div className="vm-crowd-meter-scale" role="img" aria-label={scaleAria}>
-                {lowGlyph}
-                {bar}
-                {highGlyph}
-            </div>
-        </section>
+        <div className={rootClass} role="img" aria-label={scaleAria}>
+            {scale}
+        </div>
     );
 };
 

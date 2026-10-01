@@ -15,12 +15,11 @@
     width: 100%;
     max-width: min(390px, var(--page-max-width-gutter));
     margin: 0 auto;
-    padding: 14px 16px;
+    padding: 0;
     box-sizing: border-box;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.92);
-    border: 1px solid rgba(33, 23, 64, 0.12);
-    box-shadow: 0 2px 10px rgba(33, 23, 64, 0.06);
+    border: none;
+    background: transparent;
+    box-shadow: none;
     font: inherit;
     text-align: left;
     color: inherit;
