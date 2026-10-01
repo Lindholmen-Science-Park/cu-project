@@ -93,19 +93,11 @@ def attach_start(
             pos, g, kinds=set(OUTSIDE_KINDS), validate_navmesh=False, max_dist_m=250.0,
         )
         if hits:
-            print(
-                f"[nav_graph] Plaza start: outside '{hits[0][0]}' "
-                f"({hits[0][1]:.1f} m XZ) — skip indoor ring"
-            )
             return hits
         hits = _nearest_for_attach(
             pos, g, kinds={"main_entrance"}, validate_navmesh=False, max_dist_m=250.0,
         )
         if hits:
-            print(
-                f"[nav_graph] Plaza start: entrance '{hits[0][0]}' "
-                f"({hits[0][1]:.1f} m XZ) — skip indoor ring"
-            )
             return hits
         return resolve_outside_start_attach(pos, g, limit=_ATTACH_LIMIT)
 

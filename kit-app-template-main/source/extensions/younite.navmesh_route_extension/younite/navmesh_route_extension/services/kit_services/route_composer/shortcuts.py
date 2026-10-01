@@ -490,7 +490,6 @@ def _nodemap_vias_from_bridge(bridge: Vec3, end: Vec3, plan) -> List[Vec3]:
             (float(end[0]), float(end[1]), float(end[2])),
             corridor_section=getattr(plan, "corridor_section", None),
             target_seat_id=seat_id,
-            log_plan=True,
         )
     except Exception as exc:
         print(f"[guided_route] nodemap replan from bridge failed: {exc}")

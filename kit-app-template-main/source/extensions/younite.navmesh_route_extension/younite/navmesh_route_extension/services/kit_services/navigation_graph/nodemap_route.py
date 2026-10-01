@@ -273,11 +273,6 @@ def plan_nodemap_route(
         g, goals, player_pos, section,
         dest_pos=dest_pos, target_seat_id=seat_goal, ring_only=ring_only,
     )
-    if zone == "outside" and not corridor_first and goals:
-        print(
-            f"[nav_graph] dest attach '{goals[0][0]}' "
-            f"({g.node_kind(goals[0][0]) or '-'}) — direct A* (no section hop)"
-        )
     # POI / quiet on concourse: never route through bowl interior nodes.
     concourse_only = bool(
         not seat_goal
@@ -336,10 +331,6 @@ def plan_nodemap_route(
     if zone == "outside" and vias:
         approach = outdoor_approach_vias(player_pos, vias[0])
         if approach:
-            print(
-                f"[nav_graph] Plaza approach: {len(approach)} hull vias "
-                f"around building to '{path_ids[0]}'"
-            )
             vias = approach + list(vias)
 
     if log_plan:
@@ -449,6 +440,10 @@ def _log_path_and_stitch(
     concourse_poi: bool,
 ) -> None:
     from .loader import dist_xz
+    from .route_debug import VERBOSE
+
+    if not VERBOSE:
+        return
 
     start_s = ", ".join(
         f"{nid}({g.node_kind(nid) or '-'})" for nid, _d in (starts or [])[:4]
