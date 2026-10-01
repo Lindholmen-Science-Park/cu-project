@@ -34,6 +34,9 @@
     "theme": "Thème",
     "themeLight": "Clair",
     "themeDark": "Sombre",
+    "cityMap": "Carte de la ville",
+    "cityMapMapbox": "Mapbox",
+    "cityMapCesium": "Cesium",
     "export": {
       "open": "Exporter les paramètres",
       "title": "Exporter les paramètres",
@@ -70,6 +73,8 @@
     "walkLabel": "Mode marche",
     "playerLocation": "Votre position sur le plan",
     "missingToken": "Le jeton Mapbox n’est pas configuré. Ajoutez VITE_MAPBOX_TOKEN au fichier .env à la racine du dépôt.",
+    "cesiumLoading": "Chargement de Cesium…",
+    "cesiumFailed": "Impossible de charger Cesium.",
     "cluster": "{{count}} lieux",
     "clickScandinaviumForVenue": "Cliquez sur le Scandinavium pour ouvrir le plan du lieu",
     "clickForDirections": "Cliquez sur un lieu de la carte pour obtenir un itinéraire"
