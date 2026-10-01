@@ -26,9 +26,7 @@ def _path_has_osm(classes: Optional[List[str]]) -> bool:
 class RouteInstanceComputeMixin:
     """Composer-driven `_compute_path` and measure wrapping."""
 
-    def _draw_path_curve(
-        self, points: List[Vec3], segment_classes: Optional[List[str]] = None,
-    ) -> None:
+    def _draw_path_curve(self, points: List[Vec3]) -> None:
         """Draw sphere trail for ``points``, trimming the portion already walked."""
         if not self._cfg.draw_path or len(points) < 2:
             return
@@ -37,16 +35,12 @@ class RouteInstanceComputeMixin:
         from ....scripts.navmesh_shortest_path import draw_path_curve
 
         pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
-        classes = segment_classes
-        if classes is not None and len(classes) != len(points) - 1:
-            classes = None
         trim_from = self._resolve_player_world_pos()
         ok, draw_err = draw_path_curve(
             pts_gf,
             path_prim=self._cfg.path_prim,
             curve_width=self._cfg.curve_width,
             trim_from_pos=trim_from,
-            segment_classes=classes,
         )
         if not ok:
             print(f"[NAVMESH_ROUTE:{self._cfg.route_id}] Draw failed: {draw_err}")
@@ -106,7 +100,7 @@ class RouteInstanceComputeMixin:
             return False, [], "cached path too short", None
 
         self._navmesh_area_label = ""
-        self._draw_path_curve(points, segment_classes)
+        self._draw_path_curve(points)
 
         self._last_path_points = list(points)
         self._sync_arrival_aabb_from_path()
@@ -461,10 +455,7 @@ class RouteInstanceComputeMixin:
             points = smooth_path_xz(points)
 
         if points:
-            self._draw_path_curve(
-                points,
-                list(composed.segment_classes) if composed.segment_classes else None,
-            )
+            self._draw_path_curve(points)
 
         self._last_path_points = points
         self._sync_arrival_aabb_from_path()
@@ -639,7 +630,7 @@ class RouteInstanceComputeMixin:
         if len(points) < 2:
             return False, [], "rejoin path too short", None
 
-        self._draw_path_curve(points, segment_classes)
+        self._draw_path_curve(points)
 
         self._last_path_points = list(points)
         self._sync_arrival_aabb_from_path()

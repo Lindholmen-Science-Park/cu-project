@@ -159,7 +159,6 @@ def plan_guided_route(
             dest_pos,
             corridor_section=sec or None,
             target_seat_id=target_seat_id,
-            log_plan=True,
             use_gate=True,
         )
         if route is not None and route.start_node == "gate_start":
@@ -187,7 +186,6 @@ def plan_guided_route(
             dest_pos,
             corridor_section=sec or None,
             target_seat_id=target_seat_id,
-            log_plan=True,
         )
         walk_vias = list(route.vias) if route else []
         if sec and walk_vias:

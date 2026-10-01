@@ -166,6 +166,7 @@ export function handleInteractionEvents(event: any, s: EventStateSetters): void 
                 );
                 if (points.length >= 2 || osmPoints.length >= 2) {
                     noteBirdEyePolylineDrawn();
+                    s.clearRouteError('bird_eye');
                 }
             }
         } catch {}
