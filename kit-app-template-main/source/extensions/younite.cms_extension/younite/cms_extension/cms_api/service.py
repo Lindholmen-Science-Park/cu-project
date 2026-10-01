@@ -44,6 +44,7 @@ class CmsContentApiService:
         self._client_event_confirmed = False
         self._awaiting_client_event = False
         self._client_select_inflight = False
+        self._join_hold_select_gen: Optional[int] = None
 
         enable_api_manifest_mode(empty=True)
         if skip_cms_session_mount():
@@ -91,7 +92,14 @@ class CmsContentApiService:
             if self._client_event_confirmed:
                 return False
             self._awaiting_client_event = True
+            self._join_hold_select_gen = self._select_gen
         return True
+
+    def join_restore_remounted(self) -> bool:
+        """True if the held late-join restore selected a different event (remount)."""
+        with self._lock:
+            baseline = self._join_hold_select_gen
+            return baseline is not None and self._select_gen != baseline
 
     def confirm_client_event(self) -> None:
         """Browser sent ``cmsEventSelect`` (or the join-restore wait timed out)."""

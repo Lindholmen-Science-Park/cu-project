@@ -11,8 +11,8 @@ Single source of truth for how the stage becomes "ready". Coordinator: **StageWa
 - **StageWatcher** is the sole Events 1.0 → 2.0 bridge — never add `get_stage_event_stream()` elsewhere (`events-api.mdc`).
 - `defaultViewType` (`firstPerson` / `birdEye`) drives spawn, stadium LOD, NavMesh pre-bake, and `scene.loaded.viewType`.
 - Client readiness is `readyForPlayer` / `scene.loaded` + `loading.phase` — do not invent a parallel ready event.
-- UsdLux IBL cycle is **last** in `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose), then snap the sky dome onto the camera, then `scene.loaded` (`lighting-init.mdc`). Kit has no Hydra-GPU-done API — `startup_payload_ready` waits `IsLoaded` + orchestrator idle.
-- First browser `ui.ready` after Kit auto-select: hold `scene.loaded` until the client's `cmsEventSelect` (ack or remount) has applied and those payloads are composed. Do not send `loading.phase: ready` first.
+- UsdLux IBL cycle is **last** in `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose), then snap + `refresh_sky_dome` onto the camera, then `scene.loaded`, then a second dome refresh ~3 s later (`lighting-init.mdc`). Kit has no Hydra-GPU-done API — `startup_payload_ready` waits `IsLoaded` + orchestrator idle.
+- First browser `ui.ready` after Kit auto-select: hold `scene.loaded` until the client's `cmsEventSelect` (ack or remount) has applied and those payloads are composed. Do not send `loading.phase: ready` first. If that restore **remounted** after Kit's bake (`join_restore_remounted()`), re-run the IBL cycle + dome refresh (`relight_cb`) before releasing `scene.loaded`.
 
 ## Key files
 - `stage_watcher.py`, `world_conventions.py` (`get_default_view_type()`)
@@ -26,7 +26,7 @@ Single source of truth for how the stage becomes "ready". Coordinator: **StageWa
 ## Do not
 - Subscribe to Events 1.0 stage/update streams outside StageWatcher, or skip `loading.phase` for new init steps.
 - Retarget composed-stage / `omni.timeline` range or tps so an event clip can play — Horse Show uses `EventClipPlayer` (`cms-event-scene-layers.mdc`). Stadium clock stays `main_scene` 0–3600 @ 60.
-- Remount CMS / event-scene payloads after `lights initialised`, or hide→`MakeVisible()` the DomeLight after CMS sync (`lighting-init.mdc`).
+- Remount CMS / event-scene payloads after `lights initialised`, or hide→`MakeVisible()` the DomeLight after CMS sync (`lighting-init.mdc`). Only exception: the late-join remount re-bake via `relight_cb`.
 - Replay `loading.phase: ready` / `scene.loaded` on the first late join before `cmsEventSelect` compose.
 
 ## Appendix — skip unless debugging this subsystem
@@ -58,7 +58,7 @@ The helper `get_default_view_type()` in `world_conventions.py` reads this settin
 | 9a | **_finalize_scene_load** | `preSceneLoaded` (env sounds, coins, light-cull discover) | `finalizing_world` |
 | 9b | **_finalize_scene_load** | Wait CMS/event payloads composed (`IsLoaded` + orchestrator idle). No Hydra GPU-done API. | `finalizing_world` |
 | 9c | **_finalize_scene_load** | If a browser is already connected: client `cmsEventSelect` restore + compose **before** IBL | `finalizing_world` |
-| 10 | **_finalize_scene_load** | UsdLux IBL cycle, snap sky dome to camera, then scene.loaded | `preparing_lights` then `ready` |
+| 10 | **_finalize_scene_load** | UsdLux IBL cycle, snap + refresh sky dome (`[sky:state] pre-overlay`), then scene.loaded; `_refresh_sky_after_ready` ~3 s later (`[sky:state] post-ready`) | `preparing_lights` then `ready` |
 
 ## Bounded waits (no "ready" API)
 
@@ -86,6 +86,7 @@ For the **Saga** player avatar clip length vs `endTimeCode`, see **`avatar-saga-
 ## Late-connecting or re-requesting client
 
 - **ui.ready**: Backend sends current **loading.phase** (phase + message) and a **worldStateSync** snapshot so CMS restore can start. **scene.loaded** is deferred until the browser's first `cmsEventSelect` (ack or remount) has applied and CMS/event payloads are composed. Do not send `loading.phase: ready` first — the web overlay drops on that event, then avatars pop in.
+- If that restore selected a **different** event than Kit's auto-select (`CmsApiService.join_restore_remounted()`: `_select_gen` moved since `note_late_join`), `UiStageService` awaits `relight_cb` (`StageCoreExtension._relight_after_late_join`: phase `preparing_lights`, IBL cycle, dome snap + refresh) before re-emitting **scene.loaded**. Log: `[ui_stage] late-join restore remounted event content - re-baking lights`. Same-id ack does not re-bake.
 - After the first restore is confirmed, later `ui.ready` (resize reconnect) re-emits **scene.loaded** immediately.
 - On reconnect (`ui.ready` after scene already loaded), the web sends entry `navigationStateSet { autoMove: true }` **only on the first** `scene.loaded` — not on subsequent reconnect dispatches (resize reconnect would otherwise re-arm `_auto_move_active` and hide bird-eye map pins). See `resolution-streaming.mdc` § "Bird-eye overlay sync on reconnect".
 - **scene.loaded** is re-dispatched once after ~1.5 s when the player becomes ready, so a missed first delivery can be caught.

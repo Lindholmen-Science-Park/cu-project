@@ -492,6 +492,106 @@ def snap_sky_dome_to_camera() -> bool:
         return False
 
 
+async def refresh_sky_dome(app) -> None:
+    """Re-push the dome transform and rebind the viewport camera.
+
+    A snap that lands on the already-authored value is a no-op for Hydra, so a
+    transform the renderer missed during startup churn stays stale (black sky)
+    until a teleport writes a new value. Nudge first so the final snap differs.
+    """
+    try:
+        import omni.usd
+        from pxr import Gf, Usd
+
+        pos = _viewport_camera_world_pos()
+        stage = omni.usd.get_context().get_stage()
+        env = stage.GetPrimAtPath(_ENV_PATH) if stage else None
+        if pos is not None and env and env.IsValid():
+            with Usd.EditContext(stage, stage.GetSessionLayer()):
+                tr = env.GetAttribute("xformOp:translate")
+                if tr:
+                    tr.Set(Gf.Vec3d(pos[0], pos[1] + 0.5, pos[2]))
+            await app.next_update_async()
+            await app.next_update_async()
+        snap_sky_dome_to_camera()
+        from omni.kit.viewport.utility import get_active_viewport
+
+        viewport = get_active_viewport()
+        if viewport:
+            viewport.set_active_camera(viewport.get_active_camera())
+    except Exception as exc:
+        print(f"[sky] dome refresh failed: {exc}")
+
+
+def log_sky_state(tag: str) -> None:
+    """One-line sky diagnostic: camera vs dome centre, sky sphere / dome light state."""
+    try:
+        import omni.usd
+        from omni.kit.viewport.utility import get_active_viewport
+        from pxr import Usd, UsdGeom, UsdShade
+
+        stage = omni.usd.get_context().get_stage()
+        if not stage:
+            print(f"[sky:state] {tag} no stage")
+            return
+        viewport = get_active_viewport()
+        cam_path = viewport.get_active_camera() if viewport else None
+        cam = _viewport_camera_world_pos()
+        tc = Usd.TimeCode.Default()
+
+        def _fmt(v):
+            return "None" if v is None else "(%.1f, %.1f, %.1f)" % (v[0], v[1], v[2])
+
+        env = stage.GetPrimAtPath(_ENV_PATH)
+        env_tr = None
+        sess_tr = None
+        if env and env.IsValid():
+            attr = env.GetAttribute("xformOp:translate")
+            env_tr = attr.Get() if attr else None
+            spec = stage.GetSessionLayer().GetAttributeAtPath(f"{_ENV_PATH}.xformOp:translate")
+            sess_tr = spec.default if spec else None
+
+        sphere = stage.GetPrimAtPath(f"{_ENV_PATH}/sky/AxisNorth/SkySphere")
+        sphere_info = "missing"
+        if sphere and sphere.IsValid():
+            m = UsdGeom.Xformable(sphere).ComputeLocalToWorldTransform(tc)
+            c = m.ExtractTranslation()
+            scale = m.GetRow3(0).GetLength()
+            dist = None
+            if cam is not None:
+                dist = ((cam[0] - c[0]) ** 2 + (cam[1] - c[1]) ** 2 + (cam[2] - c[2]) ** 2) ** 0.5
+            vis = UsdGeom.Imageable(sphere).ComputeVisibility(tc)
+            mat, _ = UsdShade.MaterialBindingAPI(sphere).ComputeBoundMaterial()
+            sphere_info = "centre=%s scale=%.3g camDist=%s vis=%s mat=%s" % (
+                _fmt(c), scale, "None" if dist is None else "%.2f" % dist, vis,
+                mat.GetPath() if mat else None,
+            )
+
+        dome = stage.GetPrimAtPath(f"{_ENV_PATH}/sky/DomeLight")
+        dome_info = "missing"
+        if dome and dome.IsValid():
+            inten = dome.GetAttribute("inputs:intensity")
+            dome_info = "vis=%s intensity=%s" % (
+                UsdGeom.Imageable(dome).ComputeVisibility(tc),
+                inten.Get() if inten else None,
+            )
+
+        mdl = "missing"
+        shader = stage.GetPrimAtPath(f"{_ENV_PATH}/sky/Looks/SkyMaterial/Shader")
+        if shader and shader.IsValid():
+            src = shader.GetAttribute("info:mdl:sourceAsset")
+            val = src.Get() if src else None
+            mdl = getattr(val, "resolvedPath", "") or "UNRESOLVED(%s)" % val
+
+        print(
+            f"[sky:state] {tag} cam={cam_path} {_fmt(cam)} envTr={_fmt(env_tr)} "
+            f"sessionTr={_fmt(sess_tr)} lastFollow={_fmt(_last_follow)} "
+            f"sphere[{sphere_info}] dome[{dome_info}] mdl={mdl}"
+        )
+    except Exception as exc:
+        print(f"[sky:state] {tag} failed: {exc}")
+
+
 def _on_sky_runtime_update(event) -> None:
     global _follow_age
     if _last_follow is None:
