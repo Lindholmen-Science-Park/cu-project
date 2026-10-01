@@ -11,29 +11,94 @@ import omni.usd
 from .constants import (
     CURVE_WIDTH,
     PATH_PRIM,
-    SPHERE_COLOR,
+    SPHERE_COLOR_BRIDGE,
+    SPHERE_COLOR_NAVMESH,
+    SPHERE_COLOR_STREET,
     SPHERE_EMISSIVE_INTENSITY,
     SPHERE_RADIUS,
     SPHERE_SPACING,
     SPHERE_Y_OFFSET,
 )
+
+_KIND_COLOR = {
+    "navmesh": SPHERE_COLOR_NAVMESH,
+    "bridge": SPHERE_COLOR_BRIDGE,
+    "street": SPHERE_COLOR_STREET,
+}
 from .navmesh_pathfind import calculate_path_points
 from .route_end_flag import update_route_end_flag
 
 
-def _resample_path(points: List, spacing: float) -> List:
-    """Resample a polyline into evenly-spaced points along its length."""
+def _sphere_kind(cls: str) -> str:
+    """``navmesh`` / ``bridge`` / ``street`` for one segment class."""
+    if cls == "bridge":
+        return "bridge"
+    if cls in ("navmesh", "shortcut", ""):
+        return "navmesh"
+    return "street"
+
+
+def _seg_dist2(source: List, i: int, x: float, z: float) -> float:
+    ax, az = float(source[i][0]), float(source[i][2])
+    bx, bz = float(source[i + 1][0]), float(source[i + 1][2])
+    dx, dz = bx - ax, bz - az
+    len2 = dx * dx + dz * dz
+    t = 0.0 if len2 < 1e-8 else max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / len2))
+    px, pz = ax + dx * t, az + dz * t
+    return (x - px) ** 2 + (z - pz) ** 2
+
+
+def _kinds_for_display(
+    display: List, source: List, classes: Optional[List[str]],
+) -> List[str]:
+    """One kind per display segment. All ``navmesh`` when classes do not line up.
+
+    Display follows the same polyline in order, so the closest source segment
+    only moves forward. One pass, not a search of every segment per sphere.
+    """
+    n = max(0, len(display) - 1)
+    n_src = len(source) - 1
+    if not classes or n_src < 1 or len(classes) != n_src:
+        return ["navmesh"] * n
+    out: List[str] = []
+    hint = 0
+    for i in range(n):
+        a, b = display[i], display[i + 1]
+        mx = (float(a[0]) + float(b[0])) * 0.5
+        mz = (float(a[2]) + float(b[2])) * 0.5
+        best_d = _seg_dist2(source, hint, mx, mz)
+        while hint + 1 < n_src:
+            nxt = _seg_dist2(source, hint + 1, mx, mz)
+            if nxt > best_d:
+                break
+            hint += 1
+            best_d = nxt
+        out.append(_sphere_kind(classes[hint] if hint < len(classes) else ""))
+    return out
+
+
+def _resample_path(
+    points: List, spacing: float, kinds: Optional[List[str]] = None,
+) -> Tuple[List, List[str]]:
+    """Evenly-spaced points, each tagged with its segment kind."""
     from pxr import Gf
 
+    def _kind(i: int) -> str:
+        if not kinds or i < 0 or i >= len(kinds):
+            return "navmesh"
+        return kinds[i]
+
     if len(points) < 2:
-        return list(points)
+        return list(points), ["navmesh"] * len(points)
 
     result: List = [points[0]]
+    result_kinds: List[str] = [_kind(0)]
     leftover = 0.0
 
     for i in range(1, len(points)):
         p0 = points[i - 1]
         p1 = points[i]
+        kind = _kind(i - 1)
         dx = p1[0] - p0[0]
         dy = p1[1] - p0[1]
         dz = p1[2] - p0[2]
@@ -54,6 +119,7 @@ def _resample_path(points: List, spacing: float) -> List:
                     p0[2] + uz * d,
                 )
             )
+            result_kinds.append(kind)
             d += spacing
 
         leftover = seg_len - (d - spacing)
@@ -66,10 +132,12 @@ def _resample_path(points: List, spacing: float) -> List:
         )
         if gap > 1e-3:
             result.append(last)
+            result_kinds.append(_kind(len(points) - 2))
     else:
         result.append(last)
+        result_kinds.append("navmesh")
 
-    return result
+    return result, result_kinds
 
 
 def _ensure_route_path_hierarchy(stage, group_path: str) -> None:
@@ -99,22 +167,14 @@ def _ensure_path_group(stage, group_path: str) -> None:
         stage.DefinePrim(group_path, "Xform")
 
 
-def _ensure_glow_material(stage, mat_path: str):
-    from pxr import Gf, Sdf, UsdGeom, UsdShade
-
-    prim = stage.GetPrimAtPath(mat_path)
-    if prim and prim.IsValid():
-        mat = UsdShade.Material(prim)
-        if mat:
-            return mat
+def _ensure_glow_material(stage, mat_path: str, rgb: Tuple[float, float, float]):
+    from pxr import Gf, Sdf, UsdShade
 
     mat = UsdShade.Material.Define(stage, mat_path)
-
-    shader_path = f"{mat_path}/Shader"
-    shader = UsdShade.Shader.Define(stage, shader_path)
+    shader = UsdShade.Shader.Define(stage, f"{mat_path}/Shader")
     shader.CreateIdAttr("UsdPreviewSurface")
 
-    color = Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])
+    color = Gf.Vec3f(float(rgb[0]), float(rgb[1]), float(rgb[2]))
     emissive = Gf.Vec3f(
         color[0] * SPHERE_EMISSIVE_INTENSITY,
         color[1] * SPHERE_EMISSIVE_INTENSITY,
@@ -131,17 +191,34 @@ def _ensure_glow_material(stage, mat_path: str):
     return mat
 
 
+def _paint_sphere(prim, kind: str, mats: dict) -> None:
+    from pxr import Gf, UsdGeom, UsdShade, Vt
+
+    rgb = _KIND_COLOR.get(kind, SPHERE_COLOR_NAVMESH)
+    sphere = UsdGeom.Sphere(prim)
+    if sphere:
+        sphere.CreateDisplayColorAttr().Set(
+            Vt.Vec3fArray([Gf.Vec3f(float(rgb[0]), float(rgb[1]), float(rgb[2]))])
+        )
+    UsdShade.MaterialBindingAPI.Apply(prim)
+    mat = mats.get(kind) or mats["navmesh"]
+    UsdShade.MaterialBindingAPI(prim).Bind(mat)
+
+
 def _place_spheres(
     stage,
     group_path: str,
     positions: List,
+    kinds: Optional[List[str]] = None,
     radius: float = SPHERE_RADIUS,
     y_offset: float = SPHERE_Y_OFFSET,
 ) -> None:
-    from pxr import Gf, UsdGeom, UsdShade, Vt
+    from pxr import Gf, UsdGeom
 
-    mat_path = f"{group_path}/GlowMaterial"
-    mat = _ensure_glow_material(stage, mat_path)
+    mats = {
+        kind: _ensure_glow_material(stage, f"{group_path}/mat_{kind}", rgb)
+        for kind, rgb in _KIND_COLOR.items()
+    }
     needed = len(positions)
 
     group_prim = stage.GetPrimAtPath(group_path)
@@ -165,6 +242,8 @@ def _place_spheres(
         else:
             xform.ClearXformOpOrder()
             xform.AddTranslateOp().Set(new_pos)
+        kind = kinds[i] if kinds and i < len(kinds) else "navmesh"
+        _paint_sphere(prim, kind, mats)
 
     for i in range(reuse_count, needed):
         sphere_path = f"{group_path}/wp_{i:04d}"
@@ -182,13 +261,8 @@ def _place_spheres(
                 float(pos[2]),
             )
         )
-
-        UsdShade.MaterialBindingAPI.Apply(prim)
-        UsdShade.MaterialBindingAPI(prim).Bind(mat)
-
-        sphere.CreateDisplayColorAttr().Set(
-            Vt.Vec3fArray([Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])])
-        )
+        kind = kinds[i] if kinds and i < len(kinds) else "navmesh"
+        _paint_sphere(prim, kind, mats)
 
     for i in range(needed, len(existing)):
         stage.RemovePrim(existing[i])
@@ -253,6 +327,7 @@ def draw_path_curve(
     curve_width: float = CURVE_WIDTH,
     *,
     trim_from_pos: Optional[Tuple[float, float, float]] = None,
+    segment_classes: Optional[List[str]] = None,
 ) -> Tuple[bool, Optional[str]]:
     """Draw floating glowing spheres along an already-computed polyline.
 
@@ -273,10 +348,11 @@ def draw_path_curve(
         if len(display_pts) < 2:
             display_pts = list(points_gf)
 
-        resampled = _resample_path(display_pts, SPHERE_SPACING)
+        kinds = _kinds_for_display(display_pts, points_gf, segment_classes)
+        resampled, resampled_kinds = _resample_path(display_pts, SPHERE_SPACING, kinds)
         _ensure_path_group(stage, path_prim)
         update_route_end_flag(stage, path_prim, display_pts)
-        _place_spheres(stage, path_prim, list(resampled))
+        _place_spheres(stage, path_prim, list(resampled), resampled_kinds)
         return True, None
     except Exception as e:
         return False, f"Failed to create path spheres: {e}"

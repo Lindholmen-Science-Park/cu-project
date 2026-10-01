@@ -89,7 +89,7 @@ Matters most for **pause + free-walk recompose**: after the user pauses and wand
 
 Log: `[route_composer] gateway=<id> total= walk= bridge= street= (n/m usable)`. The chosen gate's OSM node is passed as `start_node` / `end_node` to `plan()`, and `stitch_osm_leg(..., trim_gate=False)` keeps that node so the bridge stays short.
 
-**Direct step-on** (`DIRECT_LABEL = "nm_direct"`, tried before gateways). When the off-mesh point is ≤ 15 m (XZ) from the nearest NavMesh point, and both ends plus the segment stay `outside` (`arena_rings.segment_stays_outdoor`), the handover is one `bridge` segment at street pace with no OSM leg (`_handover_street_leg`). The NavMesh side is a direct leg (no nodemap).
+**Direct step-on** (`DIRECT_LABEL = "nm_direct"`, used instead of a gateway). Only when the off-mesh point **and** the on-mesh endpoint are each ≤ 15 m (XZ) from the nearest NavMesh point, and the step stays `outside` (`arena_rings.segment_stays_outdoor`). A city click that is merely near the mesh edge is not a step-on. The handover is one `bridge` segment at street pace with no OSM leg (`_handover_street_leg`). The NavMesh side is a direct leg (no nodemap). Otherwise only the single best-scored gateway is tried.
 
 **FP click from the city.** Player point-and-click normally refuses OSM bridges (policy is bird-eye only). `player_route` allows one when the click is on walkable NavMesh and the player is off the mesh (`_identify_island(start) is None`). Clicks off the NavMesh are still rejected first.
 
