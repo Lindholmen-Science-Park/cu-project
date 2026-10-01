@@ -163,12 +163,47 @@ def offset_toward_bowl_center_xz(
     return (nx, sy, nz)
 
 
+# Lookup Y is the seat pan, above the tread. Only adopt the NavMesh height
+# when the closest mesh point is on the same tread (not a row or level away).
+SEAT_NAV_GROUND_MAX_XZ_M = 0.50
+SEAT_NAV_GROUND_MAX_DY_M = 0.50
+
+
+def _drop_onto_navmesh_y(
+    pos: Tuple[float, float, float],
+) -> Tuple[float, float, float]:
+    try:
+        import carb
+        import omni.anim.navigation.core as nav_mod
+
+        inav = nav_mod.acquire_interface()
+        navmesh = inav.get_navmesh() if inav else None
+        if navmesh is None:
+            return pos
+        result = navmesh.query_closest_point(
+            target=carb.Float3(float(pos[0]), float(pos[1]), float(pos[2])),
+        )
+        if result is None:
+            return pos
+        cp, _ = result
+    except Exception:
+        return pos
+    dx = float(cp.x) - float(pos[0])
+    dz = float(cp.z) - float(pos[2])
+    dy = float(cp.y) - float(pos[1])
+    if (dx * dx + dz * dz) > SEAT_NAV_GROUND_MAX_XZ_M ** 2:
+        return pos
+    if abs(dy) > SEAT_NAV_GROUND_MAX_DY_M:
+        return pos
+    return (float(pos[0]), float(cp.y), float(pos[2]))
+
+
 def get_seat_navigation_position(seat_number: str) -> Optional[Tuple[float, float, float]]:
-    """Seat destination for routing/arrival — aisle offset, not on the chair mesh."""
+    """Seat destination for routing/arrival — aisle offset, on the tread's NavMesh height."""
     pos = get_seat_position(seat_number)
     if pos is None:
         return None
-    return offset_toward_bowl_center_xz(pos)
+    return _drop_onto_navmesh_y(offset_toward_bowl_center_xz(pos))
 
 
 def camera_local_yaw_to_face_world_xz(

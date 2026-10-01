@@ -9,6 +9,7 @@ type ChromeNavProps = {
   mode: StageMode;
   arenaChrome: boolean;
   venueCamera: VenueCameraMode;
+  outdoorWalk: boolean;
   onToggleMenu: () => void;
   onToggleView: () => void;
 };
@@ -19,6 +20,7 @@ export function ChromeNav({
   mode,
   arenaChrome,
   venueCamera,
+  outdoorWalk,
   onToggleMenu,
   onToggleView,
 }: ChromeNavProps) {
@@ -54,6 +56,7 @@ export function ChromeNav({
     viewName = t('app.enterThirdPerson');
     thirdClass = true;
   }
+  const showViewToggle = outdoorWalk || inVenue || showVenue || inWalk;
   const viewAccessibleName = t('common.labelInName', { visible: viewLabel, name: viewName });
 
   return (
@@ -73,18 +76,20 @@ export function ChromeNav({
           <span />
         </span>
       </button>
-      <button
-        type="button"
-        className={`chrome-view-toggle${thirdClass ? ' chrome-view-toggle--third' : ''}`}
-        onClick={onToggleView}
-        title={viewAccessibleName}
-        aria-label={viewAccessibleName}
-        aria-pressed={pressed}
-      >
-        <span className="chrome-view-toggle__label" aria-hidden="true">
-          {viewLabel}
-        </span>
-      </button>
+      {showViewToggle ? (
+        <button
+          type="button"
+          className={`chrome-view-toggle${thirdClass ? ' chrome-view-toggle--third' : ''}`}
+          onClick={onToggleView}
+          title={viewAccessibleName}
+          aria-label={viewAccessibleName}
+          aria-pressed={pressed}
+        >
+          <span className="chrome-view-toggle__label" aria-hidden="true">
+            {viewLabel}
+          </span>
+        </button>
+      ) : null}
     </nav>
   );
 }

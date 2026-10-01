@@ -17,7 +17,7 @@ This is **not** the City Navigate widget (`osm-navigation.mdc`). That widget ren
 - Dev-only session-layer glass mesh. Click-to-walk uses `PointClickAutoMover` — **bypasses** `RouteComposer`. Hover **0.35 m**, width **1.10 m**.
 - Opacity must set `opacityThreshold = 0.0` (RTX alpha-cutout otherwise). Do not author mesh `displayColor` (bypasses the translucent material).
 - Distinct from City Navigate (`osm-navigation.mdc`).
-- `OSM_ROUTE_WALK_SPEED` **aliases** `OSM_SEGMENT_SPEED` (`7.5 / 1.4` ≈ 5.36×) so overlay clicks stay at ~7.5 m/s against the indoor 1.4 m/s base. Do not hardcode the multiplier.
+- `OSM_ROUTE_WALK_SPEED` **aliases** `OSM_SEGMENT_SPEED` (`7.5 / 2.0` = 3.75×) so overlay clicks stay at ~7.5 m/s against the indoor 2.0 m/s base. Do not hardcode the multiplier.
 
 ## Key files
 - `osm_route_overlay/service.py`, `extension_lifecycle.py`
@@ -97,7 +97,7 @@ The chain walker grabs the player's nearest visible edge, then walks both direct
 
 This is what makes "tap further along this route" feel right under the new model: instead of walking the player a few metres forward (and forcing them to use Play next), the click is a quiet acknowledgement and the user can press Play to advance to the next junction. Lane-change clicks (different chain) still walk normally because they project to an edge outside the player's chain set.
 
-**Speed**: `OSM_ROUTE_WALK_SPEED` aliases `OSM_SEGMENT_SPEED` (`7.5 / 1.4` ≈ 5.36×) × auto-mover base 1.4 m/s = ~7.5 m/s. Pin-anywhere composer street legs, the hybrid NavMesh approach, bridge handovers, and OSM overlay clicks stay at the same city pace.
+**Speed**: `OSM_ROUTE_WALK_SPEED` aliases `OSM_SEGMENT_SPEED` (`7.5 / 2.0` = 3.75×) × auto-mover base 2.0 m/s = ~7.5 m/s. Pin-anywhere composer street legs, the hybrid NavMesh approach, bridge handovers, and OSM overlay clicks stay at the same city pace.
 
 **Edge projection (not nearest-node) is critical**: OSM nodes are typically 10–50 m apart along a segment, so node-only proximity would miss every click landing in the middle of a long route. Projection lets the same-chain check work mid-edge instead of only at nodes.
 

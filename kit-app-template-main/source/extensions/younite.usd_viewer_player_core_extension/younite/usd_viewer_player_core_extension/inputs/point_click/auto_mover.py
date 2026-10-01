@@ -4,7 +4,7 @@ import math
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .ease_helpers import ease_scale_remaining, ease_scale_traveled
+from .ease_helpers import ease_scale_remaining, smoothstep01
 
 
 # Path-class transition logging. Flip to False to silence the per-segment
@@ -42,7 +42,7 @@ class PointClickAutoMover:
     Anti-jitter / comfort features:
       1. Look-ahead direction (camera aims further along the path, not just the next point)
       2. Exponential smoothing on camera target yaw (low-pass filter)
-      3. Asymmetric ease on walk speed only (~1.2 m ease-in, ~4.5 m ease-out, XZ)
+      3. Ease on walk speed only (~0.6 s ease-in, ~4.5 m braking ease-out, XZ)
     """
 
     # --- Tuning constants (class-level so they're easy to tweak) ---
@@ -51,16 +51,17 @@ class PointClickAutoMover:
     YAW_SMOOTH_FACTOR: float = 0.095    # Low-pass per 60 Hz frame; scaled by dt below
     YAW_TURN_EASE_ZONE_DEG: float = 44.0  # Smoothstep ease-in/out on turn rate (not constant-speed snap)
     YAW_TURN_EASE_MIN_SCALE: float = 0.34
-    # Asymmetric ease along the route (XZ distance). Ramps between EASE_MIN_SPEED_SCALE
-    # and full speed; ease-in is shorter (snappy start), ease-out longer (soft stop).
-    EASE_IN_ZONE_DISTANCE_M: float = 1.20
+    # Ease-in is time-based: a distance ramp starting near zero speed barely
+    # covers distance, so the start crawls. Ease-out brakes at constant
+    # deceleration (speed ∝ sqrt(remaining)) so the stop is soft but finite.
+    EASE_IN_TIME_S: float = 0.60
     EASE_OUT_ZONE_DISTANCE_M: float = 4.50
     EASE_MIN_SPEED_SCALE: float = 0.05
     # Tighter snap on the last waypoint so ease-out can run the full deceleration ramp
     # (default arrive_threshold would stop ~0.5 m early and feel abrupt).
     FINAL_ARRIVE_THRESHOLD_M: float = 0.10
-    # Comfortable adult walk (~1.4 m/s). Dev Movement Speed slider multiplies this.
-    BASE_WALK_SPEED_M_PER_S: float = 1.40
+    # Brisk auto-move walk. Dev Movement Speed slider multiplies this.
+    BASE_WALK_SPEED_M_PER_S: float = 2.00
 
     def __init__(
         self,
@@ -118,6 +119,7 @@ class PointClickAutoMover:
         self._arrival_aabb_min: Optional[Tuple[float, float, float]] = None
         self._arrival_aabb_max: Optional[Tuple[float, float, float]] = None
         self._route_total_len_xz: float = 0.0
+        self._move_elapsed_s: float = 0.0
 
     def set_is_face_turn_active(self, getter: Optional[Callable[[], bool]]) -> None:
         """When the nav orchestrator is easing yaw, auto-mover must not write camera yaw."""
@@ -142,6 +144,7 @@ class PointClickAutoMover:
         self._arrival_aabb_min = None
         self._arrival_aabb_max = None
         self._route_total_len_xz = 0.0
+        self._move_elapsed_s = 0.0
         # Do NOT force-enable manual input here; that is controlled by navigation state / UI.
         if was_active and self._on_complete:
             try:
@@ -193,6 +196,7 @@ class PointClickAutoMover:
                     self._active = True
                     self._smoothed_yaw = None
                     self._user_looking = False
+                    self._move_elapsed_s = 0.0
             if "routeId" in payload:
                 rid = str(payload.get("routeId") or "").strip()
                 if rid:
@@ -315,6 +319,7 @@ class PointClickAutoMover:
                 self._smoothed_yaw = None  # re-seed from live yaw on next update
                 self._yaw_turn_initial_remaining = 0.0
                 self._last_class = None  # re-emit initial class on first tick
+                self._move_elapsed_s = 0.0
             else:
                 # Clamp existing index defensively (length matches by
                 # construction here, but keep the guard).
@@ -465,18 +470,21 @@ class PointClickAutoMover:
 
     def _ease_speed_scale(self, traveled_xz: float, total_xz: float) -> float:
         """
-        Ease-in at route start and ease-out near the end (smoothstep on XZ distance).
-        Uses separate ramp lengths for acceleration vs deceleration.
-        Returns a multiplier in [EASE_MIN_SPEED_SCALE, 1.0] applied to this frame's walk budget.
+        Time-based ease-in since the walk started, constant-deceleration ease-out
+        over the last XZ metres. Returns a multiplier in [EASE_MIN_SPEED_SCALE, 1.0]
+        applied to this frame's walk budget.
         """
-        return ease_scale_traveled(
-            traveled_xz,
-            total_xz,
-            zone_in=self.EASE_IN_ZONE_DISTANCE_M,
-            zone_out=self.EASE_OUT_ZONE_DISTANCE_M,
-            min_scale=self.EASE_MIN_SPEED_SCALE,
-            cap_out_frac=0.5,
+        floor = float(self.EASE_MIN_SPEED_SCALE)
+        ease_in = floor + (1.0 - floor) * smoothstep01(
+            self._move_elapsed_s / float(self.EASE_IN_TIME_S)
         )
+        ease_out = 1.0
+        if total_xz > 1e-6:
+            zone_out = min(float(self.EASE_OUT_ZONE_DISTANCE_M), float(total_xz) * 0.5)
+            if zone_out > 1e-6:
+                remaining = max(0.0, float(total_xz) - float(traveled_xz))
+                ease_out = math.sqrt(min(1.0, remaining / zone_out))
+        return max(floor, min(1.0, ease_in * ease_out))
 
     def _look_ahead_direction(
         self,
@@ -643,13 +651,10 @@ class PointClickAutoMover:
             idx = int(self._wp_idx)
             pos_x, pos_y, pos_z = cur[0], cur[1], cur[2]
 
-            # Advance past the current target if we've reached it (one at a
-            # time to avoid cutting corners through walls).  Snap to the
-            # reached waypoint so the budget walk starts ON the polyline
-            # instead of taking a straight-line shortcut through geometry.
-            # Y is snapped too so the next segment's height interpolation
-            # starts from the waypoint's Y (not the player's stale Y).
-            if idx < len(self._waypoints) and self._dist_xz(
+            # Only the final waypoint snaps (tight finish radius). Snapping an
+            # intermediate one jumps up to the arrive radius in one frame; the
+            # budget walk below already lands on each vertex at walk speed.
+            if idx == len(self._waypoints) - 1 and self._dist_xz(
                 cur, self._waypoints[idx]
             ) <= self._arrive_threshold_for(idx):
                 pos_x = self._waypoints[idx][0]
@@ -681,18 +686,18 @@ class PointClickAutoMover:
             if total_xz <= 1e-6 and len(self._waypoints) >= 2:
                 total_xz = self._polyline_length_xz(self._waypoints)
                 self._route_total_len_xz = total_xz
-            # Heading back to waypoint 0 keeps idx at 0, so traveled stays 0
-            # and ease-in pins the whole connector at 5%. That mop-up is not
-            # a route start — run it at full segment speed.
+            # Heading back to waypoint 0 is not a route start. The time-based
+            # ease-in would crawl that connector; run it at full segment speed.
             mop_up = (
                 idx == 0
                 and len(self._waypoints) >= 2
-                and self._dist_xz(cur, self._waypoints[0]) > float(self._arrive_threshold)
+                and self._dist_xz(cur, self._waypoints[0]) > self._arrive_threshold_for(0)
             )
             if mop_up:
                 ease_scale = 1.0
             else:
                 ease_scale = self._ease_speed_scale(traveled_xz, total_xz)
+            self._move_elapsed_s += float(dt)
             time_budget = float(dt) * ease_scale
             street_pace = self._street_pace_mult() if mop_up else None
             seg_speeds = self._segment_speeds

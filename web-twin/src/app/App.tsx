@@ -6,6 +6,7 @@ import { ChromeNav } from '../features/chrome/ChromeNav';
 import { ControlsMenu } from '../features/chrome/ControlsMenu';
 import { GuideChatOverlay } from '../features/chat/GuideChatOverlay';
 import { LiveVenueStatusDialog } from '../features/cctv/LiveVenueStatusDialog';
+import { readCityEngine, writeCityEngine, type CityEngine } from '../features/map/cityEngine';
 import { ModeStage } from '../features/map/ModeStage';
 import { GateDebugPanel } from '../features/navigation/GateDebugPanel';
 import { RouteBar } from '../features/navigation/RouteBar';
@@ -63,6 +64,7 @@ export function App({ pendingShareBundle }: AppProps) {
   const menuId = useId();
   const [filter, setFilter] = useState<PinFilterState>(DEFAULT_PIN_FILTER);
   const [mode, setMode] = useState<StageMode>(requestedMode === 'venue' || deepLinkSeat ? 'venue' : 'map');
+  const [cityEngine, setCityEngine] = useState<CityEngine>(readCityEngine);
   const [arenaChrome, setArenaChrome] = useState(requestedMode === 'venue' || Boolean(deepLinkSeat));
   const [venueCamera, setVenueCamera] = useState<VenueCameraMode>('overview');
   const [selectedPin, setSelectedPin] = useState<CmsPin | null>(null);
@@ -212,8 +214,14 @@ export function App({ pendingShareBundle }: AppProps) {
       setMode('venue');
       return;
     }
+    if (cityEngine === 'cesium') return;
     setMode('walk');
-  }, [arenaChrome, mode]);
+  }, [arenaChrome, cityEngine, mode]);
+  const selectCityEngine = useCallback((engine: CityEngine) => {
+    writeCityEngine(engine);
+    setCityEngine(engine);
+    if (engine === 'cesium') setMode((current) => (current === 'walk' ? 'map' : current));
+  }, []);
   const closePin = useCallback(() => setSelectedPin(null), []);
   const closeMedia = useCallback(() => setSelectedMedia(null), []);
   const clearRoute = useCallback(() => {
@@ -414,6 +422,7 @@ export function App({ pendingShareBundle }: AppProps) {
         mode={mode}
         arenaChrome={arenaChrome}
         venueCamera={venueCamera}
+        outdoorWalk={cityEngine === 'mapbox'}
         onToggleMenu={toggleMenu}
         onToggleView={toggleView}
       />
@@ -426,6 +435,7 @@ export function App({ pendingShareBundle }: AppProps) {
       <main id="main-content" className="app-main" tabIndex={-1}>
         <ModeStage
           mode={mode}
+          cityEngine={cityEngine}
           pins={visiblePins}
           onSelectPin={setSelectedPin}
           mapEnabled={Boolean(env.mapboxToken)}
@@ -470,7 +480,12 @@ export function App({ pendingShareBundle }: AppProps) {
           onClear={clearRoute}
         />
       ) : null}
-      <SettingsDialog open={settingsOpen} onClose={closeSettings} />
+      <SettingsDialog
+        open={settingsOpen}
+        cityEngine={cityEngine}
+        onCityEngineChange={selectCityEngine}
+        onClose={closeSettings}
+      />
       <ControlsMenu
         id={menuId}
         open={menuOpen}

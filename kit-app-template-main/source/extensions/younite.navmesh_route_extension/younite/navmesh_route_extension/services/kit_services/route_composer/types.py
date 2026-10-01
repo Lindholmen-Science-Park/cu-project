@@ -45,11 +45,11 @@ def island_label(island_id: Optional[str]) -> str:
 
 # Per-segment speed multipliers applied to ComposedRoute.segment_speeds.
 # 1.0 is the auto-mover indoor base (`PointClickAutoMover.BASE_WALK_SPEED_M_PER_S`
-# = 1.4 m/s). OSM street legs run at half the old 15 m/s city pace.
+# = 2.0 m/s; keep in sync). OSM street legs run at half the old 15 m/s city pace.
 # NavMesh legs always stay at 1.0, also on hybrid routes. Only the OSM
 # leg (including its ``bridge`` gate jumps) runs at street pace.
 OSM_TARGET_SPEED_M_PER_S = 7.5
-AUTO_MOVER_BASE_WALK_M_PER_S = 1.4
+AUTO_MOVER_BASE_WALK_M_PER_S = 2.0
 OSM_SEGMENT_SPEED = OSM_TARGET_SPEED_M_PER_S / AUTO_MOVER_BASE_WALK_M_PER_S
 NAVMESH_SEGMENT_SPEED = 1.0
 
