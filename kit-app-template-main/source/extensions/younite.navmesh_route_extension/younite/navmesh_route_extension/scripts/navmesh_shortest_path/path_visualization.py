@@ -38,39 +38,42 @@ def _sphere_kind(cls: str) -> str:
     return "street"
 
 
-def _nearest_segment_kind(
-    source: List, classes: List[str], x: float, z: float,
-) -> str:
-    """Kind of the source segment closest to ``(x, z)``."""
-    best_d = float("inf")
-    best = "navmesh"
-    for i in range(len(source) - 1):
-        ax, az = float(source[i][0]), float(source[i][2])
-        bx, bz = float(source[i + 1][0]), float(source[i + 1][2])
-        dx, dz = bx - ax, bz - az
-        len2 = dx * dx + dz * dz
-        t = 0.0 if len2 < 1e-8 else max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / len2))
-        px, pz = ax + dx * t, az + dz * t
-        d = (x - px) ** 2 + (z - pz) ** 2
-        if d < best_d:
-            best_d = d
-            best = _sphere_kind(classes[i] if i < len(classes) else "")
-    return best
+def _seg_dist2(source: List, i: int, x: float, z: float) -> float:
+    ax, az = float(source[i][0]), float(source[i][2])
+    bx, bz = float(source[i + 1][0]), float(source[i + 1][2])
+    dx, dz = bx - ax, bz - az
+    len2 = dx * dx + dz * dz
+    t = 0.0 if len2 < 1e-8 else max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / len2))
+    px, pz = ax + dx * t, az + dz * t
+    return (x - px) ** 2 + (z - pz) ** 2
 
 
 def _kinds_for_display(
     display: List, source: List, classes: Optional[List[str]],
 ) -> List[str]:
-    """One kind per display segment. All ``navmesh`` when classes do not line up."""
+    """One kind per display segment. All ``navmesh`` when classes do not line up.
+
+    Display follows the same polyline in order, so the closest source segment
+    only moves forward. One pass, not a search of every segment per sphere.
+    """
     n = max(0, len(display) - 1)
-    if not classes or len(source) < 2 or len(classes) != len(source) - 1:
+    n_src = len(source) - 1
+    if not classes or n_src < 1 or len(classes) != n_src:
         return ["navmesh"] * n
     out: List[str] = []
+    hint = 0
     for i in range(n):
         a, b = display[i], display[i + 1]
         mx = (float(a[0]) + float(b[0])) * 0.5
         mz = (float(a[2]) + float(b[2])) * 0.5
-        out.append(_nearest_segment_kind(source, classes, mx, mz))
+        best_d = _seg_dist2(source, hint, mx, mz)
+        while hint + 1 < n_src:
+            nxt = _seg_dist2(source, hint + 1, mx, mz)
+            if nxt > best_d:
+                break
+            hint += 1
+            best_d = nxt
+        out.append(_sphere_kind(classes[hint] if hint < len(classes) else ""))
     return out
 
 

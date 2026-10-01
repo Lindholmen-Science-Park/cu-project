@@ -71,12 +71,21 @@ class BridgesMixin:
             )
         return [(f"{GATEWAY_LABEL}{gid}", gpos, nid) for _, gid, gpos, nid, *_ in scored]
 
-    def _direct_bridge_point(self, off_mesh: Vec3, *, island: str) -> Optional[Vec3]:
-        """Nearest plaza NavMesh point when a short outdoor step reaches it."""
+    def _direct_bridge_point(
+        self, off_mesh: Vec3, on_mesh: Vec3, *, island: str,
+    ) -> Optional[Vec3]:
+        """Nearest plaza NavMesh point when a short outdoor step reaches it.
+
+        Both the street point and the on-mesh endpoint must be within
+        ``_DIRECT_BRIDGE_MAX_M``. A city click that merely lands near the
+        mesh edge is not a step-on — the walk across the venue belongs
+        to a gateway.
+        """
         nm_pt = self._nearest_navmesh_point(off_mesh)
         if nm_pt is None:
             return None
-        if xz_dist2(nm_pt, off_mesh) > _DIRECT_BRIDGE_MAX_M * _DIRECT_BRIDGE_MAX_M:
+        limit2 = _DIRECT_BRIDGE_MAX_M * _DIRECT_BRIDGE_MAX_M
+        if xz_dist2(nm_pt, off_mesh) > limit2 or xz_dist2(nm_pt, on_mesh) > limit2:
             return None
         if self._identify_island(nm_pt) not in (island, None):
             return None
@@ -128,17 +137,18 @@ class BridgesMixin:
         mode: str,
         is_stale: Optional[Callable[[], bool]] = None,
     ) -> List[Tuple[str, Vec3, Optional[str]]]:
-        """Direct step-on, then gateways (with their street node), then legacy."""
+        """Direct step-on, else the single best gateway, else legacy."""
         out: List[Tuple[str, Vec3, Optional[str]]] = []
         if island == DEFAULT_ISLAND:
-            direct = self._direct_bridge_point(off_mesh, island=island)
+            direct = self._direct_bridge_point(off_mesh, on_mesh, island=island)
             if direct is not None:
                 out.append((DIRECT_LABEL, direct, None))
-            out.extend(
-                self._ranked_gateways(
+            else:
+                ranked = self._ranked_gateways(
                     off_mesh, on_mesh, mode=mode, is_stale=is_stale,
                 )
-            )
+                if ranked:
+                    out.append(ranked[0])
         if out:
             return out
         for label, pt in self._candidate_bridges(
