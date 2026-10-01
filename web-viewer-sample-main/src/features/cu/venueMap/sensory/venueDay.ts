@@ -14,6 +14,28 @@ export function venueCalendarDay(offsetDays = 0): string {
     return shiftIsoDay(today, offsetDays);
 }
 
+/** Hours the estimate chart covers (08:00 → 00:00). Kit uses the same range. */
+export const ESTIMATE_FIRST_HOUR = 8;
+export const ESTIMATE_LAST_HOUR = 23;
+
+/** Current Stockholm hour, 0–23. */
+export function venueCurrentHour(): number {
+    const hour = new Intl.DateTimeFormat('en-GB', {
+        timeZone: VENUE_TIME_ZONE,
+        hour: '2-digit',
+        hourCycle: 'h23',
+    }).format(new Date());
+    return Number(hour) % 24;
+}
+
+export function clampEstimateHour(hour: number): number {
+    return Math.max(ESTIMATE_FIRST_HOUR, Math.min(ESTIMATE_LAST_HOUR, hour));
+}
+
+export function formatVenueHour(hour: number): string {
+    return `${String(hour % 24).padStart(2, '0')}:00`;
+}
+
 export function shiftIsoDay(iso: string, offsetDays: number): string {
     const [year, month, day] = iso.split('-').map(Number);
     const shifted = new Date(Date.UTC(year, month - 1, day + offsetDays));

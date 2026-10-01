@@ -59,6 +59,7 @@ const SILENT_EVENT_TYPES = new Set([
     'interactionPointsSync',
     'sceneListSync',
     'cameraDataVisualizationMapOverlay',
+    'cameraDataVisualizationMapEstimate',
 ]);
 
 export function shouldLogEvent(event: any): boolean {

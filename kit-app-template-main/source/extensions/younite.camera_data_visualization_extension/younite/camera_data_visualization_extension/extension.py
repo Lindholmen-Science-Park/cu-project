@@ -27,10 +27,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._heatmap_active = False
         self._density_cloud_active = False
         self._tracker_active = False
-        self._map_overlay_active = False
-        self._map_overlay_building = False
-        self._map_overlay_ready_at = 0.0
-        self._map_overlay_key = None
+        self._reset_map_overlay_state()
         self._footprint = None
         self._detection_map = None
         self._data_path: Optional[Path] = None
@@ -107,8 +104,7 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 self._stop_mode("density_cloud")
             if self._tracker_active:
                 self._stop_mode("tracker")
-            if self._map_overlay_active:
-                self._stop_mode("map_overlay")
+            self._stop_mode("map_overlay")
         except Exception:
             pass
         if getattr(self, "_subs", None) is not None:
@@ -116,12 +112,25 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         self._heatmap_active = False
         self._density_cloud_active = False
         self._tracker_active = False
-        self._map_overlay_active = False
-        self._map_overlay_building = False
-        self._map_overlay_ready_at = 0.0
-        self._map_overlay_key = None
+        self._cancel_map_overlay_tasks()
+        self._reset_map_overlay_state()
         self._footprint = None
         self._detection_map = None
+
+    def _reset_map_overlay_state(self) -> None:
+        self._map_overlay_active = False
+        self._map_overlay_gen = 0
+        self._map_overlay_key = None
+        self._map_overlay_ready_at = 0.0
+        self._map_overlay_task = None
+        self._map_estimate_task = None
+        self._map_estimate_key = None
+        self._map_estimate_sent_at = 0.0
+
+    def _cancel_map_overlay_tasks(self) -> None:
+        for task in (getattr(self, "_map_overlay_task", None), getattr(self, "_map_estimate_task", None)):
+            if task is not None and not task.done():
+                task.cancel()
 
     def _get_extension_data_path(self) -> Path:
         if self._data_path is not None and self._data_path.exists():
@@ -259,7 +268,14 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
             self._stop_mode("density_cloud")
 
     def _start_map_overlay(self, request: Optional[dict] = None) -> None:
-        """CCTV crowd grids. window=live is the last few minutes; window=range is up to a week."""
+        """Crowd + sound layers for the venue map.
+
+        Live = the last few minutes. A period = each camera's tracker rows for
+        those full days, drawn the same way as live. The hourly chart is paused:
+        an hour on the request is ignored, and _build_map_estimate is not started.
+        HTTP runs on a worker thread; projection and dispatch return to the main loop.
+        """
+        import asyncio
         import time
 
         request = request or {}
@@ -269,35 +285,94 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
         day = str(request.get("day") or "").strip() if window in ("day", "range") else ""
         end = str(request.get("end") or "").strip() if window == "range" else ""
         refresh = bool(request.get("refresh"))
+
         key = (window, day, end)
-        if self._map_overlay_building:
-            return
-        # The web retries while this call is still blocking. A live refresh sets refresh.
+        task = self._map_overlay_task
+        # The web repeats a start once to survive React strict mode; a live refresh sets refresh.
         if (
-            self._map_overlay_active
-            and key == getattr(self, "_map_overlay_key", None)
-            and not refresh
-            and (time.time() - getattr(self, "_map_overlay_ready_at", 0.0)) < 20.0
+            not refresh
+            and key == self._map_overlay_key
+            and ((task is not None and not task.done()) or time.time() - self._map_overlay_ready_at < 20.0)
         ):
             return
-        self._map_overlay_building = True
-        try:
-            if self._map_overlay_active:
-                from .map_overlay_runner import stop_map_overlay
-                stop_map_overlay()
-                self._map_overlay_active = False
+        if task is not None and not task.done():
+            task.cancel()
+        self._map_overlay_gen += 1
+        self._map_overlay_key = key
+        self._map_overlay_task = asyncio.ensure_future(
+            self._build_map_layers(self._map_overlay_gen, window, day, end)
+        )
 
-            from .map_overlay_runner import start_venue_map_overlays
-            started = start_venue_map_overlays(window=window, day=day or None, end=end or None)
-            self._map_overlay_active = bool(started)
-            self._map_overlay_key = key if started else None
-            self._map_overlay_ready_at = time.time() if started else 0.0
+    async def _build_map_layers(self, gen: int, window: str, day: str, end: str) -> None:
+        import asyncio
+        import time
+
+        from . import map_overlay_runner as overlay
+        from . import sensory_estimate as estimate
+
+        loop = asyncio.get_event_loop()
+        # Echoed on every reply so the web can tell which request finished.
+        meta = {"window": window, "day": day, "end": end, "hour": None}
+        try:
+            days = estimate.resolve_days(window, day or None, end or None)
+            if days is None:
+                overlay.dispatch_layers([], meta)
+                return
+            cameras = overlay.discover_cctv_cameras()
+            serials = [serial for _camera_id, _prim_path, serial in cameras]
+            if window == "live":
+                tracker, sound = await loop.run_in_executor(None, overlay.fetch_live_events, serials)
+            else:
+                windows = estimate.period_windows(days)
+                tracker, sound = await loop.run_in_executor(
+                    None, overlay.fetch_period_events, serials, windows
+                )
+            if gen != self._map_overlay_gen:
+                return
+            layers = overlay.build_live_layers(cameras, tracker, sound)
+            overlay.dispatch_layers(layers, meta)
+            self._map_overlay_active = True
+            self._map_overlay_ready_at = time.time()
+        except asyncio.CancelledError:
+            raise
         except Exception as e:
-            print(f"[camera_data_viz] Failed to start map_overlay: {e}")
+            print(f"[camera_data_viz] Failed to build map_overlay: {e}")
             import traceback
             traceback.print_exc()
-        finally:
-            self._map_overlay_building = False
+            if gen == self._map_overlay_gen:
+                overlay.dispatch_layers([], meta)
+
+    async def _build_map_estimate(self, key: str, window: str, day: str, end: str) -> None:
+        """Paused with the hourly chart. Do not schedule this until that chart is shown again."""
+        import asyncio
+        import time
+
+        from younite.messaging_core_extension.message_utils import dispatch_to_events2
+
+        from . import map_overlay_runner as overlay
+        from . import sensory_estimate as estimate
+
+        loop = asyncio.get_event_loop()
+        try:
+            days = estimate.resolve_days(window, day or None, end or None)
+            if not days:
+                return
+            serials = [serial for _camera_id, _prim_path, serial in overlay.discover_cctv_cameras()]
+            profile = await loop.run_in_executor(
+                None, estimate.profile_for, key, days, serials, window == "live"
+            )
+            if self._map_estimate_key != key:
+                return
+            dispatch_to_events2("cameraDataVisualizationMapEstimate", {"active": True, "key": key, **profile})
+            self._map_estimate_sent_at = time.time()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            print(f"[camera_data_viz] Failed to build map estimate: {e}")
+            import traceback
+            traceback.print_exc()
+            if self._map_estimate_key == key:
+                dispatch_to_events2("cameraDataVisualizationMapEstimate", {"active": True, "key": key, "hours": []})
 
     def _start_mode(
         self,
@@ -452,12 +527,16 @@ class CameraDataVisualizationExtension(omni.ext.IExt):
                 dispatch_to_events2("cameraDataVisualizationTrackerStatus", {"active": False})
 
             elif mode == "map_overlay":
+                self._cancel_map_overlay_tasks()
+                self._map_overlay_gen += 1
+                self._map_overlay_key = None
+                self._map_estimate_key = None
+                self._map_estimate_sent_at = 0.0
                 if not self._map_overlay_active:
                     return
                 from .map_overlay_runner import stop_map_overlay
                 stop_map_overlay()
                 self._map_overlay_active = False
-                self._map_overlay_key = None
 
         except Exception as e:
             print(f"[camera_data_viz] Failed to stop {mode}: {e}")

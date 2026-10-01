@@ -9,6 +9,8 @@ import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibili
 import { useSheetDismissSwipe } from '../../streaming/hooks/useSheetDismissSwipe';
 import '../../streaming/hooks/sheetDismissSwipe.css';
 import { clampVenueRange, SENSORY_HISTORY_DAYS, SENSORY_RANGE_DAYS } from './sensory/venueDay';
+// Hourly estimate chart is paused. Restore VenueMapSensoryEstimateChart from ./sensory when it returns.
+import type { VenueMapSensoryKind } from './sensory/types';
 import VenueMapSensorySourceDropdown from './VenueMapSensorySourceDropdown';
 import type { VenueMapSensorySource } from './VenueMapSensorySourceDropdown';
 import './VenueMapSensorySheet.css';
@@ -20,11 +22,15 @@ interface VenueMapSensorySheetProps {
     onShownChange: (next: boolean) => void;
     source: VenueMapSensorySource;
     onSourceChange: (next: VenueMapSensorySource) => void;
+    /** Dev flag. Off shows Live as a label and hides the period picker. */
+    allowTimePeriod?: boolean;
     rangeFrom: string;
     rangeTo: string;
     onRangeChange: (from: string, to: string) => void;
     dayMin: string;
     dayMax: string;
+    kind: VenueMapSensoryKind;
+    onKindChange: (next: VenueMapSensoryKind) => void;
     onClose: () => void;
 }
 
@@ -33,11 +39,14 @@ const VenueMapSensorySheet: React.FC<VenueMapSensorySheetProps> = ({
     onShownChange,
     source,
     onSourceChange,
+    allowTimePeriod = false,
     rangeFrom,
     rangeTo,
     onRangeChange,
     dayMin,
     dayMax,
+    kind,
+    onKindChange,
     onClose,
 }) => {
     const { t } = useTranslation();
@@ -103,7 +112,16 @@ const VenueMapSensorySheet: React.FC<VenueMapSensorySheetProps> = ({
 
                 <div className="vm-sensory-body">
                     <div className="vm-sensory-toolbar">
-                        <VenueMapSensorySourceDropdown source={source} onSourceChange={onSourceChange} />
+                        {allowTimePeriod ? (
+                            <VenueMapSensorySourceDropdown source={source} onSourceChange={onSourceChange} />
+                        ) : (
+                            <div className="vm-sensory-source vm-sensory-live-only">
+                                <span className="vm-sensory-live-only-value">
+                                    <SettingsEventCalendarIcon />
+                                    {t('venueMap.sensoryLive')}
+                                </span>
+                            </div>
+                        )}
                         <div className="vm-sensory-show">
                             <span className="vm-sensory-show-state" aria-hidden>
                                 {shown ? t('common.on') : t('common.off')}
@@ -116,7 +134,7 @@ const VenueMapSensorySheet: React.FC<VenueMapSensorySheetProps> = ({
                             />
                         </div>
                     </div>
-                    {source === 'range' ? (
+                    {allowTimePeriod && source === 'range' ? (
                         <>
                         <div className="vm-sensory-day-fields">
                             <div className="vm-sensory-day-field">
@@ -173,25 +191,30 @@ const VenueMapSensorySheet: React.FC<VenueMapSensorySheetProps> = ({
                         </>
                     ) : null}
 
-                    <div className="vm-sensory-modes" role="group" aria-label={t('venueMap.sensoryData')}>
-                        <button
-                            type="button"
-                            className={`vm-sensory-mode${shown ? ' vm-sensory-mode--on' : ''}`}
-                            aria-pressed={shown}
-                            disabled={!shown}
-                            onClick={() => onShownChange(true)}
-                        >
-                            <VenueMapCrowdIcon aria-hidden />
-                            <span>{t('venueMap.crowdDensity')}</span>
-                        </button>
-                        <button
-                            type="button"
-                            className="vm-sensory-mode"
-                            disabled
-                        >
-                            <VenueMapLoudIcon aria-hidden />
-                            <span>{t('venueMap.sensorySoundLevel')}</span>
-                        </button>
+                    <div className="vm-sensory-card">
+                        <div className="vm-sensory-modes" role="group" aria-label={t('venueMap.sensoryData')}>
+                            <button
+                                type="button"
+                                className={`vm-sensory-mode${shown && kind === 'crowd' ? ' vm-sensory-mode--on' : ''}`}
+                                aria-pressed={shown && kind === 'crowd'}
+                                disabled={!shown}
+                                onClick={() => onKindChange('crowd')}
+                            >
+                                <VenueMapCrowdIcon aria-hidden />
+                                <span>{t('venueMap.crowdDensity')}</span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`vm-sensory-mode vm-sensory-mode--sound${shown && kind === 'sound' ? ' vm-sensory-mode--on' : ''}`}
+                                aria-pressed={shown && kind === 'sound'}
+                                disabled={!shown}
+                                onClick={() => onKindChange('sound')}
+                            >
+                                <VenueMapLoudIcon aria-hidden />
+                                <span>{t('venueMap.sensorySoundLevel')}</span>
+                            </button>
+                        </div>
+                        {/* Hourly estimate chart paused. Restore VenueMapSensoryEstimateChart here. */}
                     </div>
                 </div>
             </div>

@@ -95,3 +95,20 @@
 .vm-crowd-meter-seg--high .vm-crowd-meter-seg-label {
     color: #fff;
 }
+
+.vm-crowd-meter--sound .vm-crowd-meter-seg--low {
+    background: #fac4a0;
+}
+
+.vm-crowd-meter--sound .vm-crowd-meter-seg--mid {
+    background: #f2854a;
+}
+
+.vm-crowd-meter--sound .vm-crowd-meter-seg--high {
+    background: #c4400c;
+}
+
+.vm-crowd-meter-scale svg {
+    flex-shrink: 0;
+    display: block;
+}

@@ -1,5 +1,5 @@
 ---
-description: CU venue map — schematic overlay, Find on map, toilet/quiet/emergency exit pins, live player arrow, XZ→SVG. Not bird-eye 3D pins (map-markers).
+description: CU venue map — schematic overlay, Find on map, amenity pins, live player arrow, sensory crowd/sound squares. Not bird-eye 3D pins (map-markers).
 status: stable
 ---
 
@@ -10,7 +10,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 ## Invariants
 - Schematic overlay, not bird-eye 3D pins (`map-markers.mdc`). World XZ → SVG via `worldToVenueMap.ts` / `VENUE_MAP_CONFIG` (`svgUnitsPerWorldUnit` **2.67** px per USD metre). Plan origin is Kit seat-bbox only — do not hardcode a web fallback.
 - Live player arrow from `lastPlayerPose` while the panel is open. Find on map is a filter sheet, not a new Kit projector. Default filter: toilets only (`DEFAULT_VENUE_MAP_FIND_FILTER` — ephemeral React state, not user prefs).
-- Sensory toggle hides amenity pins and streams crowd heatmap on the schematic (`camera-data-visualization.mdc`).
+- Sensory toggle hides amenity pins and draws crowd or sound squares on the schematic (`camera-data-visualization.mdc`). Live is the last few minutes. A time period piles each camera's tracker rows for those days and draws the busiest moment in each square, the same way as Live. The hourly chart stays commented out of the sheet and must not be fetched.
 
 ## Key files
 - `features/cu/venueMap/` (`VenueMapPanel.tsx`, `worldToVenueMap.ts`, `venueMapConfig.ts`)
@@ -28,7 +28,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 |---------|-----------|
 | **GF** (under hamburger, 16px gap) | Floor stub — disabled, no multi-floor logic yet |
 | **Find on map** | Opens swipeable filter sheet |
-| **Sensory data** | Opens a sheet. A dropdown chooses **Live** (last few minutes, refresh about once a minute) or **Time period** (up to 7 Stockholm days, within the last 90; From/To only then). The show-on-map switch sits beside that dropdown. Sound stays disabled. Closing the sheet leaves the overlay and the crowd legend. |
+| **Sensory data** | Opens a sheet. **Live** (last few minutes, refresh about once a minute) is always shown. **Time period** (up to 7 Stockholm days, within the last 90; From/To only then) is behind the Cameras dev flag and starts on for the session. Crowd and sound are separate modes. The hourly chart is commented out in `VenueMapSensorySheet` and is not fetched. Closing the sheet leaves the overlay and the legend. |
 
 ## Module layout
 
@@ -37,7 +37,7 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 | File | Role |
 |------|------|
 | `VenueMapPanel.tsx` / `.css` | Full-screen dialog, pins, GF stub, footer actions |
-| `VenueMapSensorySheet.tsx` / `.css` | Sensory sheet: Live / Time period dropdown, dates, show-on-map switch, crowd and sound buttons |
+| `VenueMapSensorySheet.tsx` / `.css` | Sensory sheet: Live / Time period, dates, show-on-map switch, crowd and sound. Hourly chart JSX is commented out; `sensory/VenueMapSensoryEstimateChart.tsx` stays for later |
 | `VenueMapSensorySourceDropdown.tsx` | Live / Time period listbox (event-dropdown chrome, not CMS events) |
 | `venueMapFilter.ts` | Client-side pin visibility from filter state |
 | `VenueMapPoiSheet.tsx` | Inline bottom POI sheet (bookmark, directions, teleport, metadata rows) |
@@ -62,9 +62,10 @@ Full-screen **2D schematic** (not bird-eye projection) opened from the CU contro
 | `kitRequests.ts` | `cameraDataVisualizationRequest` start/stop for `map_overlay` |
 | `eventBus.ts` | In-process bus between handler and hook |
 | `useVenueMapSensoryOverlay.ts` | Toggle lifecycle + strict-mode retry |
-| `heatmapField.ts` | Shared people-per-square-metre bands (≤1, 2–3, ≥4) |
+| `heatmapField.ts` | Crowd bands (≤1, 2–3, ≥4 people/m²) and sound bands (<55, 55–70, ≥70 dB) |
 | `drawOverlay.ts` | Pure canvas draw (no React) |
-| `VenueMapSensoryStack.tsx` | One canvas; overlapping cameras keep the higher people-per-square-metre cell |
+| `VenueMapSensoryStack.tsx` | One canvas; overlapping cameras keep the higher cell |
+| `VenueMapSensoryEstimateChart.tsx` | Hourly chart, kept on disk and commented out of the sheet. Not fetched. |
 | `VenueMapSensoryOverlay.tsx` / `.css` | Single-layer canvas |
 | `VenueMapCrowdDensityMeter.tsx` / `.css` | Low → High legend |
 
@@ -99,14 +100,16 @@ Player (parallel):
 ```
 Sensory ON
   → Web: cameraDataVisualizationRequest { action: "start", mode: "map_overlay", playback: "timeline", window: "live"|"range", day?: "YYYY-MM-DD", end?: "YYYY-MM-DD", refresh?: true }
-  → Kit: place CCTV tracker pixels on the ground (1920×1080 frame, drop past 48 m, clip to that camera's footprint)
-  → one cameraDataVisualizationMapOverlay per camera { bbox, hullXz, gridW/H, values[], unit: "peoplePerM2" }
-  → values are the busiest 1 m count inside each 3 m patch (tracker id once per 30 s). Bands ≤1, 2–3, ≥4 are the same for every camera.
-  → first message reset:true replaces layers; later messages merge by layerId
+  → Kit: every /World Camera with deviceSerial. Feet in the 0–1000 frame, onto footprint.ground_y, drop past 48 m, clip to that camera's hull.
+  → one cameraDataVisualizationMapOverlay per layer { layerId, kind: "crowd"|"sound", cameraId, bbox, hullXz, gridW/H, values[], unit }
+  → crowd values are the busiest 1 m count inside each 3 m patch (tracker id once per 30 s). Bands ≤1, 2–3, ≥4.
+  → sound values are that microphone's LEQ on every patch the camera sees. Bands <55, 55–70, ≥70 dB.
+  → first message reset:true replaces layers; later messages merge by layerId. Overlapping cameras keep the higher cell.
   → interactionHandlers → parseKitMapOverlayPayload → sensory eventBus → VenueMapSensoryStack
-  camera_cctv_* only. Live is the last 5 minutes and the web refreshes it about once a minute.
-  Time period is each Europe/Stockholm date from day through end, at most 7 days, not older than 90, one page per day.
-  A window can leave a patch just outside the wall.
+  Live: last 5 min tracker, last 10 min sound, up to 2 pages; the web refreshes about once a minute.
+  Time period: each Europe/Stockholm date from day through end, at most 7 days, not older than 90.
+  One tracker page per camera per day, one sound page for the whole span, drawn like Live (busiest moment, not an average).
+  Do not send hour or start the estimate chart fetch while VenueMapSensoryEstimateChart is commented out.
 Sensory OFF / panel close
   → cameraDataVisualizationRequest { action: "stop", mode: "map_overlay" }
 ```
@@ -114,7 +117,7 @@ Sensory OFF / panel close
 | Event | Direction | Payload |
 |-------|-----------|---------|
 | `cameraDataVisualizationRequest` | Web → Kit | `{ action, mode: "map_overlay", playback?: "timeline", window?: "live"|"range", day?: "YYYY-MM-DD", end?: "YYYY-MM-DD", refresh?: true }` |
-| `cameraDataVisualizationMapOverlay` | Kit → Web | `{ active, cameraId, bbox, hullXz, gridW, gridH, values, unit: "peoplePerM2" }` |
+| `cameraDataVisualizationMapOverlay` | Kit → Web | `{ active, reset?, layerId, kind, cameraId, bbox, hullXz, gridW, gridH, values, unit: "peoplePerM2"|"dB" }` |
 
 Subscribe **before** `sendMessage` in `useVenueMapMarkers` (race on fast Kit response).
 

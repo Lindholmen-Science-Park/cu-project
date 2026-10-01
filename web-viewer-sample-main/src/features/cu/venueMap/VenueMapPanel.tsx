@@ -14,6 +14,7 @@ import {
 } from './VenueMapIcons';
 import { SettingsMenuListIcon } from '../controls/settings-icons/SettingsIcons';
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
+import { PanelQuickLoadingOverlay } from '../../streaming/components/loading';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
 import locationArrowUrl from '@icons/figma/location_arrow.svg';
 import { VENUE_MAP_CONFIG, venueMapTransformRevision } from './venueMapConfig';
@@ -30,13 +31,21 @@ import {
     VenueMapSensoryStack,
     useVenueMapSensoryOverlay,
 } from './sensory';
-import { formatVenueDay, SENSORY_HISTORY_DAYS, SENSORY_RANGE_DAYS, venueCalendarDay } from './sensory/venueDay';
+import {
+    formatVenueDay,
+    SENSORY_HISTORY_DAYS,
+    SENSORY_RANGE_DAYS,
+    venueCalendarDay,
+} from './sensory/venueDay';
+import type { VenueMapSensoryKind } from './sensory/types';
 import type { VenueMapFindFilterState, VenueMapMarker, VenueMapPinType } from './venueMapTypes';
 import './VenueMapPanel.css';
 
 interface VenueMapPanelProps {
     onClose: () => void;
     onBackToMenu: () => void;
+    /** Dev Cameras toggle. Off keeps the sheet on Live, which is the citizen UI. */
+    showSensoryTimePeriod?: boolean;
 }
 
 const FloorCaretUp: React.FC = () => (
@@ -67,7 +76,7 @@ const PIN_ICON_URL: Record<VenueMapPinType, string> = {
     ticketOffice: venueMapPinTicketOfficeUrl,
 };
 
-const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) => {
+const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu, showSensoryTimePeriod = false }) => {
     const { t, i18n } = useTranslation();
     const dialogRef = useRef<HTMLDivElement>(null);
     const { markers, originXz, loading, error } = useVenueMapMarkers(true);
@@ -80,12 +89,28 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
     const [sensorySource, setSensorySource] = useState<'live' | 'range'>('live');
     const [sensoryFrom, setSensoryFrom] = useState(() => venueCalendarDay(1 - SENSORY_RANGE_DAYS));
     const [sensoryTo, setSensoryTo] = useState(() => venueCalendarDay(0));
-    const { sensoryState } = useVenueMapSensoryOverlay({
+    const [sensoryKind, setSensoryKind] = useState<VenueMapSensoryKind>('crowd');
+    const { sensoryState, layersLoading } = useVenueMapSensoryOverlay({
         enabled: sensoryActive,
         source: sensorySource,
         from: sensoryFrom,
         to: sensoryTo,
+        hour: null,
     });
+    const sensoryLayers = useMemo(() => {
+        const wanted = sensoryKind === 'sound' ? 'camera_sound_level' : 'camera_crowd_density';
+        return sensoryState?.layers.filter((layer) => layer.kind === wanted) ?? [];
+    }, [sensoryState, sensoryKind]);
+
+    const changeSensorySource = useCallback((next: 'live' | 'range') => {
+        setSensorySource(next);
+    }, []);
+
+    useEffect(() => {
+        if (!showSensoryTimePeriod && sensorySource !== 'live') {
+            setSensorySource('live');
+        }
+    }, [showSensoryTimePeriod, sensorySource]);
 
     const sheetOpen = selectedPrimPath !== null;
     const overlayOpen = findOnMapOpen || sheetOpen || sensorySheetOpen;
@@ -173,11 +198,11 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
 
     const liveStatus = sensoryActive
         ? sensorySource === 'range'
-            ? t('venueMap.sensoryActivePeriod', {
+            ? t(sensoryKind === 'sound' ? 'venueMap.sensoryActiveSoundPeriod' : 'venueMap.sensoryActiveCrowdPeriod', {
                 from: formatVenueDay(sensoryFrom, i18n.language),
                 to: formatVenueDay(sensoryTo, i18n.language),
             })
-            : t('venueMap.sensoryActiveLive')
+            : t(sensoryKind === 'sound' ? 'venueMap.sensoryActiveSoundLive' : 'venueMap.sensoryActiveLive')
         : loading
           ? t('venueMap.loadingMarkers')
           : error
@@ -290,8 +315,8 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                         alt=""
                         draggable={false}
                     />
-                    {sensoryActive && sensoryState?.layers.length ? (
-                        <VenueMapSensoryStack layers={sensoryState.layers} originXz={originXz} />
+                    {sensoryActive && sensoryLayers.length ? (
+                        <VenueMapSensoryStack layers={sensoryLayers} originXz={originXz} />
                     ) : null}
                     {!sensoryActive && placements.map(({ marker, xFrac, yFrac }) => {
                         const isSelected = selectedPrimPath === marker.primPath;
@@ -357,6 +382,7 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
 
             <div className="vm-crowd-meter-wrap" aria-hidden={!(sensoryActive && !sensorySheetOpen)}>
                 <VenueMapCrowdDensityMeter
+                    kind={sensoryKind}
                     className={sensoryActive && !sensorySheetOpen ? undefined : 'vm-crowd-meter--hidden'}
                     onOpen={sensoryActive && !sensorySheetOpen ? openSensorySheet : undefined}
                 />
@@ -400,7 +426,8 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     shown={sensoryActive}
                     onShownChange={setSensoryLive}
                     source={sensorySource}
-                    onSourceChange={setSensorySource}
+                    onSourceChange={changeSensorySource}
+                    allowTimePeriod={showSensoryTimePeriod}
                     rangeFrom={sensoryFrom}
                     rangeTo={sensoryTo}
                     onRangeChange={(from, to) => {
@@ -409,6 +436,8 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
                     }}
                     dayMin={venueCalendarDay(-SENSORY_HISTORY_DAYS)}
                     dayMax={venueCalendarDay(0)}
+                    kind={sensoryKind}
+                    onKindChange={setSensoryKind}
                     onClose={closeSensorySheet}
                 />
             )}
@@ -424,6 +453,11 @@ const VenueMapPanel: React.FC<VenueMapPanelProps> = ({ onClose, onBackToMenu }) 
             <p id="vm-panel-live" className="vm-panel-live" aria-live="polite">
                 {liveStatus}
             </p>
+
+            <PanelQuickLoadingOverlay
+                active={layersLoading}
+                message={t('venueMap.sensoryLoading')}
+            />
         </div>
     );
 };
