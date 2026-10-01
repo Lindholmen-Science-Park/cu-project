@@ -6,7 +6,6 @@ from typing import List, Optional, Tuple
 from .context import ComposeContext
 from .finalize import finalize_route
 from .geometry import xz_dist2
-from .osm_classes import stitch_osm_leg
 from .types import DEFAULT_ISLAND, ComposedLeg, ComposedRoute, Vec3
 
 # A via farther than this from the outside node is a different graph node.
@@ -235,22 +234,17 @@ class ShortcutsMixin:
         """
         end_island = self._identify_island(end) or DEFAULT_ISLAND
         mode = self._active_osm_mode()
-        for label, bridge in self._candidate_bridges(
-            start, island=end_island, start_pos=end,
+        for label, bridge, gate_node in self._bridge_plan(
+            start, end, island=end_island, mode=mode, is_stale=ctx.is_stale,
         ):
             indoor = self._guided_indoor_from_bridge(
                 bridge, end, plan, ctx, end_island,
             )
             if indoor is None or not indoor.legs:
                 continue
-            osm_res = self._osm.plan(
-                start, bridge, ctx.is_stale, mode=mode, prefer_walkways=True,
-            )
-            if osm_res is None:
-                continue
-            osm_pts, osm_classes = osm_res
-            osm_leg = stitch_osm_leg(
-                osm_pts, osm_classes, start, bridge, trim="trailing",
+            osm_leg = self._handover_street_leg(
+                start, bridge, ctx, mode=mode, label=label, gate_node=gate_node,
+                gate_is_head=False,
             )
             if osm_leg is None:
                 continue

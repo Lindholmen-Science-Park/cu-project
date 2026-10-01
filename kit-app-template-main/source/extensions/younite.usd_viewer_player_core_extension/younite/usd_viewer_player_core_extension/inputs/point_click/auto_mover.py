@@ -12,6 +12,25 @@ from .ease_helpers import ease_scale_remaining, ease_scale_traveled
 # either way — the log is purely a developer convenience).
 _LOG_PATH_CLASS: bool = True
 
+# OSM / handover classes (keep in sync with route_composer ``OSM_PATH_CLASSES``).
+# A mop-up toward the polyline (player is not yet on waypoint 0) uses the
+# street pace already stored on those segments.
+_STREET_PACE_CLASSES = frozenset({
+    "bridge",
+    "pedestrian",
+    "steps",
+    "residential",
+    "arterial",
+    "highway",
+    "service",
+    "tram",
+    "light_rail",
+    "rail_heavy",
+})
+
+# A later waypoint must be this much nearer than waypoint 0 to skip ahead.
+_FORWARD_SKIP_MARGIN_M = 0.75
+
 
 class PointClickAutoMover:
     """
@@ -89,6 +108,7 @@ class PointClickAutoMover:
         # or empty when the producer omits it. Drives the transition log
         # + ``playerPathClassChange`` event below.
         self._segment_classes: List[str] = []
+        self._navmesh_area: str = ""
         self._last_class: Optional[str] = None
         self._wp_idx = 0
         self._last_updated_ms = int(time.time() * 1000)
@@ -114,6 +134,7 @@ class PointClickAutoMover:
         self._waypoints = []
         self._segment_speeds = []
         self._segment_classes = []
+        self._navmesh_area = ""
         self._last_class = None
         self._wp_idx = 0
         self._smoothed_yaw = None
@@ -256,6 +277,7 @@ class PointClickAutoMover:
                 if len(seg_classes_raw) == expected:
                     seg_classes = [str(c or "") for c in seg_classes_raw]
             self._segment_classes = seg_classes
+            self._navmesh_area = str(payload.get("navmeshArea") or "")
 
             mn_raw = payload.get("arrivalAabbMin")
             mx_raw = payload.get("arrivalAabbMax")
@@ -386,7 +408,26 @@ class PointClickAutoMover:
                 idx += 1
                 continue
             break
+        # Still aimed at the route origin, but a later vertex is closer:
+        # the player already walked toward the OSM line. Continue there
+        # instead of turning around to the start.
+        if idx == 0 and n >= 3:
+            d0 = self._dist_xz(pos, waypoints[0])
+            best_i = min(range(1, n), key=lambda i: self._dist_xz(pos, waypoints[i]))
+            if self._dist_xz(pos, waypoints[best_i]) + _FORWARD_SKIP_MARGIN_M < d0:
+                return best_i
         return min(idx, n - 1)
+
+    def _street_pace_mult(self) -> Optional[float]:
+        """Street pace for the mop-up to waypoint 0, only when the route starts on the street.
+
+        An indoor first segment keeps its own (NavMesh 1×) speed.
+        """
+        speeds = self._segment_speeds
+        classes = self._segment_classes
+        if not speeds or not classes or classes[0] not in _STREET_PACE_CLASSES:
+            return None
+        return speeds[0] if speeds[0] > 1.01 else None
 
     def _polyline_length_xz(self, waypoints: List[Tuple[float, float, float]]) -> float:
         total = 0.0
@@ -483,6 +524,31 @@ class PointClickAutoMover:
     # Path-class transition event
     # ------------------------------------------------------------------
 
+    def _bridge_toward(self, seg_i: int) -> Optional[str]:
+        """``osm`` or ``navmesh``: the first real class after this bridge run.
+
+        A bridge at the end of the route looks backward instead (leaving
+        the street means the mesh, leaving the mesh means the street).
+        """
+        classes = self._segment_classes
+
+        def _kind(cls: str) -> Optional[str]:
+            if cls == "navmesh":
+                return "navmesh"
+            if cls in _STREET_PACE_CLASSES and cls != "bridge":
+                return "osm"
+            return None
+
+        for j in range(seg_i + 1, len(classes)):
+            found = _kind(classes[j] or "")
+            if found:
+                return found
+        for j in range(seg_i - 1, -1, -1):
+            found = _kind(classes[j] or "")
+            if found:
+                return "navmesh" if found == "osm" else "osm"
+        return None
+
     def _emit_path_class_change(
         self, prev: Optional[str], nxt: str, seg_idx: int,
     ) -> None:
@@ -507,15 +573,19 @@ class PointClickAutoMover:
             return
         try:
             register_outbound_events(["playerPathClassChange"])
-            dispatch_to_events2(
-                "playerPathClassChange",
-                {
-                    "prev": prev,
-                    "next": nxt,
-                    "segIdx": seg_idx,
-                    "routeId": self._route_id,
-                },
-            )
+            payload = {
+                "prev": prev,
+                "next": nxt,
+                "segIdx": seg_idx,
+                "routeId": self._route_id,
+            }
+            if nxt == "bridge":
+                toward = self._bridge_toward(seg_idx)
+                if toward:
+                    payload["bridgeTo"] = toward
+                if toward == "navmesh" and self._navmesh_area:
+                    payload["venueName"] = self._navmesh_area
+            dispatch_to_events2("playerPathClassChange", payload)
         except Exception:
             pass
 
@@ -611,8 +681,20 @@ class PointClickAutoMover:
             if total_xz <= 1e-6 and len(self._waypoints) >= 2:
                 total_xz = self._polyline_length_xz(self._waypoints)
                 self._route_total_len_xz = total_xz
-            ease_scale = self._ease_speed_scale(traveled_xz, total_xz)
+            # Heading back to waypoint 0 keeps idx at 0, so traveled stays 0
+            # and ease-in pins the whole connector at 5%. That mop-up is not
+            # a route start — run it at full segment speed.
+            mop_up = (
+                idx == 0
+                and len(self._waypoints) >= 2
+                and self._dist_xz(cur, self._waypoints[0]) > float(self._arrive_threshold)
+            )
+            if mop_up:
+                ease_scale = 1.0
+            else:
+                ease_scale = self._ease_speed_scale(traveled_xz, total_xz)
             time_budget = float(dt) * ease_scale
+            street_pace = self._street_pace_mult() if mop_up else None
             seg_speeds = self._segment_speeds
 
             while time_budget > 1e-6 and idx < len(self._waypoints):
@@ -643,6 +725,10 @@ class PointClickAutoMover:
                     if seg_speeds and seg_idx < len(seg_speeds)
                     else 1.0
                 )
+                # Off the polyline, aimed at the origin. Match the
+                # navmesh→OSM bridge pace instead of the indoor 1×.
+                if idx == 0 and street_pace is not None:
+                    seg_mult = street_pace
                 seg_speed = base_speed * seg_mult
                 if seg_speed <= 1e-6:
                     # Defensive: a zero-speed segment would deadlock the loop.

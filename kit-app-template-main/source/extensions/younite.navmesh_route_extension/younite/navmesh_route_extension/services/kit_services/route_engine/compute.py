@@ -6,6 +6,7 @@ from typing import Dict, List, Optional, Tuple
 
 from ....scripts.navmesh_shortest_path import smooth_path_xz
 from ..route_composer import compose_with_measure, get_route_composer
+from ..route_composer.types import OSM_PATH_CLASSES, OSM_SEGMENT_SPEED, island_label
 from ..route_measure import DEFAULT_WALK_SPEED_M_PER_S, RouteMeasure
 from ..route_measure.guided_route_progress import (
     GUIDED_REJOIN_MAX_LATERAL_M,
@@ -17,6 +18,9 @@ from ..route_measure.guided_route_progress import (
 )
 from .constants import ENABLE_VALIDATED_STRAIGHTEN_CALCULATED_ROUTES
 from .types import Vec3
+
+def _path_has_osm(classes: Optional[List[str]]) -> bool:
+    return any(c in OSM_PATH_CLASSES for c in (classes or []))
 
 
 class RouteInstanceComputeMixin:
@@ -95,6 +99,7 @@ class RouteInstanceComputeMixin:
         if len(points) < 2:
             return False, [], "cached path too short", None
 
+        self._navmesh_area_label = ""
         self._draw_path_curve(points)
 
         self._last_path_points = list(points)
@@ -122,6 +127,7 @@ class RouteInstanceComputeMixin:
         """Single composer-driven path computation for every non-player route."""
         self._last_segment_speeds = []
         self._last_segment_classes = []
+        self._navmesh_area_label = ""
 
         start_t, end_t, err = self._resolve_endpoints()
         if err or start_t is None or end_t is None:
@@ -459,6 +465,9 @@ class RouteInstanceComputeMixin:
         self._last_segment_classes = (
             list(composed.segment_classes) if composed.segment_classes else []
         )
+        self._navmesh_area_label = island_label(
+            composed.end_island or composed.start_island,
+        )
         self._cache_positions()
         self._dirty = False
 
@@ -675,13 +684,28 @@ class RouteInstanceComputeMixin:
             return self._navmesh_bridge_points(a, b, cam_costs, snd_costs)
 
         before_pts = len(self._last_path_points)
+        speeds = self._last_segment_speeds or None
+        classes = self._last_segment_classes or None
         stitched = polyline_rejoin_from_player(
             start_t,
             self._last_path_points,
             bridge_fn=_bridge,
-            segment_speeds=self._last_segment_speeds or None,
-            segment_classes=self._last_segment_classes or None,
+            segment_speeds=speeds,
+            segment_classes=classes,
         )
+        # Off the bake, the NavMesh connector fails and the old path still
+        # starts at the route origin. Walk a straight street-pace bridge to
+        # the forward attach (the OSM line) instead of crawling back there.
+        if stitched is None and _path_has_osm(self._last_segment_classes):
+            stitched = polyline_rejoin_from_player(
+                start_t,
+                self._last_path_points,
+                bridge_fn=lambda a, b: [a, b],
+                segment_speeds=speeds,
+                segment_classes=classes,
+                bridge_speed=OSM_SEGMENT_SPEED,
+                bridge_class="bridge",
+            )
         if stitched is None:
             print(
                 f"[guided_route] Polyline rejoin returned no tail for "

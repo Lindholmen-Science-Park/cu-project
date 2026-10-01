@@ -20,7 +20,7 @@ per-segment path-class tracking channel.
 """
 from __future__ import annotations
 
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .types import Vec3
 
@@ -32,6 +32,15 @@ OsmLegResult = Tuple[List[Vec3], List[str]]
 # snap to whatever the mode can reach.
 _WALKWAY_CLASSES = ("pedestrian",)
 _WALKWAY_PREFER_RADIUS_M = 40.0
+
+
+def _snap_kwargs(prefer_walkway: bool) -> Dict[str, object]:
+    if not prefer_walkway:
+        return {}
+    return {
+        "prefer_classes": _WALKWAY_CLASSES,
+        "prefer_radius_m": _WALKWAY_PREFER_RADIUS_M,
+    }
 
 
 class OsmLegPlanner:
@@ -52,6 +61,8 @@ class OsmLegPlanner:
         self._forward_bias_m = float(forward_bias_m)
         self._graph = None
         self._offset: Optional[Vec3] = None
+        # (mode, gateway id) -> OSM node id. Gateways are static authored nodes.
+        self._gate_snap_cache: Dict[Tuple[str, str], str] = {}
 
     # ────────────────────────────────────────────────────────────
     # Lazy graph + offset accessors
@@ -111,8 +122,13 @@ class OsmLegPlanner:
         *,
         mode: str = "walking",
         prefer_walkways: bool = False,
+        start_node: Optional[str] = None,
+        end_node: Optional[str] = None,
     ) -> Optional[OsmLegResult]:
         """Plan an OSM polyline from ``start`` to ``end`` in world space.
+
+        ``start_node`` / ``end_node`` pin a terminal to a known OSM node
+        (a gateway's scored street node) instead of re-snapping it.
 
         ``mode`` — ``"walking"`` / ``"wheelchair"`` / ``"car"``. Controls
         both ``nearest_node`` filtering (so a wheelchair never snaps to
@@ -164,14 +180,13 @@ class OsmLegPlanner:
             use_walkways = bool(prefer_walkways) and mode in ("walking", "wheelchair")
             attempts = (True, False) if use_walkways else (False,)
             for prefer in attempts:
-                snap_kw = {}
-                if prefer:
-                    snap_kw = {
-                        "prefer_classes": _WALKWAY_CLASSES,
-                        "prefer_radius_m": _WALKWAY_PREFER_RADIUS_M,
-                    }
-                sid = graph.nearest_node(sx - ox, sz - oz, mode=mode, **snap_kw)
-                eid = graph.nearest_node(ex - ox, ez - oz, mode=mode, **snap_kw)
+                snap_kw = _snap_kwargs(prefer)
+                sid = start_node or graph.nearest_node(
+                    sx - ox, sz - oz, mode=mode, **snap_kw,
+                )
+                eid = end_node or graph.nearest_node(
+                    ex - ox, ez - oz, mode=mode, **snap_kw,
+                )
                 if not sid or not eid:
                     if prefer:
                         continue
@@ -226,6 +241,57 @@ class OsmLegPlanner:
         except Exception as exc:
             print(f"[route_composer.osm] plan failed: {exc}")
             return None
+
+    def gateway_street_costs(
+        self,
+        off_mesh: Vec3,
+        gates: List[Tuple[str, Vec3]],
+        *,
+        mode: str = "walking",
+    ) -> Dict[str, Tuple[str, float, float]]:
+        """Street node + street cost for each NavMesh gateway.
+
+        Returns ``{gate_id: (osm_node_id, bridge_m, street_cost)}``.
+        ``bridge_m`` is gate → its street node (XZ). ``street_cost`` is the
+        mode-weighted Dijkstra cost between that node and ``off_mesh``.
+        Gates with no reachable street node are omitted. Edges are
+        symmetric, so one search from ``off_mesh`` serves both directions.
+        """
+        graph = self._ensure_graph()
+        if graph is None or not gates:
+            return {}
+        ox, _, oz = self._osm_roads_offset()
+        snap_kw = _snap_kwargs(mode in ("walking", "wheelchair"))
+        target_id = graph.nearest_node(
+            off_mesh[0] - ox, off_mesh[2] - oz, mode=mode, **snap_kw,
+        )
+        if not target_id:
+            return {}
+        snaps: Dict[str, Tuple[str, float]] = {}
+        for gid, gpos in gates:
+            key = (mode, gid)
+            nid = self._gate_snap_cache.get(key)
+            if nid is None:
+                nid = graph.nearest_node(
+                    gpos[0] - ox, gpos[2] - oz, mode=mode, **snap_kw,
+                )
+                if not nid:
+                    continue
+                self._gate_snap_cache[key] = nid
+            c = graph.node_coords(nid)
+            if c is None:
+                continue
+            bx = float(c[0]) + ox - float(gpos[0])
+            bz = float(c[2]) + oz - float(gpos[2])
+            snaps[gid] = (nid, (bx * bx + bz * bz) ** 0.5)
+        costs = graph.costs_to_targets(
+            target_id, {nid for nid, _ in snaps.values()}, mode=mode,
+        )
+        out: Dict[str, Tuple[str, float, float]] = {}
+        for gid, (nid, bridge_m) in snaps.items():
+            if nid in costs:
+                out[gid] = (nid, bridge_m, float(costs[nid]))
+        return out
 
 
 __all__ = ["OsmLegPlanner", "OsmLegResult"]

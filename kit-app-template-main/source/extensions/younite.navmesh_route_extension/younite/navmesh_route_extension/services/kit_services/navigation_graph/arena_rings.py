@@ -242,6 +242,18 @@ def _line_stays_outdoor(
     return True
 
 
+def segment_stays_outdoor(a: Point, b: Point) -> bool:
+    """XZ segment never enters the building (True when rings are missing)."""
+    data = load_arena_rings()
+    if not data:
+        return True
+    ax, az = float(a[0]), float(a[2])
+    bx, bz = float(b[0]), float(b[2])
+    if classify_xz(ax, az, data) != "outside" or classify_xz(bx, bz, data) != "outside":
+        return False
+    return _line_stays_outdoor(ax, az, bx, bz, data)
+
+
 def _decimate_xz(pts: Sequence[Tuple[float, float]], max_pts: int) -> List[Tuple[float, float]]:
     if len(pts) <= max_pts:
         return list(pts)

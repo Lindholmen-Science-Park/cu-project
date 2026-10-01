@@ -48,6 +48,7 @@ class RouteInstanceBase:
         self._last_path_points: List[Tuple[float, float, float]] = []
         self._last_segment_speeds: List[float] = []
         self._last_segment_classes: List[str] = []
+        self._navmesh_area_label: str = ""
         self._last_start_pos: Optional[Tuple[float, float, float]] = None
         self._last_end_pos: Optional[Tuple[float, float, float]] = None
         self._initial_task = None

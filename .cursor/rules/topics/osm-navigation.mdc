@@ -26,7 +26,7 @@ City-scale macro navigation using a pre-baked OpenStreetMap graph (**highways + 
 
 ## Key files
 - `osm_navigation_extension/extension.py` — events, lazy graph load, `/World/OSM_Roads` SetActive
-- `osm_graph_service.py` — `load`, `nearest_node`, `shortest_path`, `path_to_edge_classes`
+- `osm_graph_service.py` — `load`, `nearest_node`, `shortest_path`, `costs_to_targets`, `path_to_edge_classes`
 - `osm_route_drawer.py` — session-layer `/World/OSM_Route` BasisCurves
 - `source/data/osm/generate_roads.py` / `bake_terrain_roads.py` / `bake_roads.bat` — Overpass → terrain Y
 - `source/data/osm/gothenburg_graph.json` — schema v3 adjacency + `terrain_baked`
@@ -223,6 +223,7 @@ Core pathfinding service. Stateless after loading — safe to call from any cont
 - **`load(graph_path=None)`** — loads `gothenburg_graph.json`; auto-discovers path if None. Precomputes per-mode valid-node sets and connected-component labels (so `nearest_node` in car mode cannot snap onto a footway-only node, etc.).
 - **`nearest_node(x, z, *, mode='walking', component=None) -> str | None`** — brute-force nearest **mode-reachable** node by Euclidean XZ distance. When `component` is given, it is resolved against the mode-scoped labelling.
 - **`shortest_path(start_id, end_id, *, mode='walking') -> (list[str], float)`** — mode-aware Dijkstra. Edge weight is `dist_m × MODE_COSTS[mode][class] × MODE_ACCESS_RULES[mode][access]`; `None` in either table skips the edge. The returned distance is **true metric distance in metres** (unweighted sum), so walking-time estimates stay accurate regardless of the cost multipliers.
+- **`costs_to_targets(start_id, targets, *, mode='walking') -> dict[str, float]`** — one mode-weighted Dijkstra to many endpoints; stops when all reachable targets settle, omits unreachable ones. Values are **weighted cost** (not metres). Used by RouteComposer gateway scoring (`route-composer-algorithm.mdc`).
 - **`edge_class(a, b) -> str | None`** — class string of the edge a→b (used by `OsmLegPlanner` to attach per-segment classes to the returned polyline).
 - **`path_to_coords(path) -> list[tuple[float,float,float]]`** / **`path_to_edge_classes(path) -> list[str]`** — parallel lists for the polyline and its per-edge class tags.
 - **`main_component_id(mode='walking') -> int | None`** / **`component_of(nid, mode='walking') -> int | None`** — connected-component queries, mode-scoped.
@@ -299,7 +300,7 @@ With terrain-baked roads, the translate is `(0, 0, 0)` and offset compensation i
 | `osmNavigateToggleMap` | Web → Kit | `{ visible: bool }` | Activate / deactivate road network prim |
 | `younite.pick.result` | Kit internal | `{ intent: "osmNavigate", hit: { world: {x,y,z} } }` | Click position for route start |
 | `osmRouteResult` | Kit → Web | `{ success, distanceMeters, estimatedTimeSeconds, poiId }` | Route calculation result |
-| `playerPathClassChange` | Kit → Web (outbound) | `{ prev, next, segIdx, routeId }` | Fired by `PointClickAutoMover` on every path-class transition as the player walks a route (navmesh → bridge → pedestrian → residential → …). The web shows the same lower-stream status pill as hold-to-nudge: `bridge` → `stream.osmBridgeActive`, OSM road/rail classes → `stream.osmPathActive`. Cleared when the class returns to `navmesh` or auto-move stops. |
+| `playerPathClassChange` | Kit → Web (outbound) | `{ prev, next, segIdx, routeId }` | Fired by `PointClickAutoMover` on every path-class transition as the player walks a route (navmesh → bridge → pedestrian → residential → …). The web shows the same lower-stream status pill as hold-to-nudge: `bridge` → `stream.osmBridgeActive` ("Joining the street") or `stream.osmBridgeToNavmesh` ("Joining the venue ({{venue}})") from payload `bridgeTo` (`osm` / `navmesh`) and `venueName`. `venueName` is `island_label` of the route's NavMesh island (`ISLAND_LABELS` in `route_composer/types.py`; id `scandinavium` → "Scandinavium"), sent on `navmeshRouteWaypoints` as `navmeshArea`. OSM road/rail classes → `stream.osmPathActive` ("Following the street"). Cleared when the class returns to `navmesh` or auto-move stops. |
 
 ## Frontend files
 

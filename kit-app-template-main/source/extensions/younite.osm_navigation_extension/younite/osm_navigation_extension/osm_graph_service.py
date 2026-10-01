@@ -423,6 +423,44 @@ class OsmGraphService:
 
         return path, total_m
 
+    def costs_to_targets(
+        self,
+        start_id: str,
+        targets: Iterable[str],
+        *,
+        mode: str = DEFAULT_MODE,
+    ) -> dict[str, float]:
+        """Mode-weighted Dijkstra cost from *start_id* to each of *targets*.
+
+        One search for many endpoints — stops once every reachable target
+        is settled. Unreachable targets are omitted. Costs are the same
+        weights ``shortest_path`` minimises (not metric metres).
+        """
+        if not self._loaded or start_id not in self._adj:
+            return {}
+        if mode not in MODE_COSTS:
+            mode = DEFAULT_MODE
+        pending = {t for t in targets if t in self._adj}
+        out: dict[str, float] = {}
+        dist: dict[str, float] = {start_id: 0.0}
+        pq: list = [(0.0, start_id)]
+        while pq and pending:
+            d, u = heapq.heappop(pq)
+            if d > dist.get(u, float("inf")):
+                continue
+            if u in pending:
+                out[u] = d
+                pending.discard(u)
+            for nb, edge_dist, cls, access in self._adj.get(u, []):
+                cost = _edge_cost(edge_dist, cls, access, mode)
+                if cost is None:
+                    continue
+                nd = d + cost
+                if nd < dist.get(nb, float("inf")):
+                    dist[nb] = nd
+                    heapq.heappush(pq, (nd, nb))
+        return out
+
     def path_to_coords(self, path: list[str]) -> list[tuple[float, float, float]]:
         """Convert a list of node ids to scene coordinates."""
         return [tuple(self._nodes[nid]) for nid in path if nid in self._nodes]

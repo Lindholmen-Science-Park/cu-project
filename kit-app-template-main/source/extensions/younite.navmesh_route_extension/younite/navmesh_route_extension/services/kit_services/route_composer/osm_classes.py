@@ -5,6 +5,7 @@ from typing import List, Optional
 
 from .geometry import (
     dedupe_close,
+    drop_immediate_backtrack,
     trim_leading_backtrack,
     trim_trailing_backtrack,
     xz_dist2,
@@ -63,19 +64,33 @@ def stitch_osm_leg(
     tail: Vec3,
     *,
     trim: str,
+    trim_gate: bool = True,
 ) -> Optional[ComposedLeg]:
     """Bookend a Dijkstra polyline and tag synthetic ends as ``bridge``.
 
     ``trim="trailing"`` is city → outside node. ``trim="leading"`` is
-    outside node → city. ``None`` when the stitched leg has no segment.
+    outside node → city. ``trim_gate=False`` keeps the gate-side OSM node
+    (a scored gateway street node) so the jump stays the short one.
+    ``None`` when the stitched leg has no segment.
     """
     if trim == "trailing":
-        trimmed = trim_trailing_backtrack(raw_pts, tail)
+        trimmed = (
+            trim_trailing_backtrack(raw_pts, tail) if trim_gate else list(raw_pts)
+        )
     elif trim == "leading":
-        trimmed = trim_leading_backtrack(raw_pts, tail)
+        trimmed = (
+            trim_leading_backtrack(raw_pts, tail) if trim_gate else list(raw_pts)
+        )
     else:
         raise ValueError(f"unknown OSM trim {trim!r}")
     stitched = dedupe_close([head] + list(trimmed) + [tail])
+    if trim == "trailing":
+        # Head is the live player. Drop a 1–2 node hook back toward the
+        # previous snap so resume continues toward ``tail``. Not on
+        # ``leading`` — there the head is the NavMesh gate, and dropping
+        # nodes would stretch the bridge across the building.
+        stitched = drop_immediate_backtrack(stitched, tail)
+        stitched = dedupe_close(stitched)
     if len(stitched) < 2:
         return None
     return ComposedLeg(

@@ -335,8 +335,11 @@ export function handleNavigationEvents(event: any, s: EventStateSetters): void {
     }
 
     if (event.event_type === 'playerPathClassChange') {
-        const next = String((event.payload || {}).next || '');
-        setOsmTravelFromPathClass(next);
+        const payload = event.payload || {};
+        const next = String(payload.next || '');
+        const bridgeTo = String(payload.bridgeTo || '');
+        const venueName = String(payload.venueName || '');
+        setOsmTravelFromPathClass(next, bridgeTo, venueName);
         return;
     }
 
