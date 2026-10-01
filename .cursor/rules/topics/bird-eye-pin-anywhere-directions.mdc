@@ -60,7 +60,7 @@ The orchestrator drives Play / Pause / pause+free-walk recompose for `poi_nav` v
 
 ### Per-segment speeds + time-budget walking
 
-Auto-move runs on a time budget, not a distance budget. `PointClickAutoMover` consumes `dt` seconds each frame (`dt` from `PlayerUpdateLoop` → `event.payload["dt"]` on `GLOBAL_EVENT_UPDATE`; see `events-api.mdc` § Delta time / `cct-movement.mdc` § Frame delta time); each segment takes `seg_len / (base_speed * seg_mult)` of the budget so a hybrid route stays at OSM street pace (~5.36× = ~7.5 m/s) through the approach, the bridge, and the street. Pure indoor NavMesh stays 1× = ~1.4 m/s. Consumers that omit `segmentSpeeds` (POI search, seat, exit, …) get the default `1.0` everywhere. The mover also interpolates `pos_y` along each segment (rather than snapping to the target waypoint's Y) so the camera glides across bridges instead of popping.
+Auto-move runs on a time budget, not a distance budget. `PointClickAutoMover` consumes `dt` seconds each frame (`dt` from `PlayerUpdateLoop` → `event.payload["dt"]` on `GLOBAL_EVENT_UPDATE`; see `events-api.mdc` § Delta time / `cct-movement.mdc` § Frame delta time); each segment takes `seg_len / (base_speed * seg_mult)` of the budget so a hybrid route stays at OSM street pace (3.75× = ~7.5 m/s) through the approach, the bridge, and the street. Pure indoor NavMesh stays 1× = ~2.0 m/s. Consumers that omit `segmentSpeeds` (POI search, seat, exit, …) get the default `1.0` everywhere. The mover also interpolates `pos_y` along each segment (rather than snapping to the target waypoint's Y) so the camera glides across bridges instead of popping.
 
 ### Play / Pause / pause+free-walk recompose — unified `navigationStateSet`
 

@@ -80,7 +80,7 @@ Scale **÷100** when values were "cm per second" or "cm distance", **or** rewrit
 
 | Area | Examples |
 |------|----------|
-| Movement | `auto_mover.py` walk 1.4 m/s; nudge `_MAX_APPLY_M = 0.15`; click on-mesh 0.50 m / max path 25 m. Player capsule + FP camera in `player_character.usda` / `first_person_camera.usda` (metre). Arrival 1.0 m / path guard 12 m. Player start ground ray: `get_ground_position` 0.50 m / 5 m (`position_resolve.py`). |
+| Movement | `auto_mover.py` walk 2.0 m/s; nudge `_MAX_APPLY_M = 0.15`; click on-mesh 0.50 m / max path 25 m. Player capsule + FP camera in `player_character.usda` / `first_person_camera.usda` (metre). Arrival 1.0 m / path guard 12 m. Player start ground ray: `get_ground_position` 0.50 m / 5 m (`position_resolve.py`). |
 | Route / flags | Flag 0.35 m before end, spheres 0.08 m radius; polyline length is metres (no `/100`). See `route-end-flag.mdc`, `route-measurement.mdc`, `navigation-graph.mdc` |
 | IoT markers | Pole heights in `air_quality_stations.py` (100 m poles), transit cube scales in metres |
 | Avatar wrappers | Local `Assets/Avatars/*.usda` removed; CMS HTTPS meshes — do not restore cm `scale 100` on metre-stage mounts |

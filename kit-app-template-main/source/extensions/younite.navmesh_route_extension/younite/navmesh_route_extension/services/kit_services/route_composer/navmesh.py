@@ -17,16 +17,61 @@ from .finalize import finalize_route
 
 # Skip redundant anchor when already at a graph node / destination.
 _GRAPH_ENDPOINT_EPS_M = 0.80
-# Ramp / stair legs. NavMesh string-pull hugs a polygon edge, so a clear
-# slope walks the side of the ramp. A chord is used only when it stays on
-# the mesh in 3D (a blocked chord keeps the NavMesh detour).
-_SLOPE_LEG_DY_M = 0.40
-_SLOPE_LEG_SAMPLE_M = 0.80
-_SLOPE_LEG_ON_MESH_M = 0.60
+# Graph edges are the intended walking lines. The NavMesh string-pull hugs
+# polygon edges (ramp sides, sliver zigzags), so an edge is walked straight
+# when the NavMesh agrees it is open floor: its shortest path is about the
+# chord length AND every chord sample sits on the mesh with no height jump
+# (a length check alone passes low walls with short detours).
+_EDGE_STRAIGHT_RATIO = 1.10
+_EDGE_STRAIGHT_SLACK_M = 0.20
+_EDGE_SAMPLE_M = 0.50
+# Below the 0.35 m agent radius, so a sample inside a wall fails.
+_EDGE_ON_MESH_XZ_M = 0.25
+# Largest floor rise between samples (stair riser); tier jumps fail.
+_EDGE_MAX_STEP_M = 0.45
+# Floor height along a straight edge: only slope breaks become vertices,
+# spaced apart so the auto-mover's per-vertex snap stays invisible.
+_EDGE_HEIGHT_TOL_M = 0.08
+_EDGE_HEIGHT_MIN_GAP_M = 1.0
 
 
 def _xz_dist_m(a: Vec3, b: Vec3) -> float:
     return float(xz_dist2(a, b)) ** 0.5
+
+
+def _floor_vertices(prof: List[Vec3]) -> List[Vec3]:
+    """Endpoints plus the slope breaks of a floor-following sample run."""
+    n = len(prof)
+    if n <= 2:
+        return list(prof)
+    s = [0.0]
+    for i in range(1, n):
+        s.append(s[-1] + _xz_dist_m(prof[i - 1], prof[i]))
+    keep = {0, n - 1}
+    stack = [(0, n - 1)]
+    while stack:
+        lo, hi = stack.pop()
+        if hi - lo < 2:
+            continue
+        span = s[hi] - s[lo]
+        best, best_d = -1, _EDGE_HEIGHT_TOL_M
+        for k in range(lo + 1, hi):
+            f = (s[k] - s[lo]) / span if span > 1e-9 else 0.0
+            y_lin = prof[lo][1] + (prof[hi][1] - prof[lo][1]) * f
+            d = abs(prof[k][1] - y_lin)
+            if d > best_d:
+                best, best_d = k, d
+        if best >= 0:
+            keep.add(best)
+            stack.append((lo, best))
+            stack.append((best, hi))
+    idx = sorted(keep)
+    out = [idx[0]]
+    for k in idx[1:-1]:
+        if s[k] - s[out[-1]] >= _EDGE_HEIGHT_MIN_GAP_M and s[-1] - s[k] >= _EDGE_HEIGHT_MIN_GAP_M:
+            out.append(k)
+    out.append(n - 1)
+    return [prof[k] for k in out]
 
 
 class NavmeshMixin:
@@ -233,60 +278,73 @@ class NavmeshMixin:
         except Exception:
             return None
 
-    def _slope_chord_on_navmesh(self, navmesh, a: Vec3, b: Vec3) -> bool:
-        """True when the straight climb stays on the walkable surface."""
+    def _straight_edge_profile(self, a: Vec3, b: Vec3) -> Optional[List[Vec3]]:
+        """Floor-following chord samples ``a → b``; ``None`` if it leaves the mesh."""
         import carb
 
-        dx = float(b[0]) - float(a[0])
-        dy = float(b[1]) - float(a[1])
-        dz = float(b[2]) - float(a[2])
-        length = (dx * dx + dy * dy + dz * dz) ** 0.5
-        if length < 0.05:
-            return False
-        steps = max(2, int(length / _SLOPE_LEG_SAMPLE_M))
-        tol2 = _SLOPE_LEG_ON_MESH_M * _SLOPE_LEG_ON_MESH_M
+        navmesh = self._active_navmesh()
+        if navmesh is None:
+            return None
+        tol2 = _EDGE_ON_MESH_XZ_M * _EDGE_ON_MESH_XZ_M
+
+        def floor_y(x: float, y: float, z: float) -> Optional[float]:
+            try:
+                result = navmesh.query_closest_point(target=carb.Float3(x, y, z))
+            except Exception:
+                return None
+            if result is None:
+                return None
+            cp, _ = result
+            ex = float(cp.x) - x
+            ez = float(cp.z) - z
+            if (ex * ex + ez * ez) > tol2:
+                return None
+            fy = float(cp.y)
+            return fy if abs(fy - y) <= _EDGE_MAX_STEP_M else None
+
+        ax, az = float(a[0]), float(a[2])
+        bx, bz = float(b[0]), float(b[2])
+        # Node Y is authored by hand; the mesh height keeps adjacent legs
+        # from bobbing at the node.
+        ay = floor_y(ax, float(a[1]), az)
+        by = floor_y(bx, float(b[1]), bz)
+        if ay is None or by is None:
+            return None
+        steps = max(1, int(_xz_dist_m(a, b) / _EDGE_SAMPLE_M))
+        prof: List[Vec3] = [(ax, ay, az)]
+        prev_y = ay
         for i in range(1, steps):
             t = i / float(steps)
-            sx = float(a[0]) + dx * t
-            sy = float(a[1]) + dy * t
-            sz = float(a[2]) + dz * t
-            try:
-                result = navmesh.query_closest_point(
-                    target=carb.Float3(sx, sy, sz),
-                )
-            except Exception:
-                return False
-            if result is None:
-                return False
-            cp, _ = result
-            ex = float(cp.x) - sx
-            ey = float(cp.y) - sy
-            ez = float(cp.z) - sz
-            if (ex * ex + ey * ey + ez * ez) > tol2:
-                return False
-        return True
+            sx = ax + (bx - ax) * t
+            sz = az + (bz - az) * t
+            y = floor_y(sx, prev_y, sz)
+            if y is None:
+                return None
+            prof.append((sx, y, sz))
+            prev_y = y
+        if abs(by - prev_y) > _EDGE_MAX_STEP_M:
+            return None
+        prof.append((bx, by, bz))
+        return prof
 
-    def _straight_slope_leg(self, a: Vec3, b: Vec3) -> Optional[List[Vec3]]:
-        """Straight node-to-node climb when the chord is on the NavMesh."""
-        dy = float(b[1]) - float(a[1])
-        if abs(dy) < _SLOPE_LEG_DY_M:
-            return None
-        navmesh = self._active_navmesh()
-        if navmesh is None or not self._slope_chord_on_navmesh(navmesh, a, b):
-            return None
-        dx = float(b[0]) - float(a[0])
-        dz = float(b[2]) - float(a[2])
-        length = (dx * dx + dy * dy + dz * dz) ** 0.5
-        steps = max(1, int(length / _SLOPE_LEG_SAMPLE_M))
-        pts: List[Vec3] = []
-        for i in range(steps + 1):
-            t = i / float(steps)
-            pts.append((
-                float(a[0]) + dx * t,
-                float(a[1]) + dy * t,
-                float(a[2]) + dz * t,
-            ))
-        return pts
+    def _graph_edge_leg(
+        self, a: Vec3, b: Vec3, ctx: ComposeContext,
+    ) -> Tuple[Optional[List[Vec3]], bool]:
+        """Graph edge ``a → b`` and whether it is walked straight.
+
+        Straight when the NavMesh agrees the chord is open floor, else the
+        NavMesh polyline.
+        """
+        nav = self._navmesh_leg(a, b, ctx)
+        if nav is None or len(nav) < 2:
+            return nav, False
+        nav_len = sum(_xz_dist_m(nav[i], nav[i + 1]) for i in range(len(nav) - 1))
+        if nav_len > _xz_dist_m(a, b) * _EDGE_STRAIGHT_RATIO + _EDGE_STRAIGHT_SLACK_M:
+            return nav, False
+        prof = self._straight_edge_profile(a, b)
+        if prof is None:
+            return nav, False
+        return _floor_vertices(prof), True
 
     def _navmesh_approach(
         self,
@@ -328,6 +386,7 @@ class NavmeshMixin:
             if _xz_dist_m(anchors[-1], pt) > _GRAPH_ENDPOINT_EPS_M:
                 anchors.append(pt)
         end_pt = (float(end[0]), float(end[1]), float(end[2]))
+        last_node = len(anchors) - 1
         if _xz_dist_m(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
             anchors.append(end_pt)
         if len(anchors) < 2:
@@ -338,8 +397,9 @@ class NavmeshMixin:
         for i in range(n_legs):
             a = anchors[i]
             b = anchors[i + 1]
-            seg = self._straight_slope_leg(a, b)
-            if seg is None:
+            if 1 <= i and i + 1 <= last_node:
+                seg, _ = self._graph_edge_leg(a, b, seg_ctx)
+            else:
                 seg = self._navmesh_leg(a, b, seg_ctx)
             if seg is None:
                 print(
@@ -412,6 +472,7 @@ class NavmeshMixin:
                 anchors.append(pt)
 
         end_pt = (float(end[0]), float(end[1]), float(end[2]))
+        last_node = len(anchors) - 1
         if _xz_dist_m(anchors[-1], end_pt) > _GRAPH_ENDPOINT_EPS_M:
             anchors.append(end_pt)
 
@@ -422,15 +483,13 @@ class NavmeshMixin:
 
         leg_points: List[List[Vec3]] = []
         n_legs = len(anchors) - 1
+        n_straight = 0
         for i in range(n_legs):
             a = anchors[i]
             b = anchors[i + 1]
-            seg = self._straight_slope_leg(a, b)
-            if seg is not None:
-                print(
-                    "[nodemap] slope leg straight "
-                    f"{i + 1}/{n_legs} dy={float(b[1]) - float(a[1]):.2f} m"
-                )
+            if 1 <= i and i + 1 <= last_node:
+                seg, straight = self._graph_edge_leg(a, b, seg_ctx)
+                n_straight += int(straight)
             else:
                 seg = self._navmesh_leg(a, b, seg_ctx)
             if seg is None:
@@ -463,7 +522,7 @@ class NavmeshMixin:
         sec = getattr(ctx, "corridor_section", None) or "-"
         print(
             f"[nodemap] compose navmesh-stitch section={sec}: "
-            f"{len(via)} graph vias, {n_legs} NavMesh leg(s), "
+            f"{len(via)} graph vias, {n_legs} leg(s) ({n_straight} straight edge), "
             f"{sum(len(leg.points) for leg in legs)} polyline pts"
         )
         return finalize_route(legs, island, island)
