@@ -166,10 +166,14 @@ class RouteInstancePlayerMixin:
 
             pts_gf = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in points]
             if self._cfg.draw_path:
+                classes = self._last_segment_classes
                 d_ok, draw_err = draw_path_curve(
                     pts_gf,
                     path_prim=self._cfg.path_prim,
                     curve_width=self._cfg.curve_width,
+                    segment_classes=(
+                        classes if len(classes) == len(points) - 1 else None
+                    ),
                 )
             else:
                 d_ok, draw_err = draw_path_endpoint_sphere(

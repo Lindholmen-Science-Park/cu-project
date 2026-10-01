@@ -12,7 +12,12 @@ CURVE_WIDTH = 0.10
 SPHERE_RADIUS = 0.08
 SPHERE_SPACING = 2.0
 SPHERE_Y_OFFSET = 0.30
+# Trail colors. NavMesh keeps the original green. The street matches the
+# cyan OSM route line. The bridge is amber so the handover reads at a glance.
 SPHERE_COLOR = (0.15, 0.95, 0.1)
+SPHERE_COLOR_NAVMESH = SPHERE_COLOR
+SPHERE_COLOR_BRIDGE = (1.0, 0.55, 0.08)
+SPHERE_COLOR_STREET = (0.0, 0.95, 0.95)
 SPHERE_EMISSIVE_INTENSITY = 4.0
 
 # Casual point-and-click endpoint ping (three concentric rings, shared scale)
