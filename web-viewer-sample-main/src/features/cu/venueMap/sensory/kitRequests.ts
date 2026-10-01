@@ -8,10 +8,12 @@ export interface VenueMapSensoryStartOptions {
     window?: VenueMapSensoryWindow;
     day?: string;
     end?: string;
+    /** Stockholm hour for the estimate map. Omit on Live for the last few minutes. */
+    hour?: number | null;
     refresh?: boolean;
 }
 
-/** Crowd density for the venue schematic. Live is a short snapshot; a period is up to a week. */
+/** Crowd + sound layers for the venue schematic, and the hourly estimate for the window. */
 export function requestVenueMapSensoryStart(options: VenueMapSensoryStartOptions = {}): void {
     const range = options.window ?? 'live';
     sendMessage('cameraDataVisualizationRequest', {
@@ -22,6 +24,7 @@ export function requestVenueMapSensoryStart(options: VenueMapSensoryStartOptions
         ...(range === 'range' && options.day && options.end
             ? { day: options.day, end: options.end }
             : {}),
+        ...(options.hour != null ? { hour: options.hour } : {}),
         ...(options.refresh ? { refresh: true } : {}),
     });
 }

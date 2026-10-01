@@ -83,6 +83,7 @@ export function useControlHandlers() {
     const [controlMode, setControlMode] = useState<ControlMode>('pointClick');
     const [accessibleStreamPointerEnabled, setAccessibleStreamPointerEnabled] = useState(false);
     const [cuCreateBookmarkButtonEnabled, setCuCreateBookmarkButtonEnabled] = useState(false);
+    const [cuSensoryTimePeriodEnabled, setCuSensoryTimePeriodEnabled] = useState(true);
     const [markerPlacementEnabled, setMarkerPlacementEnabled] = useState(false);
     const [nextClickPlacesMarker, setNextClickPlacesMarker] = useState(false);
     const [incidentPlacementEnabled, setIncidentPlacementEnabled] = useState(false);
@@ -230,6 +231,10 @@ export function useControlHandlers() {
 
     const handleCuCreateBookmarkButtonToggle = useCallback(() => {
         setCuCreateBookmarkButtonEnabled((prev) => !prev);
+    }, []);
+
+    const handleCuSensoryTimePeriodToggle = useCallback(() => {
+        setCuSensoryTimePeriodEnabled((prev) => !prev);
     }, []);
 
     const handleMarkerPlacementToggle = useCallback(() => {
@@ -678,6 +683,8 @@ export function useControlHandlers() {
         handleAccessibleStreamPointerToggle,
         cuCreateBookmarkButtonEnabled,
         handleCuCreateBookmarkButtonToggle,
+        cuSensoryTimePeriodEnabled,
+        handleCuSensoryTimePeriodToggle,
         markerPlacementEnabled, nextClickPlacesMarker,
         incidentPlacementEnabled, nextClickPlacesIncident,
         incidentSizePreset, setIncidentSizePreset,

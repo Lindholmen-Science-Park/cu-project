@@ -407,6 +407,7 @@ const CUControls: React.FC = () => {
                 <VenueMapPanel
                     onClose={closeVenueMapPanel}
                     onBackToMenu={closeVenueMapAndOpenControlsMenu}
+                    showSensoryTimePeriod={ctrl.cuSensoryTimePeriodEnabled}
                 />
             )}
         </div>

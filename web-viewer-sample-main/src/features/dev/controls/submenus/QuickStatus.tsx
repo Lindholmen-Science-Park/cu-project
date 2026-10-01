@@ -109,6 +109,12 @@ const QuickStatus: React.FC = () => {
                     <span className="status-text">CU create bookmark ON</span>
                 </div>
             )}
+            {ctrl.cuSensoryTimePeriodEnabled && (
+                <div className="status-item">
+                    <span className="status-icon">📅</span>
+                    <span className="status-text">CU sensory time period ON</span>
+                </div>
+            )}
             <div className="status-item">
                 <span className="status-icon">
                     {controlMode === 'pointClick' ? '🖱️' : controlMode === 'wasd' ? '⌨️' : '🕹️'}
