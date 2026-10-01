@@ -136,6 +136,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Web Twin chat hits `/ai-chat` or accesscity.goteborg.se from the browser | `web-twin.mdc` — `{VITE_SHARE_API_ENDPOINT}/chat`; Vite `/ai-chat` is fallback only; log `AI_CHAT.md` |
 | Web Twin remaining work / todo / what to lift next | `web-twin.mdc` + `web-twin/docs/TODO.md` — bookmarks, settings UI, wheelchair, FOA, turn-by-turn, live layers |
 | Black sky after Horse Show / CMS / faster navmesh / after cm→metres / far in the city | `lighting-init.mdc` — metre SkySphere ~100 m on an ~8 km² offset city; snap `/World/Environment` to the camera before overlay, on teleport, and while walking. `office2.hdr` RTX error is months-old noise |
+| Random black sky on stream open (stage lights OK), fixed by Overview / event change | `lighting-init.mdc` § Intermittent black sky — `refresh_sky_dome` nudge + camera rebind, late-join re-bake; read `[sky:state]` log lines |
 | Totally black stream until refresh if the browser was not focused at connect | `resolution-streaming.mdc` — `play()` on focus/visible; reconnect if `videoWidth` stays 0; not DomeLight IBL |
 | Avatar / billboard size changes between a tall window and a wide one | `resolution-streaming.mdc` — height-locked vertical FOV (~45.7°); width only adds the sides |
 | CCTV view in the stream does not match the Composer frame | `resolution-streaming.mdc` — `camera_cctv_*` skips height-lock; vertical aperture is the 1280×1080 gate |

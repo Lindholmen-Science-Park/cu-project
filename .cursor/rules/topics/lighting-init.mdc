@@ -11,30 +11,34 @@ status: stable
 - Clouds are **static**. Authored `TimeOfDaySpeed` **0**, `UseCloudTime` **off**. The CU time-of-day slider remaps the shader via `TimeOfDay` only (plus sun axes in `apply_sky_control`). `SunPositionFromTOD` **off**.
 - Visual sky is the **SkySphere mesh**. NVIDIA `CumulusLight.usd` still authors missing S3 `./textures/office2.hdr`; RTX may log an upload failure on **good and bad** skies. That line is months-old noise. Do not author a local HDR, empty `@@`, session-clear, or edit the HTTPS CumulusLight layer.
 - `snap_sky_dome_to_camera()` writes `/World/Environment` translate on the session layer to the viewport camera. Call it before `scene.loaded`, on teleport (`_dispatch_player_teleported`), and every frame until the first success. After that, `start_sky_runtime()` recentres when the camera has moved ~8 m (0.35 s tick). It does **not** write `CloudTime`, `UseCloudTime`, or timeline play/loop/end.
+- A snap onto the already-authored value is a Hydra no-op. Startup therefore ends with `refresh_sky_dome()` (nudge translate +0.5 m Y for 2 frames → snap → `set_active_camera(get_active_camera())`): once before the overlay drops, again ~3 s after `scene.loaded`. Each is preceded by a `[sky:state]` diagnostic line.
 - **DomeLight shadows off** (`ShadowAPI` `inputs:shadow:enable = false`) — IBL sun disc otherwise double-shadows vs DistantLight.
 - **DistantLight** is the sole directional shadow caster / outdoor brightness driver. Session intensity overrides live in `sky_service.py`.
 
 ## Key files
-- `environment/dynamic_environment.usda`, `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py` (`snap_sky_dome_to_camera`, `start_sky_runtime`)
-- `usd_viewer_stage_core_extension/extension.py` (`_cycle_usdlux_ibl`, `_snap_sky_dome_before_overlay`)
+- `environment/dynamic_environment.usda`, `scenes/sublayers/dynamic_sky_layer.usda`, `sky_service.py` (`snap_sky_dome_to_camera`, `refresh_sky_dome`, `log_sky_state`, `start_sky_runtime`)
+- `usd_viewer_stage_core_extension/extension.py` (`_cycle_usdlux_ibl`, `_snap_sky_dome_before_overlay`, `_refresh_sky_after_ready`, `_relight_after_late_join`)
+- `ui_stage_service.py` (`relight_cb` after late-join wait), `cms_api/service.py` (`join_restore_remounted`)
 - `teleport_service.py` (`_dispatch_player_teleported` snaps the dome on city-scale jumps)
 
 ## Events
 - `skyControlRequest` → `apply_sky_control` (`TimeOfDay`, weather presets, sun axes). Not cloud wind.
 - `omni.kit.app.GLOBAL_EVENT_UPDATE` → dome follow (`start_sky_runtime`).
 - `_dispatch_player_teleported` (all teleports / view-switch landings) snaps the dome, then `younite.player.teleported`.
-- `younite.stage.preLights` → CMS / event-scene / avatar mounts (`stage-init.mdc`). UsdLux IBL cycle, then dome snap, then `scene.loaded`.
+- `younite.stage.preLights` → CMS / event-scene / avatar mounts (`stage-init.mdc`). UsdLux IBL cycle, then dome snap + refresh, then `scene.loaded`, then a second refresh ~3 s later.
+- Late join whose `cmsEventSelect` restore **changed** the event (`join_restore_remounted()`) → `_relight_after_late_join`: phase `preparing_lights`, IBL cycle, dome snap + refresh, still under the overlay. Logs `[ui_stage] late-join restore remounted event content - re-baking lights`.
 
 ## Do not
 - Enable DomeLight shadows, or inline CumulusLight into `main_scene` / the sky layer (keep the payload in `dynamic_environment.usda`).
 - Scale `SkySphere` to 1e5+ / 1e6, or grow it to cover the 8 km city — long stage open or vGPU device-lost. Follow the camera instead.
 - Write `CloudTime` from Python (per-frame hitch; 1 Hz still does not reliably drift on Kit 110).
 - Drive wind with `TimeOfDaySpeed` / `play()` / rewrite timeline start/end/tps — Kit 110 ignores MDL `animation_time` on this shader; `play()` before stage open overflowed.
-- Hide→`MakeVisible()` DomeLight after CMS / Horse Show sync (`request_dome_ibl_recache` was removed). Remount payloads after `lights initialised` — that recaches a black IBL. Mount on `preLights` and bake last.
+- Hide→`MakeVisible()` DomeLight after CMS / Horse Show sync (`request_dome_ibl_recache` was removed). Remount payloads after `lights initialised` — that recaches a black IBL. Mount on `preLights` and bake last. Sole exception: the late-join remount path re-runs the full cycle via `_relight_after_late_join` — do not add other re-bake call sites.
+- Rely on a same-value `snap_sky_dome_to_camera()` to fix a stale sky; use `refresh_sky_dome()` (nudge first).
 - Sleep a fixed number of seconds for “MDL ready”. Drop the overlay before the dome is on the camera.
 - Mutate the HTTPS `CumulusLight.usd` layer (`SetPermissionToEdit`, `delete` texture attrs, poll-until-clean). That stalled stage open (~300s) and took the dynamic sky/lights down.
 - Treat `Failed to upload DomeLight texture ./textures/office2.hdr` as a black-sky discriminator, or ship a local `office2.hdr` / empty `@@` workaround.
-- `set_active_camera` from `apply_sky_control` before `/younite/stage/initialized`. CU weather after lights are ready still refreshes.
+- `set_active_camera` from `apply_sky_control` before `/younite/stage/initialized`. CU weather after lights are ready still refreshes. (`refresh_sky_dome` rebinds just before `mark_initialized`, after the IBL cycle — that is intended.)
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -148,6 +152,21 @@ Do not treat the office2 log as a success/fail for sky. Do not mutate the HTTPS 
 
 `apply_sky_control` must not `set_active_camera` until `/younite/stage/initialized`.
 
+### Intermittent black sky with the dome already snapped (2026-10)
+
+Symptom: stream opens with black sky/no clouds, stage UsdLux + sun fine. Happened with the browser connected from the start (restore before the bake) and on late joins. **Switching to Overview restored the sky** — a teleport writes a *new* dome translate. Every startup snap writes the same camera position (camera has not moved), which Hydra ignores, so a transform the renderer missed during startup payload/light churn stayed stale.
+
+Fix (unconfirmed — intermittent; first two runs OK, one direct + one late join):
+- `refresh_sky_dome(app)`: nudge `/World/Environment` translate +0.5 m Y (session layer), 2 frames, snap back onto the camera, rebind the viewport camera.
+- Called at the end of `_snap_sky_dome_before_overlay` (startup and late-join relight) and from `_refresh_sky_after_ready` ~3 s after `scene.loaded`.
+- Late join that remounted (`join_restore_remounted()` = `_select_gen` moved since `note_late_join`) re-runs the IBL cycle via `relight_cb`. Same-id ack / `skipSessionMount` does not.
+
+Diagnostic (grep `[sky:state]`, tags `pre-overlay` / `post-ready`): camera path + world pos, composed and session `envTr`, `lastFollow`, `SkySphere` centre/scale/`camDist`/visibility/material, DomeLight visibility/intensity, resolved `CumulusLight.mdl` path (`UNRESOLVED(...)` if the S3 fetch failed). Healthy: first-person camera, `camDist=0.00`, `vis=inherited`, `intensity=0.9`, S3 https mdl.
+- Black sky + healthy line → renderer-side stale state; refresh did not help. Next lever: re-check timing (does the sky return ~3 s after load?), else an explicit teleport-style landing.
+- Black sky + bad line → follow the bad field (wrong camera, `camDist` > 0, `UNRESOLVED` mdl, invisible sphere).
+
+Open: `SphereInverseLow.usd` points are radius ~1.42; ×100 (`Sphere` transform) ×10000 (`SkySphere`) suggests a far larger sphere than "~100 m", while the first-person far clip is 4000 m. Empirically the snap matters; the ~100 m figure is unverified.
+
 ## The visibility cycle (off → on)
 
 Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycle_usdlux_ibl`, then `_snap_sky_dome_before_overlay`, from `_finalize_scene_load` (after CMS/event mounts, NavMesh, payload compose, and a connected-client CMS restore).
@@ -155,8 +174,9 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycl
 1. **HIDE**: Session `visibility = invisible` on every `UsdLux.LightAPI` prim.
 2. Let the renderer process the change (8 frames).
 3. **SHOW**: `UsdGeom.Imageable.MakeVisible()` on each light (8 frames).
-4. Snap `/World/Environment` onto the viewport camera (retry a few frames if needed).
+4. Snap `/World/Environment` onto the viewport camera (retry a few frames if needed), log `[sky:state] pre-overlay`, `refresh_sky_dome`.
 5. Dispatch `scene.loaded` (loading screen drops — unless a late `ui.ready` is still holding for client CMS restore; `stage-init.mdc`).
+6. ~3 s later: `[sky:state] post-ready`, `refresh_sky_dome` again.
 
 ## Critical rule: always use `MakeVisible()`, never `RemoveProperty`
 
@@ -173,7 +193,7 @@ Lives in `younite.usd_viewer_stage_core_extension` → `extension.py` → `_cycl
 
 ## When to re-trigger the cycle
 
-The UsdLux IBL cycle runs **once, last** in `_finalize_scene_load` — after CMS mounts, NavMesh, `preSceneLoaded`, and payload compose. If a browser is already connected, its `cmsEventSelect` restore also runs before this cycle. Do not remount payloads after `lights initialised`. Do not hide→`MakeVisible()` DomeLight after CMS sync. A **late join after Kit already baked** remounts under the loading overlay (`stage-init.mdc`) — that path is after the cycle; do not add a DomeLight recache. Light culling stays off until the user enables it (discover may run before the cycle). New runtime UsdLux prims still need their own `MakeVisible()`.
+The UsdLux IBL cycle runs **once, last** in `_finalize_scene_load` — after CMS mounts, NavMesh, `preSceneLoaded`, and payload compose. If a browser is already connected, its `cmsEventSelect` restore also runs before this cycle. Do not remount payloads after `lights initialised`. Do not hide→`MakeVisible()` DomeLight after CMS sync. A **late join after Kit already baked** remounts under the loading overlay (`stage-init.mdc`) — that path is after the cycle, so when the restore actually changed the event (`join_restore_remounted()`), `UiStageService` calls `relight_cb` → `_relight_after_late_join` (full cycle + dome refresh) before releasing `scene.loaded`. Do not add other DomeLight recaches. Light culling stays off until the user enables it (discover may run before the cycle). New runtime UsdLux prims still need their own `MakeVisible()`.
 
 ## Related
 

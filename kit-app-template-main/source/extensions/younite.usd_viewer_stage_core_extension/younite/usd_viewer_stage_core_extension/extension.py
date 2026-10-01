@@ -122,7 +122,7 @@ class StageCoreExtension(omni.ext.IExt):
         # Core services (split out of this extension)
         self._ui_stage_service = UiStageService(
             stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task,
-            world_state=self._world_state_sync,
+            world_state=self._world_state_sync, relight_cb=self._relight_after_late_join,
         )
         self._sky_control_service = SkyControlService(
             stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task,
@@ -402,12 +402,38 @@ class StageCoreExtension(omni.ext.IExt):
 
     async def _snap_sky_dome_before_overlay(self, app) -> None:
         """Keep the camera inside the ~100 m metre-stage sky dome before overlay drop."""
-        from younite.weather_and_seasons_extension.sky_service import snap_sky_dome_to_camera
+        from younite.weather_and_seasons_extension.sky_service import (
+            log_sky_state,
+            refresh_sky_dome,
+            snap_sky_dome_to_camera,
+        )
 
         for _ in range(12):
             if snap_sky_dome_to_camera():
-                return
+                break
             await app.next_update_async()
+        log_sky_state("pre-overlay")
+        await refresh_sky_dome(app)
+
+    async def _refresh_sky_after_ready(self, app) -> None:
+        """Second dome refresh after the overlay drops (startup load churn has settled)."""
+        import asyncio
+
+        from younite.weather_and_seasons_extension.sky_service import log_sky_state, refresh_sky_dome
+
+        await asyncio.sleep(3.0)
+        log_sky_state("post-ready")
+        await refresh_sky_dome(app)
+
+    async def _relight_after_late_join(self) -> None:
+        """Late browser restore remounted payloads after the startup bake: bake again under the overlay."""
+        import omni.kit.app as _kit
+        import omni.usd
+
+        app = _kit.get_app()
+        stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
+        await self._cycle_usdlux_ibl(app, omni.usd.get_context().get_stage())
+        await self._snap_sky_dome_before_overlay(app)
 
     async def _finalize_scene_load(self):
         """Mount world content, bake UsdLux IBL, snap the sky dome, then scene.loaded."""
@@ -495,6 +521,7 @@ class StageCoreExtension(omni.ext.IExt):
             startup_timing.mark("scene_loaded", current_vt)
             print(startup_timing.summary())
             print(f"[stage_core] scene.loaded dispatched (lights ready, viewType={current_vt})")
+            self._track_task(asyncio.ensure_future(self._refresh_sky_after_ready(app)))
 
             try:
                 if self._settings:

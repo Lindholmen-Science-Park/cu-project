@@ -18,11 +18,13 @@ class UiStageService:
     _WD_THRESHOLD = 5
     _WD_WINDOW_SEC = 30.0
 
-    def __init__(self, *, stage_manager, stage_readiness, track_task_cb=None, world_state=None):
+    def __init__(self, *, stage_manager, stage_readiness, track_task_cb=None, world_state=None, relight_cb=None):
         self._stage_manager = stage_manager
         self._stage_readiness = stage_readiness
         self._track_task = track_task_cb or (lambda t: t)
         self._world_state = world_state
+        # Async: re-bake UsdLux IBL + snap sky dome (remount after the startup bake goes black).
+        self._relight_cb = relight_cb
         self._subs = []
 
         # health-monitor state
@@ -214,6 +216,9 @@ class UiStageService:
                     svc = get_cms_api_service()
                     if svc is not None:
                         await svc.wait_until_join_restore_composed(kit_app.get_app())
+                        if self._relight_cb is not None and svc.join_restore_remounted():
+                            print("[ui_stage] late-join restore remounted event content — re-baking lights")
+                            await self._relight_cb()
                     ed = _ed.get_eventdispatcher()
                     self._pending_late_connect_scene_loaded = False
                     self._dispatch_scene_loaded(ed)
