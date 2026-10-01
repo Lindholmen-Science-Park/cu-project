@@ -6,8 +6,10 @@
   },
   "stream": {
     "positionAdjustActive": "Ajuster la position — glissez vers le haut ou le bas",
-    "osmBridgeActive": "Connexion aux chemins OSM",
-    "osmPathActive": "Déplacement le long du chemin OSM"
+    "osmBridgeActive": "Rejoint la rue",
+    "osmBridgeToNavmesh": "Rejoint le site ({{venue}})",
+    "osmBridgeToNavmeshPlain": "Rejoint le site",
+    "osmPathActive": "Suit la rue"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",

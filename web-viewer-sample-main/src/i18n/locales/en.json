@@ -6,8 +6,10 @@
   },
   "stream": {
     "positionAdjustActive": "Adjust position — swipe up or down",
-    "osmBridgeActive": "Bridging to OSM paths",
-    "osmPathActive": "Moving along OSM path"
+    "osmBridgeActive": "Joining the street",
+    "osmBridgeToNavmesh": "Joining the venue ({{venue}})",
+    "osmBridgeToNavmeshPlain": "Joining the venue",
+    "osmPathActive": "Following the street"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatars",

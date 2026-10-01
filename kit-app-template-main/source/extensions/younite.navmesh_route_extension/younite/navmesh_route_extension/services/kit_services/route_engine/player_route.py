@@ -17,6 +17,7 @@ from ....scripts.navmesh_shortest_path import (
     smooth_path_xz,
 )
 from ..route_composer import get_route_composer
+from ..route_composer.types import island_label
 from ..route_measure import RouteMeasure
 from .constants import (
     PLAYER_CLICK_IGNORE_PREFIX,
@@ -43,6 +44,12 @@ def _player_click_off_navmesh(end_pos: Vec3) -> Optional[str]:
     if not is_click_on_navmesh(navmesh, end_pos):
         return f"{PLAYER_CLICK_IGNORE_PREFIX}:off_navmesh"
     return None
+
+
+def _player_stands_off_navmesh(start_pos: Vec3) -> bool:
+    """Same on/off-mesh test the composer uses to pick the OSM → NavMesh case."""
+    composer = get_route_composer()
+    return composer._active_navmesh() is not None and composer._identify_island(start_pos) is None
 
 
 def _player_click_reject_reason(
@@ -93,6 +100,8 @@ class RouteInstancePlayerMixin:
                 reject = _player_click_off_navmesh(end_pos)
                 if reject:
                     return False, [], reject, None
+                # Standing in the city, clicking walkable NavMesh: step back on.
+                allow_osm_bridge = _player_stands_off_navmesh(start_pos)
             composer = get_route_composer()
             composed = composer.compose(
                 start_pos,
@@ -122,6 +131,9 @@ class RouteInstancePlayerMixin:
             classes = list(composed.segment_classes) if composed.segment_classes else []
             self._last_segment_speeds = speeds[:n_seg] if speeds else []
             self._last_segment_classes = classes[:n_seg] if classes else []
+            self._navmesh_area_label = island_label(
+                composed.end_island or composed.start_island,
+            )
             return True, points, None, None
         except Exception as e:
             return False, [], str(e), None

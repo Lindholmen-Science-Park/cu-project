@@ -60,6 +60,9 @@ def dispatch_navmesh_route_waypoints(
         and len(route_inst._last_segment_classes) == max(0, len(pts) - 1)
     ):
         payload["segmentClasses"] = list(route_inst._last_segment_classes)
+    area = str(getattr(route_inst, "_navmesh_area_label", "") or "") if route_inst else ""
+    if success and area:
+        payload["navmeshArea"] = area
     bounds = route_inst.get_arrival_aabb_bounds() if (success and route_inst is not None) else None
     if bounds:
         mn, mx = bounds

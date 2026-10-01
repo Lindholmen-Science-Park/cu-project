@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import List, Optional
 
+from .bridges import DIRECT_LABEL, follows_nodemap
 from .context import ComposeContext
 from .finalize import finalize_route
-from .geometry import dedupe_close
+from .geometry import dedupe_close, drop_immediate_backtrack
 from .osm_classes import osm_leg_classes, stitch_osm_leg
 from .types import ComposedLeg, ComposedRoute, Vec3
 
@@ -35,27 +36,53 @@ class CasesMixin:
         legs = [ComposedLeg("navmesh", island, pts)]
         return finalize_route(legs, island, island)
 
+    def _handover_street_leg(
+        self,
+        head: Vec3,
+        tail: Vec3,
+        ctx: ComposeContext,
+        *,
+        mode: str,
+        label: str,
+        gate_node: Optional[str],
+        gate_is_head: bool,
+    ) -> Optional[ComposedLeg]:
+        """Off-mesh side of a NavMesh ↔ OSM handover.
+
+        ``gate_is_head`` — the NavMesh join is ``head`` (navmesh → OSM),
+        else ``tail``. A direct step-on is one ``bridge`` segment, no street.
+        """
+        if label == DIRECT_LABEL:
+            return ComposedLeg("osm", None, [head, tail], ["bridge"])
+        osm_res = self._osm.plan(
+            head, tail, ctx.is_stale, mode=mode, prefer_walkways=True,
+            start_node=gate_node if gate_is_head else None,
+            end_node=None if gate_is_head else gate_node,
+        )
+        if osm_res is None:
+            return None
+        osm_pts, osm_classes = osm_res
+        return stitch_osm_leg(
+            osm_pts, osm_classes, head, tail,
+            trim="leading" if gate_is_head else "trailing",
+            trim_gate=gate_node is None,
+        )
+
     def _navmesh_to_osm(
         self, start: Vec3, end: Vec3, start_island: str, ctx: ComposeContext,
     ) -> Optional[ComposedRoute]:
         mode = self._active_osm_mode()
-        for label, bridge in self._candidate_bridges(
-            end, island=start_island, start_pos=start,
+        for label, bridge, gate_node in self._bridge_plan(
+            end, start, island=start_island, mode=mode, is_stale=ctx.is_stale,
         ):
             nm = self._navmesh_approach(
-                start, bridge, ctx,
-                follow_nodemap=label.startswith(("outside:", "entrance:")),
+                start, bridge, ctx, follow_nodemap=follows_nodemap(label),
             )
             if nm is None:
                 continue
-            osm_res = self._osm.plan(
-                bridge, end, ctx.is_stale, mode=mode, prefer_walkways=True,
-            )
-            if osm_res is None:
-                continue
-            osm_pts, osm_classes = osm_res
-            osm_leg = stitch_osm_leg(
-                osm_pts, osm_classes, bridge, end, trim="leading",
+            osm_leg = self._handover_street_leg(
+                bridge, end, ctx, mode=mode, label=label, gate_node=gate_node,
+                gate_is_head=True,
             )
             if osm_leg is None:
                 continue
@@ -76,23 +103,17 @@ class CasesMixin:
         self, start: Vec3, end: Vec3, end_island: str, ctx: ComposeContext,
     ) -> Optional[ComposedRoute]:
         mode = self._active_osm_mode()
-        for label, bridge in self._candidate_bridges(
-            start, island=end_island, start_pos=end,
+        for label, bridge, gate_node in self._bridge_plan(
+            start, end, island=end_island, mode=mode, is_stale=ctx.is_stale,
         ):
             nm = self._navmesh_approach(
-                bridge, end, ctx,
-                follow_nodemap=label.startswith(("outside:", "entrance:")),
+                bridge, end, ctx, follow_nodemap=follows_nodemap(label),
             )
             if nm is None:
                 continue
-            osm_res = self._osm.plan(
-                start, bridge, ctx.is_stale, mode=mode, prefer_walkways=True,
-            )
-            if osm_res is None:
-                continue
-            osm_pts, osm_classes = osm_res
-            osm_leg = stitch_osm_leg(
-                osm_pts, osm_classes, start, bridge, trim="trailing",
+            osm_leg = self._handover_street_leg(
+                start, bridge, ctx, mode=mode, label=label, gate_node=gate_node,
+                gate_is_head=False,
             )
             if osm_leg is None:
                 continue
@@ -153,7 +174,10 @@ class CasesMixin:
         if osm_res is None:
             return None
         osm_pts, osm_classes = osm_res
-        osm_stitched = dedupe_close([start] + osm_pts + [end])
+        osm_stitched = drop_immediate_backtrack(
+            dedupe_close([start] + osm_pts + [end]), end,
+        )
+        osm_stitched = dedupe_close(osm_stitched)
         osm_leg_cls = osm_leg_classes(osm_stitched, osm_pts, osm_classes)
         return finalize_route(
             [ComposedLeg("osm", None, osm_stitched, osm_leg_cls)],

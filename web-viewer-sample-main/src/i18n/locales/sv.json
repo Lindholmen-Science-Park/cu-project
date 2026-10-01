@@ -6,8 +6,10 @@
   },
   "stream": {
     "positionAdjustActive": "Justera position — svep upp eller ner",
-    "osmBridgeActive": "Kopplar till OSM-vägar",
-    "osmPathActive": "Rör sig längs OSM-väg"
+    "osmBridgeActive": "Ansluter till gatan",
+    "osmBridgeToNavmesh": "Ansluter till anläggningen ({{venue}})",
+    "osmBridgeToNavmeshPlain": "Ansluter till anläggningen",
+    "osmPathActive": "Följer gatan"
   },
   "mapMarkers": {
     "avatarCluster": "{{count}} avatarer",

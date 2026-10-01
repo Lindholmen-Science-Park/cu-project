@@ -68,6 +68,38 @@ def trim_leading_backtrack(pts: List[Vec3], target: Vec3) -> List[Vec3]:
     return trimmed
 
 
+def drop_immediate_backtrack(
+    pts: List[Vec3], target: Vec3, *, max_skip: int = 2,
+) -> List[Vec3]:
+    """Drop a short snap-hook that walks away from ``target`` then turns back.
+
+    ``nearest_node`` often lands on the OSM node behind the player. The
+    stitched polyline is then ``[player, behind, forward…]`` and auto-move
+    walks back to ``behind`` before continuing. Skip at most ``max_skip``
+    vertices that are farther from ``target`` than the start and whose
+    next step turns back toward ``target``. A real detour that keeps
+    moving away is left intact.
+    """
+    if len(pts) < 3 or max_skip <= 0:
+        return list(pts)
+    d0 = xz_dist2(pts[0], target)
+    # 0.25 m — same floor as dedupe_close, so noise is not a hook.
+    eps = 0.25 * 0.25
+    i = 1
+    skipped = 0
+    while skipped < max_skip and i < len(pts) - 1:
+        d_here = xz_dist2(pts[i], target)
+        d_next = xz_dist2(pts[i + 1], target)
+        if d_here > d0 + eps and d_next < d_here:
+            i += 1
+            skipped += 1
+            continue
+        break
+    if skipped == 0:
+        return list(pts)
+    return [pts[0]] + list(pts[i:])
+
+
 def trim_trailing_backtrack(pts: List[Vec3], target: Vec3) -> List[Vec3]:
     """Mirror of :func:`trim_leading_backtrack` for the tail.
 
@@ -143,6 +175,7 @@ __all__ = [
     "xz_dist2",
     "dedupe_close",
     "trim_leading_backtrack",
+    "drop_immediate_backtrack",
     "trim_trailing_backtrack",
     "is_segment_on_navmesh",
 ]
