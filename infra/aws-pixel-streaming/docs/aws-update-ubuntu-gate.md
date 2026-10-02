@@ -12,7 +12,16 @@ This Linux workstation is staging only. Its stream is not always running, and an
 |---|---|---|
 | Terraform / Lambda / CloudFront | No new AMI | Gate A, then `terraform plan`. No GPU instance. |
 | `worker-config/` only | S3 object, applied on the next boot | Gate A, upload to the artifact bucket, start a new session. A worker that is already running does not pick it up. |
-| App or AMI | New AMI, then `worker_ami_id` | Gate A, then Gate B on Ubuntu. Only then create the AMI, apply, and `POST /sessions`. |
+| App, asset, or AMI | New AMI in both regions, then the broker | Gate A, then Gate B on the free update machine. The end user is not on the new version until that AMI is what both regions launch. |
+
+A pull on this workstation is not the update. When the change is something an end user sees or does, the same update covers every piece that serves it. Stop only when that piece does not apply.
+
+- Web UI: viewer bundle and landing page on CloudFront.
+- Session behavior: broker and cleanup Lambdas, and the API route.
+- Worker boot script: `worker-config/` in the artifact bucket, then the running workers. The next boot reads that bucket. The script baked in an old AMI is not enough.
+- Kit app or assets, including a sky or scene file: mirror `source/` and `exts/` onto the free update machine, reload Kit to `scene.loaded`, create the AMI from that loaded disk, copy it to the other region, point the broker and cleanup at both ids, and replace warm workers that still run the previous image.
+
+One region, the repo alone, or the viewer alone is not done. An already-running worker does not pick up a new AMI. Nucleus is still the A/B/C question below. Do not mirror it on C.
 
 User-data in `templates/worker-user-data.sh.tftpl` syncs `s3://<artifact-bucket>/worker-config/` on every boot and starts the stream as `ubuntu`. AMIs are immutable. An already-running worker keeps the AMI it booted.
 

@@ -28,6 +28,59 @@ export function requestUserLeaveStream(): void {
     safeTerminateStream();
 }
 
+type BrokerConfig = {
+    brokerApiEndpoint?: string;
+    landingUrl?: string;
+};
+
+/** Hand an AWS viewer session back to the warm pool, then leave the viewer page. */
+export async function releaseAwsSessionToWarmPool(): Promise<void> {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('sessionId')?.trim() || '';
+    const connectionToken = params.get('connectionToken')?.trim() || '';
+    if (!sessionId || !connectionToken) return;
+
+    let broker = params.get('broker')?.trim() || '';
+    let landingUrl = '';
+    if (!broker) {
+        try {
+            const response = await fetch('/broker.json', { cache: 'no-store' });
+            if (response.ok) {
+                const config = await response.json() as BrokerConfig;
+                broker = String(config.brokerApiEndpoint || '').trim();
+                landingUrl = String(config.landingUrl || '').trim();
+            }
+        } catch {
+            broker = '';
+        }
+    }
+    if (!broker) return;
+
+    const url = new URL(`${broker.replace(/\/+$/, '')}/sessions/${encodeURIComponent(sessionId)}/release`);
+    url.searchParams.set('connectionToken', connectionToken);
+    try {
+        await fetch(url.toString(), { method: 'POST' });
+    } catch (error) {
+        console.warn('Failed to return the stream worker to the warm pool:', error);
+    }
+
+    if (!landingUrl) {
+        try {
+            const response = await fetch('/broker.json', { cache: 'no-store' });
+            if (response.ok) {
+                const config = await response.json() as BrokerConfig;
+                landingUrl = String(config.landingUrl || '').trim();
+            }
+        } catch {
+            landingUrl = '';
+        }
+    }
+    if (landingUrl) {
+        window.location.replace(landingUrl);
+    }
+}
+
 export function safeTerminateStream(): void {
     try {
         const r = AppStreamer.stop();

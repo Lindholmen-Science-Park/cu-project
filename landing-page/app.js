@@ -299,6 +299,10 @@ function buildViewerUrl(session) {
   if (session.sessionGeneration) {
     url.searchParams.set("generation", session.sessionGeneration);
   }
+  const brokerUrl = getBrokerUrl();
+  if (brokerUrl) {
+    url.searchParams.set("broker", brokerUrl);
+  }
   return url.toString();
 }
 

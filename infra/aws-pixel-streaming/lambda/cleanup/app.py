@@ -21,6 +21,7 @@ TABLE = dynamodb.Table(os.environ["SESSION_TABLE_NAME"])
 IDLE_TIMEOUT_SECONDS = int(os.environ["WORKER_IDLE_TIMEOUT_MINUTES"]) * 60
 STALE_TIMEOUT_SECONDS = int(os.environ["STALE_SESSION_TIMEOUT_MINUTES"]) * 60
 CLAIM_TIMEOUT_SECONDS = int(os.environ.get("WORKER_CLAIM_TIMEOUT_MINUTES", "3")) * 60
+DISCONNECT_RECONNECT_SECONDS = int(os.environ.get("DISCONNECT_RECONNECT_SECONDS", "300"))
 MAX_LIFETIME_SECONDS = int(os.environ.get("WORKER_MAX_LIFETIME_MINUTES", "480")) * 60
 ORPHAN_GRACE_SECONDS = int(os.environ.get("WORKER_ORPHAN_GRACE_SECONDS", "180"))
 LAUNCH_TEMPLATE_ID = os.environ["WORKER_LAUNCH_TEMPLATE_ID"]
@@ -78,6 +79,17 @@ def handler(_event, _context):
         if session_type == "user" and status == "assigned":
             if _release_assigned_to_warm(session_id, now):
                 released.append({"sessionId": session_id, "instanceId": instance_id})
+            continue
+
+        if guard.session_should_release_disconnected(item, now, DISCONNECT_RECONNECT_SECONDS):
+            if _release_disconnected_to_warm(session_id, now, item.get("workerStatus")):
+                released.append(
+                    {
+                        "sessionId": session_id,
+                        "instanceId": instance_id,
+                        "reason": "disconnect_grace",
+                    }
+                )
             continue
 
         reserved_at = item.get("reservedAt")
@@ -343,6 +355,39 @@ def _release_assigned_to_warm(session_id, now):
                 ":now": now,
                 ":expires": now + SESSION_TTL_SECONDS,
                 ":reason": "unconfirmed_claim",
+            },
+        )
+        return True
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
+
+
+def _release_disconnected_to_warm(session_id, now, worker_status):
+    status = "ready" if worker_status == "ready" else "recycling"
+    try:
+        TABLE.update_item(
+            Key={"sessionId": session_id},
+            UpdateExpression=(
+                "SET sessionType = :warm, #status = :status, updatedAt = :now, "
+                "expiresAt = :expires, releaseReason = :reason "
+                "REMOVE connectionToken, assignedAt, reservedAt, disconnectedAt, recycleReason"
+            ),
+            ConditionExpression=(
+                "sessionType = :user AND ("
+                "attribute_exists(disconnectedAt) OR recycleReason = :disconnect"
+                ")"
+            ),
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":warm": "warm",
+                ":user": "user",
+                ":status": status,
+                ":now": now,
+                ":expires": now + SESSION_TTL_SECONDS,
+                ":reason": "disconnect_grace",
+                ":disconnect": "client_disconnect",
             },
         )
         return True

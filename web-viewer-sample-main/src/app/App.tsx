@@ -18,7 +18,7 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CU_LEAVE_ACCESSCITY_EVENT, requestUserLeaveStream, safeTerminateStream } from '../features/streaming/streamUtils';
+import { CU_LEAVE_ACCESSCITY_EVENT, releaseAwsSessionToWarmPool, requestUserLeaveStream, safeTerminateStream } from '../features/streaming/streamUtils';
 import './App.css';
 import StreamOnlyWindow from '../features/streaming/StreamOnlyWindow';
 import {
@@ -133,6 +133,7 @@ export function App() {
     const onLeave = () => {
       requestUserLeaveStream();
       setHasLeftAccessCity(true);
+      void releaseAwsSessionToWarmPool();
       void endStream().catch((error) => {
         console.warn('Failed to end session on leave:', error);
       });

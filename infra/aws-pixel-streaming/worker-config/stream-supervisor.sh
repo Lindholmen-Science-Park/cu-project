@@ -60,18 +60,20 @@ update_session_recycling() {
       --region "$AWS_REGION" \
       --table-name "$SESSION_TABLE_NAME" \
       --key "{\"sessionId\":{\"S\":\"$SESSION_ID\"}}" \
-      --update-expression "SET #status = :status, workerStatus = :worker_status, updatedAt = :updated_at, expiresAt = :expires_at, recycleReason = :reason" \
+      --update-expression "SET #status = :status, workerStatus = :worker_status, updatedAt = :updated_at, expiresAt = :expires_at, recycleReason = :reason, disconnectedAt = :disconnected_at" \
       --expression-attribute-names '{"#status":"status"}' \
-      --expression-attribute-values "{\":status\":{\"S\":\"recycling\"},\":worker_status\":{\"S\":\"restarting\"},\":updated_at\":{\"N\":\"$NOW\"},\":expires_at\":{\"N\":\"$((NOW + 86400))\"},\":reason\":{\"S\":\"client_disconnect\"}}" >/dev/null
+      --expression-attribute-values "{\":status\":{\"S\":\"recycling\"},\":worker_status\":{\"S\":\"restarting\"},\":updated_at\":{\"N\":\"$NOW\"},\":expires_at\":{\"N\":\"$((NOW + 86400))\"},\":reason\":{\"S\":\"client_disconnect\"},\":disconnected_at\":{\"N\":\"$NOW\"}}" >/dev/null
     return
   fi
+  # Stay status=ready so the machine still counts as a warm worker, but
+  # workerStatus=restarting so nobody claims it until Kit is back.
   aws dynamodb update-item \
     --region "$AWS_REGION" \
     --table-name "$SESSION_TABLE_NAME" \
     --key "{\"sessionId\":{\"S\":\"$SESSION_ID\"}}" \
-    --update-expression "SET #status = :status, workerStatus = :worker_status, updatedAt = :updated_at, expiresAt = :expires_at, recycleReason = :reason REMOVE connectionToken" \
+    --update-expression "SET #status = :status, workerStatus = :worker_status, updatedAt = :updated_at, expiresAt = :expires_at, recycleReason = :reason REMOVE connectionToken, disconnectedAt" \
     --expression-attribute-names '{"#status":"status"}' \
-    --expression-attribute-values "{\":status\":{\"S\":\"recycling\"},\":worker_status\":{\"S\":\"restarting\"},\":updated_at\":{\"N\":\"$NOW\"},\":expires_at\":{\"N\":\"$((NOW + 86400))\"},\":reason\":{\"S\":\"client_disconnect\"}}" >/dev/null
+    --expression-attribute-values "{\":status\":{\"S\":\"ready\"},\":worker_status\":{\"S\":\"restarting\"},\":updated_at\":{\"N\":\"$NOW\"},\":expires_at\":{\"N\":\"$((NOW + 86400))\"},\":reason\":{\"S\":\"client_disconnect\"}}" >/dev/null
 }
 
 update_session_error() {

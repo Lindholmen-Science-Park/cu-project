@@ -171,6 +171,47 @@ class GuardTests(unittest.TestCase):
         self.assertTrue(should)
         self.assertEqual(reason, "retry_terminating")
 
+    def test_disconnect_grace_keeps_the_same_viewer_for_five_minutes(self):
+        item = {
+            "sessionType": "user",
+            "status": "active",
+            "workerStatus": "ready",
+            "disconnectedAt": NOW - 4 * 60,
+            "updatedAt": NOW - 4 * 60,
+        }
+        self.assertFalse(guard.session_should_release_disconnected(item, NOW, 5 * 60))
+
+    def test_disconnect_grace_releases_after_five_minutes(self):
+        item = {
+            "sessionType": "user",
+            "status": "recycling",
+            "workerStatus": "restarting",
+            "disconnectedAt": NOW - 5 * 60 - 1,
+        }
+        self.assertTrue(guard.session_should_release_disconnected(item, NOW, 5 * 60))
+
+    def test_connected_session_is_not_a_disconnect_release(self):
+        item = {
+            "sessionType": "user",
+            "status": "active",
+            "workerStatus": "ready",
+            "updatedAt": NOW - 3 * 3600,
+            "lastAuthorizedAt": NOW - 3 * 3600,
+        }
+        self.assertFalse(guard.session_should_release_disconnected(item, NOW, 5 * 60))
+
+    def test_legacy_disconnect_without_stamp_uses_updated_at(self):
+        stale = {
+            "sessionType": "user",
+            "status": "active",
+            "recycleReason": "client_disconnect",
+            "updatedAt": NOW - 6 * 60,
+            "lastAuthorizedAt": NOW - 10 * 60,
+        }
+        reconnected = dict(stale, lastAuthorizedAt=NOW - 6 * 60)
+        self.assertTrue(guard.session_should_release_disconnected(stale, NOW, 5 * 60))
+        self.assertFalse(guard.session_should_release_disconnected(reconnected, NOW, 5 * 60))
+
     def test_terminating_row_without_instance_is_still_swept(self):
         should, reason = guard.session_should_terminate(
             {"status": "terminating"},
