@@ -167,6 +167,17 @@ name = "Younite USD Viewer Streaming"
 mergeInstances = false
 mergeMaterials = false
 
+# Beauty pass must not draw purpose=proxy (Bleacher_NavProxy*). The bake
+# turns this on for GPU Recast, then restores it. Persistent default stays
+# off so a leaked True from an older bake does not keep the red proxies up.
+[settings.app.hydra.displayPurpose]
+proxy = false
+guide = false
+
+[settings.persistent.app.hydra.displayPurpose]
+proxy = false
+guide = false
+
 [settings.app.viewport.defaults]
 fillViewport = true  # Viewport fills the window; the livestream app's resizeAppWindow controls the window size to match the client's connect resolution
 guide.grid.visible = false
