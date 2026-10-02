@@ -159,6 +159,11 @@
   },
   "controls": {
     "openControls": "Ouvrir les contrôles",
+    "leaveAccessCity": "Quitter AccessCity",
+    "leaveConfirmTitle": "Voulez-vous vraiment quitter AccessCity ?",
+    "leaveConfirmYes": "Oui, quitter maintenant",
+    "leaveConfirmStay": "Continuer à explorer",
+    "leaveConfirmFeedback": "Donner un avis",
     "appChromeNav": "Barre d'outils du viewer",
     "peopleGroups": "Personnes / Groupes",
     "controls": "Contrôles",

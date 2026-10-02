@@ -32,6 +32,9 @@ import distanceRaw from '@icons/figma/distance.svg?raw';
 import arrowTurnLeftRaw from '@icons/figma/arrow_turn_left.svg?raw';
 import arrowTurnRightRaw from '@icons/figma/arrow_turn_right.svg?raw';
 import crossRaw from '@icons/figma/cross.svg?raw';
+import cross02Raw from '@icons/figma/cross_02.svg?raw';
+import personWalkingOutRaw from '@icons/figma/person_walking_out.svg?raw';
+import feedbackRaw from '@icons/figma/feedback.svg?raw';
 import funnelRaw from '@icons/figma/funnel.svg?raw';
 import checkedBoxRaw from '@icons/figma/checked_box.svg?raw';
 import boxUncheckedRaw from '@icons/figma/box_unchecked.svg?raw';
@@ -270,6 +273,18 @@ export function WayfindingManeuverIcon({
 // —— Shared UI chrome ——
 export function CrossIcon(props: FigmaIconProps) {
     return figmaIcon(crossRaw, 'figma-icon figma-icon--cross', props);
+}
+
+export function Cross02Icon(props: FigmaIconProps) {
+    return figmaIcon(cross02Raw, 'figma-icon figma-icon--cross_02', props);
+}
+
+export function PersonWalkingOutIcon(props: FigmaIconProps) {
+    return figmaIcon(personWalkingOutRaw, 'figma-icon figma-icon--person_walking_out', props);
+}
+
+export function FeedbackIcon(props: FigmaIconProps) {
+    return figmaIcon(feedbackRaw, 'figma-icon figma-icon--feedback', props);
 }
 
 export function FunnelIcon(props: FigmaIconProps) {

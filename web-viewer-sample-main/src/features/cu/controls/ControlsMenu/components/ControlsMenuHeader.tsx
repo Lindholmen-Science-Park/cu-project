@@ -2,17 +2,22 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingsMenuListIcon } from '../../settings-icons/SettingsIcons';
 import PanelCloseButton from '../../PanelCloseButton';
+import { LeaveAccessCityButton } from '../../LeaveAccessCity';
 
 interface ControlsMenuHeaderProps {
     isSearchOverlayOpen: boolean;
     onCloseMenu: () => void;
     onCloseSearchOverlay: () => void;
+    onRequestLeave: (event: React.MouseEvent<HTMLButtonElement>) => void;
+    showLeaveButton?: boolean;
 }
 
 const ControlsMenuHeader: React.FC<ControlsMenuHeaderProps> = ({
     isSearchOverlayOpen,
     onCloseMenu,
     onCloseSearchOverlay,
+    onRequestLeave,
+    showLeaveButton = true,
 }) => {
     const { t } = useTranslation();
 
@@ -34,13 +39,16 @@ const ControlsMenuHeader: React.FC<ControlsMenuHeaderProps> = ({
     }
 
     return (
-        <PanelCloseButton
-            className="cu-controls-menu-x"
-            onClick={(e) => {
-                e.stopPropagation();
-                onCloseMenu();
-            }}
-        />
+        <>
+            {showLeaveButton && <LeaveAccessCityButton onClick={onRequestLeave} />}
+            <PanelCloseButton
+                className="cu-controls-menu-x"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onCloseMenu();
+                }}
+            />
+        </>
     );
 };
 
