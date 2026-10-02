@@ -74,6 +74,9 @@ class FasterWhisperASRWorker:
             await asyncio.to_thread(self._load_sync, target_language)
 
     def _resolve_model_path(self, model_id: str, revision: str) -> str:
+        configured_path = self._settings.asr_whisper_model_path
+        if configured_path:
+            return configured_path
         from huggingface_hub import snapshot_download
 
         return snapshot_download(
@@ -91,14 +94,15 @@ class FasterWhisperASRWorker:
             model_id = self._settings.asr_whisper_model
             revision = self._settings.asr_whisper_revision
             self._model_path = self._resolve_model_path(model_id, revision)
-            self._model = WhisperModel(
-                self._model_path,
-                device=self._settings.asr_whisper_device,
-                device_index=0,
-                compute_type=self._settings.asr_whisper_compute_type,
-                cpu_threads=self._settings.asr_whisper_cpu_threads,
-                num_workers=self._settings.asr_whisper_num_workers,
-            )
+            model_kwargs = {
+                "device": self._settings.asr_whisper_device,
+                "compute_type": self._settings.asr_whisper_compute_type,
+                "cpu_threads": self._settings.asr_whisper_cpu_threads,
+                "num_workers": self._settings.asr_whisper_num_workers,
+            }
+            if self._settings.asr_whisper_device != "cpu":
+                model_kwargs["device_index"] = 0
+            self._model = WhisperModel(self._model_path, **model_kwargs)
             self._loaded_language = target_language
             self._load_error = None
         except Exception as exc:
