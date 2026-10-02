@@ -3,14 +3,9 @@ import { sendMessage } from '../../messaging';
 import type { ExternalWayfindResult } from '../../types';
 
 /**
- * WGS84 longitude, latitude, and RH2000 height (m). Same numbers Gate `/route`
- * accepts as `{ x: lon, y: lat, z }`. Taken from a successful seat P-35-5 call.
+ * Destination sample only. Start has no sample: the panel uses the live player
+ * unless lat, lon, and height are typed in.
  */
-const DEFAULT_START = {
-    lat: 57.69998628814208,
-    lon: 11.987341180940827,
-    h: 4.55,
-};
 const DEFAULT_DEST = {
     lat: 57.69896930403617,
     lon: 11.986902480341417,
@@ -30,16 +25,23 @@ function parseCoord(value: string, fallback: number): number {
     return Number.isFinite(n) ? n : fallback;
 }
 
+function parseRequiredCoord(value: string): number | null {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const n = Number.parseFloat(trimmed);
+    return Number.isFinite(n) ? n : null;
+}
+
 export function useExternalWayfinding() {
     const [externalWayfindOpen, setExternalWayfindOpen] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [usePlayerStart, setUsePlayerStart] = useState(false);
+    const [usePlayerStart, setUsePlayerStart] = useState(true);
     const [accessibleRoute, setAccessibleRoute] = useState(false);
     const [preferElevator, setPreferElevator] = useState(false);
     const [model, setModel] = useState('enriched');
-    const [startLat, setStartLat] = useState(String(DEFAULT_START.lat));
-    const [startLon, setStartLon] = useState(String(DEFAULT_START.lon));
-    const [startH, setStartH] = useState(String(DEFAULT_START.h));
+    const [startLat, setStartLat] = useState('');
+    const [startLon, setStartLon] = useState('');
+    const [startH, setStartH] = useState('');
     const [destLat, setDestLat] = useState(String(DEFAULT_DEST.lat));
     const [destLon, setDestLon] = useState(String(DEFAULT_DEST.lon));
     const [destH, setDestH] = useState(String(DEFAULT_DEST.h));
@@ -62,13 +64,7 @@ export function useExternalWayfinding() {
     }, []);
 
     const handleExternalWayfindFetch = useCallback(() => {
-        const requestId = `ew-${Date.now()}-${++requestIdRef.current}`;
-        setLoading(true);
-        setError(null);
-        setResult(null);
-
         const payload: Record<string, unknown> = {
-            requestId,
             destination: buildGeoBlock(
                 parseCoord(destLon, DEFAULT_DEST.lon),
                 parseCoord(destLat, DEFAULT_DEST.lat),
@@ -81,12 +77,22 @@ export function useExternalWayfinding() {
         if (usePlayerStart) {
             payload.usePlayerStart = true;
         } else {
-            payload.start = buildGeoBlock(
-                parseCoord(startLon, DEFAULT_START.lon),
-                parseCoord(startLat, DEFAULT_START.lat),
-                parseCoord(startH, DEFAULT_START.h),
-            );
+            const lat = parseRequiredCoord(startLat);
+            const lon = parseRequiredCoord(startLon);
+            const h = parseRequiredCoord(startH);
+            if (lat == null || lon == null || h == null) {
+                setError('Enter latitude, longitude, and height for the start.');
+                setLoading(false);
+                return;
+            }
+            payload.start = buildGeoBlock(lon, lat, h);
         }
+
+        const requestId = `ew-${Date.now()}-${++requestIdRef.current}`;
+        payload.requestId = requestId;
+        setLoading(true);
+        setError(null);
+        setResult(null);
 
         sendMessage('externalWayfindFetch', payload);
     }, [

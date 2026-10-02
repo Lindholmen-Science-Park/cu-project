@@ -33,6 +33,8 @@ class GuidedRoutePlan:
     chain_hops: int = 0
     graph_distance_m: float = 0.0
     graph_time_s: float = 0.0
+    # Gate vias: NavMesh between every node. Our graph still allows straight edges.
+    navmesh_between_nodes: bool = False
 
 
 def corridor_chain_walkable_on_active_mesh(
@@ -175,6 +177,7 @@ def plan_guided_route(
                 sec,
                 stage,
                 speed_m_per_s,
+                navmesh_between_nodes=True,
             )
         print("[guided_route] Gate nodemap missed; using our planner")
 
@@ -305,6 +308,8 @@ def _walk_only_plan(
     sec: str,
     stage,
     speed_m_per_s: float,
+    *,
+    navmesh_between_nodes: bool = False,
 ) -> GuidedRoutePlan:
     graph_distance_m = _estimate_walk_graph_m(
         player_pos, graph_end, walk_vias, sec, stage, speed_m_per_s,
@@ -319,6 +324,7 @@ def _walk_only_plan(
         chain_hops=0,
         graph_distance_m=graph_distance_m,
         graph_time_s=graph_distance_m / max(speed_m_per_s, 0.1),
+        navmesh_between_nodes=bool(navmesh_between_nodes),
     )
 
 

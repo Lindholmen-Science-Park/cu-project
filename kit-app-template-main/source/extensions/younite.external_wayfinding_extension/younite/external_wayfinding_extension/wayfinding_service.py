@@ -11,34 +11,6 @@ from .visualizer import clear_debug_visuals, draw_waypoint_markers
 
 _LOG_TAG = "[external_wayfind]"
 
-_WALKABLE_Y_MIN_M = 3.0
-_MULTIFLOOR_SNAP_MAX_DROP_M = 2.0
-_NAVMESH_FLOOR_HALF_HEIGHT_M = 2.50
-
-
-def _player_walkable_y_m(x: float, y_raw: float, z: float) -> Tuple[float, str]:
-    """
-    Walkable Y at the player's XZ without jumping to a basement / other-floor island.
-
-    Full ``snap_geo_scene_position_to_ground`` searches a very tall Y extent and often
-    lands on the wrong NavMesh deck inside the stadium (foyer Y ~6.7 m → basement).
-    """
-    from younite.usd_viewer_stage_core_extension.services.core_services.geo_teleport_transform import (
-        _navmesh_ground_y_near_height,
-        snap_geo_scene_position_to_ground,
-    )
-
-    y_nav = _navmesh_ground_y_near_height(
-        x, y_raw, z, _NAVMESH_FLOOR_HALF_HEIGHT_M
-    )
-    if y_nav is not None and y_nav >= _WALKABLE_Y_MIN_M:
-        return float(y_nav), "navmesh@floor"
-
-    _, y_snap, _ = snap_geo_scene_position_to_ground(x, y_raw, z, quiet=True)
-    if y_raw - y_snap > _MULTIFLOOR_SNAP_MAX_DROP_M:
-        return float(y_raw), "raw_y(multifloor)"
-    return float(y_snap), "ground_snap"
-
 
 def _camera_view_type() -> str:
     try:
@@ -71,31 +43,16 @@ def _player_start_api_point() -> Dict[str, float]:
     if not pos:
         raise RuntimeError("Player world position unavailable (is the player spawned?)")
 
-    from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import (
-        get_geo_coordinate_service,
-    )
-
-    geo_svc = get_geo_coordinate_service()
-    if not geo_svc or not geo_svc.ready:
-        raise RuntimeError("GeoCoordinateService not ready")
-
     x, y_raw, z = (float(pos[0]), float(pos[1]), float(pos[2]))
-    latlon = geo_svc.usd_to_latlon(x, y_raw, z)
-    if not latlon:
-        raise RuntimeError("Could not convert player position to WGS84")
-    lat, lon, h_ellipsoid = latlon
+    # Same point Gate nodemap navigation posts: lat/lon from the georeference, z = stage Y.
+    from .gate_nav import _usd_to_api
 
-    y_walk, y_mode = _player_walkable_y_m(x, y_raw, z)
-    # Stage Y is RH2000 now that the model shares Gate's false origin.
-    rh2000 = float(y_walk)
-
+    api = _usd_to_api(x, y_raw, z)
     print(
         f"{_LOG_TAG} player start: USD ({x:.1f}, {y_raw:.1f}, {z:.1f}) "
-        f"walk_y={y_walk:.1f} ({y_mode}) "
-        f"ellipsoid_h={h_ellipsoid:.1f} → RH2000={rh2000:.2f} m (world_y) "
-        f"WGS84 lat={lat:.8f} lon={lon:.8f}"
+        f"→ lon={api['x']:.8f} lat={api['y']:.8f} z={api['z']:.2f}"
     )
-    return {"x": float(lon), "y": float(lat), "z": round(rh2000, 2)}
+    return api
 
 
 def _api_waypoints_to_usd(

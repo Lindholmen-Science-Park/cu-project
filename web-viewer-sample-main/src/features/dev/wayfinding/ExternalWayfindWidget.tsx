@@ -127,7 +127,7 @@ const ExternalWayfindWidget: React.FC = () => {
             </div>
 
             <p className="external-wayfind-hint">
-                Sends the start and destination below, plus accessible route, elevator, and model.
+                Start is the player position. Uncheck that to type another start.
                 Draws the coordinates Gate returns. Debug draw only — no NavMesh navigation.
             </p>
 
@@ -137,7 +137,7 @@ const ExternalWayfindWidget: React.FC = () => {
                     checked={usePlayerStart}
                     onChange={(e) => setUsePlayerStart(e.target.checked)}
                 />
-                <span>Use player position as start (first-person, on walkable mesh)</span>
+                <span>Use player position as start</span>
             </label>
 
             {!usePlayerStart && (

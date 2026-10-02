@@ -313,6 +313,7 @@ def prune_guided_plan_for_player(
         chain_hops=plan.chain_hops,
         graph_distance_m=plan.graph_distance_m,
         graph_time_s=plan.graph_time_s,
+        navmesh_between_nodes=bool(getattr(plan, "navmesh_between_nodes", False)),
     )
 
 

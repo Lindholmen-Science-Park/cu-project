@@ -457,8 +457,14 @@ class NavmeshMixin:
         ctx: ComposeContext,
         *,
         corridor_end: Optional[Vec3] = None,
+        straight_edges: bool = True,
     ) -> Optional[ComposedRoute]:
-        """NavMesh stitch along graph node coordinates: player → vias → destination."""
+        """NavMesh stitch along graph node coordinates: player → vias → destination.
+
+        ``straight_edges`` is our graph: a node-to-node chord when the mesh
+        agrees the floor is open. Gate vias pass False and query NavMesh
+        between every returned coordinate.
+        """
         _ = corridor_end
         via = list(via)
         seg_ctx = self._seg_ctx_for_stitch(ctx)
@@ -487,7 +493,7 @@ class NavmeshMixin:
         for i in range(n_legs):
             a = anchors[i]
             b = anchors[i + 1]
-            if 1 <= i and i + 1 <= last_node:
+            if straight_edges and 1 <= i and i + 1 <= last_node:
                 seg, straight = self._graph_edge_leg(a, b, seg_ctx)
                 n_straight += int(straight)
             else:
@@ -522,7 +528,9 @@ class NavmeshMixin:
         sec = getattr(ctx, "corridor_section", None) or "-"
         print(
             f"[nodemap] compose navmesh-stitch section={sec}: "
-            f"{len(via)} graph vias, {n_legs} leg(s) ({n_straight} straight edge), "
+            f"{len(via)} graph vias, {n_legs} leg(s) "
+            f"({n_straight} straight edge"
+            f"{'' if straight_edges else ', gate navmesh-only'}), "
             f"{sum(len(leg.points) for leg in legs)} polyline pts"
         )
         return finalize_route(legs, island, island)
