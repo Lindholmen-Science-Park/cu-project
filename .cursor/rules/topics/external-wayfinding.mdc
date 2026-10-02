@@ -1,5 +1,5 @@
 ---
-description: Gate AI external wayfinding (dev) — API fetch and nodemap via toggle. Start z ~5 m snaps to an 8 m node. An outdoor start beside the arena snaps to the nearest node, not a door. Do not compensate.
+description: Gate AI external wayfinding (dev kit only) — debug fetch draws returned lon/lat/z; nodemap toggle uses that same list as NavMesh vias. No local node graph. Start z ~5 m snaps to an 8 m node. Do not compensate.
 globs:
   - "**/younite.external_wayfinding_extension/**"
   - "**/useExternalWayfinding.ts"
@@ -11,7 +11,9 @@ status: stable
 
 # Gate external wayfinding (dev)
 
-**Dev-only** integration with the [Gate AI CU Wayfinding API](https://citylab.gate-ai.eu/wayfinding/). Fetches a pedestrian route and draws **debug spheres** (+ route polyline) on the Kit stage. Does **not** drive NavMesh navigation, player movement, turn-by-turn, or world state sync.
+**Dev-only** integration with the [Gate AI CU Wayfinding API](https://citylab.gate-ai.eu/wayfinding/). The extension is listed only in `younite.usd_viewer_streaming_dev.kit`. The buttons live under Dev → Navigation (`appMode === 'dev'`). Production base does not load the extension, and the CU does not show the toggles.
+
+**Gate wayfinding (API debug)** posts start and destination and draws the returned coordinates. **Gate nodemap navigation** uses that same returned list as NavMesh via points for guided walks (seat, toilet, quiet zone). Neither publishes world state. List ETAs stay on our graph.
 
 | | |
 |---|---|
@@ -21,8 +23,8 @@ status: stable
 | **Related geo** | `cesium-geolocation.mdc`, `city-tile-georeferencing.mdc` |
 
 ## Invariants
-- Dev kit only for the debug spheres. **Gate nodemap navigation** (Dev → Navigation) is also dev-only: when ON, guided walks send player and destination WGS84 to Gate `/route` and stitch the returned nodes on our NavMesh (`via_points`). Our `navigation_graph.json` is the fallback if the API fails. List ETAs stay on our graph. Does **not** publish to `WorldStateSyncService`.
-- Gate API is WGS84 lon/lat + **RH2000** `z`. SWEREF UI converts before POST. Does not work in bird-eye.
+- Dev kit only. **Gate nodemap navigation** (Dev → Navigation), when ON, sends player and destination WGS84 to Gate `/route` and stitches the returned coordinates on our NavMesh (`via_points`). Our `navigation_graph.json` is the fallback if the API fails. List ETAs stay on our graph. Does **not** publish to `WorldStateSyncService`.
+- Gate API is WGS84 lon/lat + **RH2000** `z` (`x` = longitude, `y` = latitude). The debug panel fields are latitude, longitude, and RH2000, sent as EPSG:4326. Does not work in bird-eye.
 - **Start `z` is not matched like destination `z`.** Sending the player’s walkable height (`5.28 m` in Gate’s own shortest-path tool; `5.08 m` on the A-6-9 call) returns a first node at **8+ m**. The enriched graph already has entrance-level nodes at about **4.6–5.8 m** in that same area (foyer node 455 is `6.42 m`; the snapped node was **13678** at `8.55 m`, ~14 m away and ~3.5 m up). The destination height is applied as the floor we sent. The start height is not: the same number does not select those entrance nodes. Reading: Gate treats the sent start height against some other zero, not as the absolute height stored on the entrance nodes. Do not offset our payload to chase it.
 - **No inside/outside test.** A start outside the stadium, off to the side of the arena rather than at the entrance, snaps to the geometrically nearest node within the ~50 m limit. That node need not be a door. Gate does not know the player is outside, so the route can enter through a side wall or concourse node instead of an entrance. The forecourt graph is sparse; nearest wins. Web Twin already forces plaza starts onto the front-door connector. This dev toggle does not.
 
@@ -35,6 +37,8 @@ status: stable
 - Publish Gate results to `WorldStateSyncService`.
 - POST raw EPSG:5845 — convert to WGS84 first.
 - Add a start-height offset on our side. The 5 m → 8 m snap is Gate’s datum, observed in their tool and in our log. Leave the sent `z` as walkable world Y.
+- Load a local Gate node graph or draw it in the stage. There is no Show Gate nodes action.
+- Replace a returned waypoint with a packed node, thin the list, or drop endpoints. The API coordinate list is the via list and the debug spheres.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -42,9 +46,10 @@ status: stable
 
 | Does | Does not |
 |------|----------|
-| POST route to Gate; log request/response | NavMesh pathfinding or `viaPoints` |
-| Draw orange **spheres** + ground polyline on session layer | Move the player along the route |
-| Accept SWEREF + RH2000 start/dest in dev UI | Publish to `WorldStateSyncService` |
+| POST `/route`; log request/response | Draw a local Gate node graph |
+| Draw one orange sphere per returned waypoint, plus the polyline | Replace a waypoint with a packed node, thin the list, or drop ends |
+| Debug panel: lat, lon, RH2000 (EPSG:4326) | Send easting/northing |
+| Nodemap toggle: those coordinates are the NavMesh vias | Publish to `WorldStateSyncService` |
 | Optional **use player start** (first-person) | Work in bird's-eye view |
 
 Visualization root: `/World/ExternalWayfind/Debug` (session layer — cleared on shutdown / **Clear**).
@@ -54,11 +59,11 @@ Visualization root: `/World/ExternalWayfind/Debug` (session layer — cleared on
 ## End-to-end flow
 
 ```text
-Dev widget (SWEREF E,N,H or usePlayerStart)
+Dev widget (WGS84 lat, lon, RH2000 or usePlayerStart)
   → externalWayfindFetch (WebRTC)
-  → Kit: SWEREF → WGS84 (start/dest) OR player world → WGS84 + RH2000 z
+  → Kit: pass lon/lat/z through OR player world → WGS84 + RH2000 z
   → POST Gate /wayfinding/api/route  (x=lon, y=lat, z=RH2000 m)
-  → waypoints (WGS84 + RH2000) → USD (Cesium XZ + CBO RH2000 Y per waypoint)
+  → waypoints (WGS84 + RH2000) placed as returned → USD
   → draw spheres + polyline
   → externalWayfindResult (distance, duration, counts)
 ```
@@ -81,7 +86,7 @@ They expose **recalculated lat/lon** on nodes. The HTTP API uses **WGS84** only:
 - **`z` is RH2000** on their graph (e.g. exterior ground ≈ **6.8 m**, foyer ≈ **7.9 m**, upper bowl ≈ **60–73 m**)
 - Start/end must snap to a node within **~50 m** horizontally or Gate returns **422**
 
-Our **SWEREF UI fields** are converted to WGS84 before the POST (`crs_to_wgs84.py`). Gate never sees raw EPSG:5845 in the API.
+The debug panel sends longitude, latitude, and RH2000 (`crs_to_wgs84.py` passes EPSG:4326 through). Gate never sees easting/northing. Stage placement is `gate_frame.wgs84_rh_to_usd` (X east, Y = API `z`, −Z north). Copy location coordinates uses the inverse (`usd_to_wgs84_rh`); height in that clipboard is stage Y. See `usd-editing.mdc`.
 
 ---
 
@@ -105,28 +110,14 @@ Our **SWEREF UI fields** are converted to WGS84 before the POST (`crs_to_wgs84.p
 
 | Input | Conversion |
 |-------|------------|
-| SWEREF `EPSG:5845` E, N, H | `geo_block_to_api_point()` → `{ x: lon, y: lat, z: H }` (pyproj or linear fallback) |
+| WGS84 lat, lon, H | `geo_block_to_api_point()` → `{ x: lon, y: lat, z: H }` (EPSG:4326 passthrough) |
 | **Use player start** | `_player_start_api_point()` — see below |
 
-### API waypoints → USD (visualization)
+### API waypoints → USD (visualization and nav vias)
 
 File: `wayfinding_service.py` → `_api_waypoints_to_usd()`
 
-**Hybrid path:** `gate_api_point_to_usd_hybrid()` — **Cesium XZ** + **CBO RH2000 Y**:
-
-| Step | Source |
-|------|--------|
-| 1 | `latlon_to_usd(lat, lon, 0)` → X / Z (ENU horizontal seed) |
-| 2 | Optional ground snap at that XZ to refine the Y probe used for tile-local inverse |
-| 3 | `composed_world_usd_to_city_tile_local_m` at (X, Y_probe, Z) → east / north |
-| 4 | `rh2000_to_composed_world_y_cm(east, north, API z)` → world **Y** |
-| 5 | Return `(X, Y_cbo, Z)` |
-
-`_api_waypoints_to_usd()` may call `snap_geo_scene_position_to_ground` when hybrid **Y &lt; 600 cm** (reject basement islands).
-
-Do **not** use full pyproj WGS84→SWEREF→tile-local for Gate API lat/lon — pyproj EPSG:5845 horizontal is ~175 km off CBO tile placement (see `city_tile_georef.json` ``pyprojNote``). Full pipeline A (`gate_api_point_to_composed_usd`) remains for CBO-native EPSG:5845 coordinates only.
-
-Logs `[cbo_composed]` **ΔY** (hybrid vs Cesium ellipsoid Y at the same lat/lon) per waypoint.
+Each returned waypoint is `{ x: lon, y: lat, z: RH2000 }`. `wgs84_rh_to_usd()` places that point in the stage. The same list is the debug spheres and, when Gate nodemap navigation is on, the NavMesh via points. Do not substitute a local node graph, thin the list, or snap the points onto our mesh.
 
 ### Player start → API `z`
 
@@ -161,10 +152,10 @@ Reads the **live** CU_DT prim matrix — not hardcoded `main_scene.usda` transla
 
 ## Default test coordinates
 
-| Point | E | N | H (RH2000 m) | Notes |
-|-------|---|---|--------------|--------|
-| **Start** | 320472.39 | 6399281.95 | 6.8 | Exterior ground (Gate example) |
-| **Destination** | 320443.95 | 6399185.41 | **20.66** | Seat **P-35-5** — E/N from `seats_lookup` → Cesium → pyproj; **H** = `(world_y − CU_DT_bridge_y) / 100` RH2000 m (not ellipsoid **72.66**) |
+| Point | Lat | Lon | H (RH2000 m) | Notes |
+|-------|-----|-----|--------------|--------|
+| **Start** | 57.69998628814208 | 11.987341180940827 | 4.55 | Player position from the successful P-35-5 `/route` call |
+| **Destination** | 57.69896930403617 | 11.986902480341417 | 20.48 | Seat **P-35-5** as sent on that same call |
 
 Defined in `useExternalWayfinding.ts` (`DEFAULT_START`, `DEFAULT_DEST`).
 
@@ -200,13 +191,13 @@ the stream once if Kit logs a pip install during startup.
 
 Outbound registered in `younite.messaging_core_extension`.
 
-**Geo block shape** (SWEREF):
+**Geo block shape** (debug widget, WGS84):
 
 ```jsonc
 {
-  "crs": "EPSG:5845",
-  "axisOrder": "eastNorthUp",
-  "coordinates": [easting, northing, rh2000_height_m]
+  "crs": "EPSG:4326",
+  "axisOrder": "lonLatHeight",
+  "coordinates": [longitude, latitude, rh2000_height_m]
 }
 ```
 
@@ -253,11 +244,11 @@ web-viewer-sample-main/src/features/
 |---------|--------------|------------|
 | `GATE_WAYFINDING_API_KEY is not set` | Missing `.env` | Add key; restart stream |
 | `CERTIFICATE_VERIFY_FAILED` | Kit Python CA bundle | `GATE_WAYFINDING_SSL_VERIFY=0` (dev) |
-| **422** outside mapped area | Start &gt;50 m from Gate node | Use fixed SWEREF start; stand on walkable mesh; exit bird's-eye |
+| **422** outside mapped area | Start or dest &gt;50 m from a Gate node, or easting/northing sent as lat/lon | Use the lat/lon/H defaults; stand on the walkable mesh; exit bird's-eye |
 | **404** no path between nodes | Wrong **floor** `z` snapped to wrong subgraph | Check log `RH2000=` (~7 m foyer, not ~3 m basement); retest after player-start floor fix |
 | Spheres far horizontally | Gate graph on city-aligned stadium; our manual Skandinavium xform differs | Compare log XZ to player / `seats_lookup`; see `city-tile-georeferencing.mdc` § stage migration |
 | Spheres too high / floating | RH2000→Y via CU_DT bridge above walkable mesh | Check `[cbo_composed] ΔY`; foyer expect walkable Y ~2260 cm not ~2380 cm |
-| Spheres underground | Hybrid Y &lt; 600 cm | Should trigger ground snap in `_api_waypoints_to_usd` |
+| Spheres underground | Returned `z` is below the walkable floor | Leave the point where Gate put it; do not snap Y |
 | `pyproj is required for CRS transforms` | pipapi install failed or first-run pending | Restart stream (network for first PyPI fetch); see § pyproj |
 | Player start blocked message | Bird's-eye active | Switch to **first-person** |
 
@@ -267,8 +258,7 @@ web-viewer-sample-main/src/features/
 
 ## Future work (not implemented)
 
-- Wire route into NavMesh / CU directions UI
-- Production kit profile + feature flag
+- Production kit profile + CU feature flag (stays on the dev kit until asked)
 - Player start: snap horizontal to nearest Gate node
 - **Aligned Skandinavium** from CBO (replace manual rotate/translate) — primary fix for horizontal fit
 - NavMesh snap on waypoints (aisle XZ + floor Y) after placement

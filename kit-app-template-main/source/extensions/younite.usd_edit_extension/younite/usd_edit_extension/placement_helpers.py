@@ -238,6 +238,22 @@ def make_dot_material(stage, mat_path, color):
     return mat
 
 
+def _stage_wgs84_geo_block(x: float, y: float, z: float) -> dict:
+    """Lat, lon, and stage Y. Same frame as Gate waypoint placement."""
+    from younite.external_wayfinding_extension.gate_frame import usd_to_wgs84_rh
+
+    lon, lat, height = usd_to_wgs84_rh(x, y, z)
+    return {
+        "crs": "EPSG:4326",
+        "coordinates": [
+            jf(round(lat, 8)),
+            jf(round(lon, 8)),
+            jf(height),
+        ],
+        "axisOrder": "latLonHeight",
+    }
+
+
 def build_placement_clipboard_json(
     prim,
     *,
@@ -246,6 +262,7 @@ def build_placement_clipboard_json(
     panel_rotation_fallback: Optional[tuple] = None,
     essential_note_suffix: str = "",
     geo_error_context: str = "position",
+    geo_wgs84_stage_height: bool = False,
 ) -> dict:
     """Return ``{clipboardJson, clipKind}`` or ``{error}`` for browser clipboard copy."""
     import json
@@ -333,7 +350,12 @@ def build_placement_clipboard_json(
         rotation_euler = cms_placement.get("rotationEulerDeg")
 
         geo_payload_full: dict = {}
-        if include_full_diagnostic:
+        if include_full_diagnostic and geo_wgs84_stage_height:
+            try:
+                geo_payload_full = {"wgs84": _stage_wgs84_geo_block(tx, ty, tz)}
+            except Exception as exc:
+                geo_payload_full = {"_notes": [f"geo resolution failed: {exc}"]}
+        elif include_full_diagnostic:
             try:
                 from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
                     world_xyz_to_geo_clipboard,
@@ -426,20 +448,23 @@ def build_placement_clipboard_json(
             body = dict(cms_placement)
             clip_kind = "transform"
             try:
-                from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
-                    world_xyz_to_geo_clipboard,
-                )
+                if geo_wgs84_stage_height:
+                    body["geo"] = _stage_wgs84_geo_block(tx, ty, tz)
+                else:
+                    from younite.usd_viewer_stage_core_extension.services.core_services.crs_coordinate_service import (
+                        world_xyz_to_geo_clipboard,
+                    )
 
-                geo_resolved = world_xyz_to_geo_clipboard(tx, ty, tz)
-                if geo_resolved.get("wgs84"):
-                    geo_block = geo_resolved.get("sweref5845") or geo_resolved.get("wgs84")
-                    geo_placement = build_cms_geo_placement(geo_block, rotation_euler)
-                    if geo_placement.get("crs"):
-                        body["geo"] = {
-                            k: geo_placement[k]
-                            for k in ("crs", "coordinates", "axisOrder")
-                            if k in geo_placement
-                        }
+                    geo_resolved = world_xyz_to_geo_clipboard(tx, ty, tz)
+                    if geo_resolved.get("wgs84"):
+                        geo_block = geo_resolved.get("sweref5845") or geo_resolved.get("wgs84")
+                        geo_placement = build_cms_geo_placement(geo_block, rotation_euler)
+                        if geo_placement.get("crs"):
+                            body["geo"] = {
+                                k: geo_placement[k]
+                                for k in ("crs", "coordinates", "axisOrder")
+                                if k in geo_placement
+                            }
             except Exception as exc:
                 print(
                     f"[usd_edit] geo resolution skipped for clipboard ({geo_error_context}): {exc}"

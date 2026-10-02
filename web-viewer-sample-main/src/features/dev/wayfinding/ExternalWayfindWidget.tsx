@@ -47,16 +47,16 @@ const ExternalWayfindWidget: React.FC = () => {
         setPreferElevator,
         model,
         setModel,
-        startE,
-        setStartE,
-        startN,
-        setStartN,
+        startLat,
+        setStartLat,
+        startLon,
+        setStartLon,
         startH,
         setStartH,
-        destE,
-        setDestE,
-        destN,
-        setDestN,
+        destLat,
+        setDestLat,
+        destLon,
+        setDestLon,
         destH,
         setDestH,
         result,
@@ -64,7 +64,6 @@ const ExternalWayfindWidget: React.FC = () => {
         handleExternalWayfindClose,
         handleExternalWayfindClear,
         handleExternalWayfindFetch,
-        handleExternalWayfindShowNodes,
     } = nav;
 
     const [pos, setPos] = useState({ x: -1, y: 140 });
@@ -128,8 +127,8 @@ const ExternalWayfindWidget: React.FC = () => {
             </div>
 
             <p className="external-wayfind-hint">
-                Gate nodes use the same CBO frame as this stage (X east, Y height, −Z north).
-                Show the graph, or fetch a route. Debug draw only — no NavMesh navigation.
+                Sends the start and destination below, plus accessible route, elevator, and model.
+                Draws the coordinates Gate returns. Debug draw only — no NavMesh navigation.
             </p>
 
             <label className="external-wayfind-checkbox">
@@ -143,20 +142,20 @@ const ExternalWayfindWidget: React.FC = () => {
 
             {!usePlayerStart && (
                 <fieldset className="external-wayfind-fieldset">
-                    <legend>Start (E, N, RH2000 m)</legend>
+                    <legend>Start (lat, lon, RH2000 m)</legend>
                     <div className="external-wayfind-coord-row">
-                        <CoordField id="ew-start-e" label="E" value={startE} onChange={setStartE} />
-                        <CoordField id="ew-start-n" label="N" value={startN} onChange={setStartN} />
+                        <CoordField id="ew-start-lat" label="Lat" value={startLat} onChange={setStartLat} />
+                        <CoordField id="ew-start-lon" label="Lon" value={startLon} onChange={setStartLon} />
                         <CoordField id="ew-start-h" label="H" value={startH} onChange={setStartH} />
                     </div>
                 </fieldset>
             )}
 
             <fieldset className="external-wayfind-fieldset">
-                <legend>Destination (E, N, RH2000 m) — default seat P-35-5</legend>
+                <legend>Destination (lat, lon, RH2000 m) — seat P-35-5</legend>
                 <div className="external-wayfind-coord-row">
-                    <CoordField id="ew-dest-e" label="E" value={destE} onChange={setDestE} />
-                    <CoordField id="ew-dest-n" label="N" value={destN} onChange={setDestN} />
+                    <CoordField id="ew-dest-lat" label="Lat" value={destLat} onChange={setDestLat} />
+                    <CoordField id="ew-dest-lon" label="Lon" value={destLon} onChange={setDestLon} />
                     <CoordField id="ew-dest-h" label="H" value={destH} onChange={setDestH} />
                 </div>
             </fieldset>
@@ -193,15 +192,6 @@ const ExternalWayfindWidget: React.FC = () => {
             <button
                 type="button"
                 className="external-wayfind-primary"
-                onClick={handleExternalWayfindShowNodes}
-                disabled={loading}
-            >
-                {loading ? 'Loading…' : 'Show Gate nodes'}
-            </button>
-
-            <button
-                type="button"
-                className="external-wayfind-primary"
                 onClick={handleExternalWayfindFetch}
                 disabled={loading}
             >
@@ -214,18 +204,7 @@ const ExternalWayfindWidget: React.FC = () => {
                 </div>
             )}
 
-            {result && result.kind === 'graph' && (
-                <div className="external-wayfind-result">
-                    <div className="external-wayfind-result-distance">
-                        {(result.nodeCount ?? result.drawnCount ?? 0).toLocaleString()} nodes
-                    </div>
-                    <div>
-                        {(result.edgeCount ?? 0).toLocaleString()} edges drawn in the stage
-                    </div>
-                </div>
-            )}
-
-            {result && result.kind !== 'graph' && (
+            {result && (
                 <div className="external-wayfind-result">
                     <div className="external-wayfind-result-distance">
                         {formatDistance(result.distanceMeters)}

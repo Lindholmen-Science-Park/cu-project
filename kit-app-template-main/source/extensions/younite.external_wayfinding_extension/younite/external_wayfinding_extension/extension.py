@@ -37,14 +37,12 @@ class ExternalWayfindingExtension(omni.ext.IExt):
             from .api_client import WayfindingAPIError
             from .wayfinding_service import (
                 clear_route_visuals,
-                fetch_and_visualize_nodes,
                 fetch_and_visualize_route,
             )
 
             for alias in (
                 "externalWayfindFetch",
                 "externalWayfindClear",
-                "externalWayfindShowNodes",
             ):
                 try:
                     kit_app.register_event_alias(
@@ -128,21 +126,8 @@ class ExternalWayfindingExtension(omni.ext.IExt):
                 clear_route_visuals()
                 dispatch_to_events2("externalWayfindResult", {"success": True, "cleared": True})
 
-            def _on_show_nodes(evt):
-                payload = normalize_event_payload(getattr(evt, "payload", None) or {})
-                request_id = str(payload.get("requestId") or payload.get("request_id") or "")
-                try:
-                    result = fetch_and_visualize_nodes(
-                        model=str(payload.get("model") or "enriched"),
-                    )
-                    _reply(request_id, result)
-                except Exception as exc:
-                    print(f"[external_wayfind] node graph failed: {exc}")
-                    _reply(request_id, {"success": False, "error": str(exc)})
-
             _observe("externalWayfindFetch", _on_fetch)
             _observe("externalWayfindClear", _on_clear)
-            _observe("externalWayfindShowNodes", _on_show_nodes)
 
             print("[external_wayfind] Extension started")
         except Exception as exc:

@@ -199,7 +199,7 @@ Separate from USD Edit — **session-only** coordinate picking for CMS admins. N
 1. **Place on ground** arms placement (`copyLocationCoordinates.armPlacement`).
 2. Next scene click (pick intent `copyLocationCoordinates`) creates `/World/CopyLocationCoordinatesProbe` on the **session layer** with a cyan dot child and yellow facing arrow (`placement_helpers.show_facing_direction_line`).
 3. Panel nudges position/rotation (`copyLocationCoordinates.nudgeTranslate` / `.nudgeRotate`).
-4. **Copy location JSON** → `copyLocationCoordinates.copyWorldTransform` → `copyLocationCoordinatesWorldTransform` → browser clipboard (same CRS contract as marker copy via `build_placement_clipboard_json`).
+4. **Copy location JSON** → `copyLocationCoordinates.copyWorldTransform` → `copyLocationCoordinatesWorldTransform` → browser clipboard. Default `geo` is WGS84 latitude, longitude, and stage Y (`axisOrder: latLonHeight`), from the same CBO frame as Gate waypoint placement. Marker copy still emits EPSG:5845.
 5. **Exit** → `copyLocationCoordinates.exitMode` removes all session prims.
 
 Mutually exclusive with USD Edit mode (opening one closes the other).

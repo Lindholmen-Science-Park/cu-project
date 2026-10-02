@@ -10,17 +10,12 @@ _LOG_TAG = "[external_wayfind]"
 
 DEBUG_ROOT = "/World/ExternalWayfind/Debug"
 ROUTE_ROOT = f"{DEBUG_ROOT}/Route"
-GRAPH_ROOT = f"{DEBUG_ROOT}/Graph"
 # Stage units are metres (metersPerUnit = 1).
 SPHERE_RADIUS_M = 0.45  # ~0.45 m emissive node marker
 MARKER_COLOR = (1.0, 0.55, 0.12)
 MARKER_EMISSIVE = 6.0
 LINE_WIDTH = 0.22
 LINE_COLOR = (1.0, 0.45, 0.05)
-GRAPH_POINT_WIDTH = 0.35
-GRAPH_POINT_COLOR = (0.25, 0.9, 1.0)
-GRAPH_LINE_WIDTH = 0.06
-GRAPH_LINE_COLOR = (0.35, 0.7, 0.85)
 
 
 def _session_edit(stage):
@@ -153,56 +148,3 @@ def _draw_polyline(stage, positions: List[Tuple[float, float, float]]) -> None:
     curves.CreatePointsAttr(pts)
     curves.CreateWidthsAttr([LINE_WIDTH] * len(pts))
     curves.CreateDisplayColorAttr([Gf.Vec3f(LINE_COLOR[0], LINE_COLOR[1], LINE_COLOR[2])])
-
-
-def draw_node_graph(
-    positions: Sequence[Tuple[float, float, float]],
-    edges: Sequence[Tuple[int, int]],
-) -> int:
-    """Draw the Gate graph as points + segment curves. Indices match ``positions``."""
-    stage = omni.usd.get_context().get_stage()
-    if stage is None:
-        raise RuntimeError("No USD stage")
-
-    _clear_child(GRAPH_ROOT)
-    if not positions:
-        return 0
-
-    from pxr import Gf, UsdGeom
-
-    points = [Gf.Vec3f(float(x), float(y), float(z)) for x, y, z in positions]
-    segments: List[Gf.Vec3f] = []
-    counts: List[int] = []
-    limit = len(points)
-    for a, b in edges:
-        if a < 0 or b < 0 or a >= limit or b >= limit or a == b:
-            continue
-        segments.append(points[a])
-        segments.append(points[b])
-        counts.append(2)
-
-    with _session_edit(stage):
-        _ensure_hierarchy(stage, GRAPH_ROOT)
-        stage.DefinePrim(GRAPH_ROOT, "Xform")
-
-        cloud = UsdGeom.Points.Define(stage, f"{GRAPH_ROOT}/Nodes")
-        cloud.CreatePointsAttr(points)
-        cloud.CreateWidthsAttr([GRAPH_POINT_WIDTH] * len(points))
-        cloud.CreateDisplayColorAttr(
-            [Gf.Vec3f(GRAPH_POINT_COLOR[0], GRAPH_POINT_COLOR[1], GRAPH_POINT_COLOR[2])]
-        )
-
-        if counts:
-            curves = UsdGeom.BasisCurves.Define(stage, f"{GRAPH_ROOT}/Edges")
-            curves.CreateTypeAttr("linear")
-            curves.CreateCurveVertexCountsAttr(counts)
-            curves.CreatePointsAttr(segments)
-            curves.CreateWidthsAttr([GRAPH_LINE_WIDTH] * len(segments))
-            curves.CreateDisplayColorAttr(
-                [Gf.Vec3f(GRAPH_LINE_COLOR[0], GRAPH_LINE_COLOR[1], GRAPH_LINE_COLOR[2])]
-            )
-
-    print(
-        f"{_LOG_TAG} drew {len(points)} graph node(s), {len(counts)} edge(s) under {GRAPH_ROOT}"
-    )
-    return len(points)
