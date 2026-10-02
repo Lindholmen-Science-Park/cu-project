@@ -19,7 +19,6 @@ import { useCuUiPrefs } from './CuUiPrefsContext';
 import { useControl } from './ControlContext';
 import { readUserPrefs } from '../../../services/userPrefs/userPrefsStorage';
 import { closeCuControlsMenu } from '../../cu/controls/cuControlsEvents';
-import { NAV_TOUR_MEET_SPAWN } from '../../cu/overlays/onboarding/navTour/navTourConstants';
 import { scheduleFaceTowardSaga } from '../../cu/overlays/onboarding/navTour/navTourUtils';
 import i18n from '../../../i18n';
 import { beginViewTransition, subscribeViewTransitionKitReady } from '../viewTransition';
@@ -301,7 +300,7 @@ export function AppUIProvider({ isViewer, children }: {
         const teleportToOnboardingSpawn = () => {
             try {
                 sendMessage('teleportToSpawnpoint', {
-                    spawnpointName: NAV_TOUR_MEET_SPAWN,
+                    spawnpointName: 'PlayerSpawnPoint_01',
                     viewType: 'firstPerson',
                 });
             } catch {

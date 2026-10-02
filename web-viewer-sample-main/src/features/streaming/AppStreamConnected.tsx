@@ -215,6 +215,7 @@ export const AppStreamConnected: React.FC<{
             navTourStep={navTour.step}
             onNavTourLookDrag={navTour.notifyLookDrag}
             onNavTourLookEnd={navTour.notifyLookEnd}
+            onNavTourMoveTap={navTour.handleMoveStepTap}
             positionAdjustEnabled={
                 ctrl.controlMode === 'pointClick'
                 && env.currentCamera !== 'bird_eye'

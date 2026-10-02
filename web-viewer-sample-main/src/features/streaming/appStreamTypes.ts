@@ -93,6 +93,8 @@ export interface AppStreamCoreProps {
     navTourStep?: import('../cu/overlays/onboarding/navTour/navTourConstants').NavTourStep | null;
     onNavTourLookDrag?: () => void;
     onNavTourLookEnd?: () => void;
+    /** Move-step floor tap — walk to the guide's tutorial meet spawn. */
+    onNavTourMoveTap?: () => void;
     /** Idle first-person point-and-click — hold then swipe up/down to nudge on NavMesh. */
     positionAdjustEnabled?: boolean;
     /** Localized hint while position-adjust mode is active (WCAG status). */
