@@ -76,6 +76,9 @@ def handler(event, _context):
             return authorize_session(session_id, event.get("queryStringParameters") or {})
         if method == "GET" and path.startswith("/sessions/"):
             return _json_response(200, get_session(path.rsplit("/", 1)[-1]))
+        if method == "POST" and path.startswith("/sessions/") and path.endswith("/release"):
+            session_id = path.split("/")[2]
+            return release_session_to_warm(session_id, event.get("queryStringParameters") or {})
         if method == "DELETE" and path.startswith("/sessions/"):
             return _json_response(202, delete_session(path.rsplit("/", 1)[-1]))
         if method == "POST" and path == "/shares":
@@ -391,7 +394,7 @@ def authorize_session(session_id, query):
             Key={"sessionId": session_id},
             UpdateExpression=(
                 "SET sessionType = :user, #status = :active, lastAuthorizedAt = :now, "
-                "updatedAt = :now REMOVE reservedAt, assignedAt"
+                "updatedAt = :now REMOVE reservedAt, assignedAt, disconnectedAt, recycleReason"
             ),
             ConditionExpression="connectionToken = :token",
             ExpressionAttributeNames={"#status": "status"},
@@ -416,6 +419,50 @@ def authorize_session(session_id, query):
             "publicIp": expected_server,
         },
     )
+
+
+def release_session_to_warm(session_id, query):
+    """Return a viewer's worker to the warm pool without terminating it.
+
+    status stays ready so the machine still counts toward the pool. workerStatus
+    is restarting until Kit finishes the disconnect recycle, so the next landing
+    page cannot claim a stream that is still tearing down.
+    """
+    token = str((query or {}).get("connectionToken") or "")
+    if not session_id or not token:
+        raise ValueError("session lease is required")
+
+    now = int(time.time())
+    try:
+        TABLE.update_item(
+            Key={"sessionId": session_id},
+            UpdateExpression=(
+                "SET sessionType = :warm, #status = :ready, workerStatus = :restarting, "
+                "updatedAt = :now, expiresAt = :expires, releaseReason = :reason "
+                "REMOVE connectionToken, assignedAt, reservedAt, disconnectedAt, recycleReason"
+            ),
+            ConditionExpression="sessionType = :user AND connectionToken = :token",
+            ExpressionAttributeNames={"#status": "status"},
+            ExpressionAttributeValues={
+                ":warm": "warm",
+                ":user": "user",
+                ":ready": "ready",
+                ":restarting": "restarting",
+                ":token": token,
+                ":now": now,
+                ":expires": now + SESSION_TTL_SECONDS,
+                ":reason": "user_left",
+            },
+        )
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+            raise
+        item = TABLE.get_item(Key={"sessionId": session_id}).get("Item")
+        if item and item.get("sessionType") == "warm" and not item.get("connectionToken"):
+            return _json_response(200, {"sessionId": session_id, "sessionType": "warm", "released": True})
+        return _json_response(403, {"released": False, "message": "invalid session lease"})
+
+    return _json_response(200, {"sessionId": session_id, "sessionType": "warm", "released": True})
 
 
 def delete_session(session_id):

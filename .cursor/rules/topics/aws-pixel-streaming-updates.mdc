@@ -1,5 +1,5 @@
 ---
-description: AWS pixel-streaming updates — Ubuntu gate after a Windows pull. A free warm worker is the update machine and stays reserved for the user test. AMI comes from that loaded machine only after they confirm, then the landing page. Nucleus assets mirror only after A or B. GPU workers are Ubuntu; startstream.bat does not prove the worker boots.
+description: AWS pixel-streaming updates — a pull is not the update. Ship the viewer, broker, worker-config, and for a Kit or asset change a loaded AMI in both regions, then replace old warm workers. Nucleus mirror only after A or B. GPU workers are Ubuntu.
 globs:
   - infra/aws-pixel-streaming/**
 alwaysApply: false
@@ -23,7 +23,8 @@ Windows development is not proof that an Ubuntu GPU worker boots. After a pull o
 - This staging machine is the source of truth for the app and the assets. The update machine is mirrored to it, and files that exist only on the worker are deleted. Mirror `kit-app-template-main/source/` to `/opt/goteverse/app/source/` and `source/extensions/` to `/opt/goteverse/app/exts/`. Do not delete the worker Kit runtime (`_build`, `kit`).
 - `source/data/nucleus/` is part of that mirror, deletes included, but this machine is not on Nucleus. Before mirroring it, ask the user. Accept only A) nothing to update, B) updated on this machine, or C) not updated. On C, do not upload and do not delete worker assets. Wait until the answer is A or B.
 - After the mirror and `scene.loaded`, keep the update machine reserved: `sessionType=warm`, `status=ready`, `workerStatus=reserved`, plus `connectionToken`, `sessionGeneration`, and `reservedAt` several hours ahead. Tell the user the viewer URL (server, signalingPort, mediaPort, sessionId, generation, connectionToken). The landing page would claim a different worker. If Kit recycles, put the reservation back.
-- Create the AMI only after the user confirms the test. Source it from that loaded machine so Kit caches are already on disk (`create-image --no-reboot`). Then set `worker_ami_id`, `terraform apply`, and replace warm workers still on the previous image. New landing-page sessions must boot the new AMI.
+- A pull is not the update. An end-user change ships on every surface that serves it, in the same update: viewer and landing page, broker and cleanup, `worker-config` on the running workers, and for a Kit app or asset change the mirror plus a new AMI in both regions. Replace warm workers still on the previous image. One region or the repo alone is not done.
+- Create the AMI only after the user confirms the test. Source it from that loaded machine so Kit caches are already on disk (`create-image --no-reboot`). Then set `worker_ami_id` for `eu-north-1` and the copied id for `eu-central-1` on both the broker and cleanup. New landing-page sessions must boot the new AMI.
 
 ## Key files
 

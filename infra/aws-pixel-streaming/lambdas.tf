@@ -156,6 +156,12 @@ resource "aws_apigatewayv2_route" "authorize_session" {
   target    = "integrations/${aws_apigatewayv2_integration.broker.id}"
 }
 
+resource "aws_apigatewayv2_route" "release_session" {
+  api_id    = aws_apigatewayv2_api.broker.id
+  route_key = "POST /sessions/{sessionId}/release"
+  target    = "integrations/${aws_apigatewayv2_integration.broker.id}"
+}
+
 resource "aws_apigatewayv2_route" "delete_session" {
   api_id    = aws_apigatewayv2_api.broker.id
   route_key = "DELETE /sessions/{sessionId}"
