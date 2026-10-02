@@ -12,7 +12,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppStreamer, StreamEvent, StreamProps, DirectConfig, GFNConfig, StreamType } from '@nvidia/omniverse-webrtc-streaming-library';
 import StreamConfig from '../../config/stream.config.json';
-import { safeTerminateStream } from './streamUtils';
+import { isUserLeaveRequested, safeTerminateStream } from './streamUtils';
 import { setMessageSender } from './messaging';
 import './AppStream.css';
 import '../cu/controls/PanelCloseButton.css';
@@ -85,6 +85,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     navTourStep = null,
     onNavTourLookDrag,
     onNavTourLookEnd,
+    onNavTourMoveTap,
     positionAdjustEnabled = false,
     positionAdjustHint = '',
     onResolutionReconnect,
@@ -162,6 +163,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     }, []);
 
     useEffect(() => {
+        if (isUserLeaveRequested()) return;
         if (isVisualCaptureMode()) {
             startedRef.current = true;
             setStreamReady(true);
@@ -187,7 +189,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         // to refresh. Skip when the tab is closing — a reconnect race leaves
         // Kit in NVST_R_BUSY and blocks the next device.
         const handleUnexpectedStop = () => {
-            if (pageUnloadingRef.current) return;
+            if (pageUnloadingRef.current || isUserLeaveRequested()) return;
             if (connectionIdRef.current !== currentConnectionId) return;
             if (!startedRef.current) return;
             console.warn('[stream] Unexpected stream stop — scheduling reconnect (delayed for NVST slot)');
@@ -196,7 +198,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
             connectRetryRef.current = 0;
             safeTerminateStream();
             window.setTimeout(() => {
-                if (pageUnloadingRef.current) return;
+                if (pageUnloadingRef.current || isUserLeaveRequested()) return;
                 setReconnectNonce((n) => n + 1);
             }, 2500);
         };
@@ -652,6 +654,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        onNavTourMoveTap,
         positionAdjustEnabled,
         positionAdjustHint,
     });
@@ -858,6 +861,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                         navTourStep={navTourStep}
                         onNavTourLookDrag={onNavTourLookDrag}
                         onNavTourLookEnd={onNavTourLookEnd}
+                        onNavTourMoveTap={onNavTourMoveTap}
                         pickContext={{
                             nextClickPlacesMarker,
                             nextClickPlacesIncident,

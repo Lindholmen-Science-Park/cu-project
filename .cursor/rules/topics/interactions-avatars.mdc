@@ -197,7 +197,7 @@ When `npcConfig.avatarAsset` is set, Kit authors a `PlayerSpawnPoint_<Name>` Xfo
 | Session-layer Xform | `session_spawn_authoring.create_or_update_tutorial_spawn_point` |
 | When it runs | `loader._parse` → `attach_npc_payload(..., interaction_id, nav_tour_cfg)` in `session_npc_authoring.py` when guide id matches |
 
-Authors `/World/<Avatar>/tutorial_spawnpoint` (default leaf `tutorial_spawnpoint`). Removes legacy flat `/World/tutorial_spawnpoint`. Parented under the guide anchor so CMS/session moves of the guide Xform keep the tour start in sync.
+Authors two session children of the guide: `tutorial_spawnpoint` (look pose from `_GUIDE_SPAWN_PROFILES`) and `tutorial_meet_spawnpoint` (3.5 m along body forward, facing the guide). Removes legacy flat `/World/tutorial_spawnpoint` and `/World/tutorial_meet_spawnpoint`. CMS placements are `/World/CmsPlacements/<id>/…`. Route lookup rewrites a leaf name via `resolve_tutorial_spawn_path`.
 
 **Teleport read path** (`teleport_service._read_spawn_point_transform`) splits by parent:
 - **Spawns directly under `/World`** (e.g. `PlayerSpawnPoint_02` for bird-eye, `PlayerSpawnPoint_Foyer`): use the existing **local-op read** that preserves authored `rotateXYZ` / `rotateYXZ` triples exactly. This avoids Euler-decomposition ambiguity for hand-tuned overview cameras.

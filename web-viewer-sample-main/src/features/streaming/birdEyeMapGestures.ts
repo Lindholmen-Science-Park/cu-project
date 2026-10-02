@@ -144,6 +144,7 @@ export type BirdEyeMapGestureOptions = {
     navTourStep?: NavTourStep | null;
     onNavTourLookDrag?: () => void;
     onNavTourLookEnd?: () => void;
+    onNavTourMoveTap?: () => void;
 };
 
 const isTouchLike = (evt: PointerEvent) =>
@@ -183,6 +184,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
         navTourStep = null,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        onNavTourMoveTap,
     } = opts;
 
     let activePointerId: number | null = null;
@@ -518,6 +520,10 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
             sendCustomMessage('birdEyeYawEnd', {});
             return;
         }
+        if (navTourStep === 'move') {
+            onNavTourMoveTap?.();
+            return;
+        }
         if (wasDragging) {
             if (!activeFixedCamera?.startsWith('placed_cam_') && !vertexDragActive) {
                 endWorldGrab();
@@ -526,7 +532,7 @@ export function attachBirdEyeMapGestures(opts: BirdEyeMapGestureOptions): () => 
             if (navTourStep === 'look') onNavTourLookEnd?.();
             return;
         }
-        if (navTourStep === 'look' || navTourStep === 'move') return;
+        if (navTourStep === 'look') return;
         onTap(startX, startY);
     };
 

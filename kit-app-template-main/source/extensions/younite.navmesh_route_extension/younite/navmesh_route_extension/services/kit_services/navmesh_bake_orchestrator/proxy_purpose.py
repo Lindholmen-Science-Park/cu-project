@@ -38,6 +38,26 @@ def _as_bool(value) -> bool:
     return str(value).strip().lower() in ("1", "true", "yes")
 
 
+def force_proxy_purpose_hidden() -> None:
+    """Turn Hydra proxy display off.
+
+    Streaming does not load the viewport "Show By Purpose" menu, so
+    ``/persistent/app/hydra/displayPurpose/proxy`` is unset until the first
+    bake. That bake used to write True and then skip the restore (previous
+    was None). The persistent flag stays True and the red bleacher proxies
+    stay in the stream. Composer is unaffected: its menu owns the flag.
+    """
+    try:
+        import carb.settings
+
+        settings = carb.settings.get_settings()
+        for path in _PROXY_PURPOSE_PATHS:
+            settings.set(path, False)
+        print("[BAKE_ORCH] hydra displayPurpose/proxy forced False")
+    except Exception as exc:
+        print(f"[BAKE_ORCH] force_proxy_purpose_hidden failed: {exc}")
+
+
 def _ensure_gpu_recast() -> None:
     try:
         import carb.settings
@@ -95,8 +115,11 @@ async def enable_proxy_purpose_for_bake() -> Dict[str, Optional[bool]]:
         settings = carb.settings.get_settings()
         for path in _PROXY_PURPOSE_PATHS:
             raw = settings.get(path)
-            previous[path] = None if raw is None else _as_bool(raw)
-            if not _as_bool(raw):
+            # Unset means hidden. Remembering None made restore skip the
+            # path and leave the True this function just wrote.
+            was_on = False if raw is None else _as_bool(raw)
+            previous[path] = was_on
+            if not was_on:
                 settings.set(path, True)
 
         print(
@@ -124,10 +147,9 @@ async def restore_proxy_purpose(previous: Dict[str, Optional[bool]]) -> None:
         settings = carb.settings.get_settings()
         restored = []
         for path, old in previous.items():
-            if old is None:
-                continue
-            settings.set(path, bool(old))
-            restored.append(f"{path}={old}")
+            show_proxy = False if old is None else bool(old)
+            settings.set(path, show_proxy)
+            restored.append(f"{path}={show_proxy}")
         if restored:
             print("[BAKE_ORCH] hydra displayPurpose/proxy restored: " + ", ".join(restored))
         app = kit_app.get_app()

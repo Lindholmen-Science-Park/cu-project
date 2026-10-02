@@ -125,6 +125,7 @@ export function dispatchStreamPickAtNdc(
             ndcX,
             ndcY,
             allowNavigation: false,
+            navTourInteract: true,
         });
         return;
     }

@@ -4,6 +4,7 @@ export function useControlsMenuEscape(
     isSearchOverlayOpen: boolean,
     onCloseMenu: () => void,
     onCloseSearchOverlay: () => void,
+    leaveDialogOpen = false,
 ) {
     // Escape closes search overlay
     useEffect(() => {
@@ -25,10 +26,10 @@ export function useControlsMenuEscape(
             if (e.key !== 'Escape') return;
             // The search overlay handler above stops propagation, so by the time
             // we get here we know no inner overlay claimed the key press.
-            if (isSearchOverlayOpen) return;
+            if (isSearchOverlayOpen || leaveDialogOpen) return;
             onCloseMenu();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isSearchOverlayOpen, onCloseMenu]);
+    }, [isSearchOverlayOpen, leaveDialogOpen, onCloseMenu]);
 }

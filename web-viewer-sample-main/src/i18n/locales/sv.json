@@ -159,6 +159,11 @@
   },
   "controls": {
     "openControls": "Öppna kontroller",
+    "leaveAccessCity": "Lämna AccessCity",
+    "leaveConfirmTitle": "Är du säker på att du vill lämna AccessCity?",
+    "leaveConfirmYes": "Ja, lämna nu",
+    "leaveConfirmStay": "Fortsätt utforska",
+    "leaveConfirmFeedback": "Ge feedback",
     "appChromeNav": "Verktygsfält för visning",
     "peopleGroups": "Personer / Grupper",
     "controls": "Kontroller",

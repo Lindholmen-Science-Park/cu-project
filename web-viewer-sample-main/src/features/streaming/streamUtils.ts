@@ -12,6 +12,22 @@
  */
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 
+/** Dispatched when the user confirms leaving AccessCity. */
+export const CU_LEAVE_ACCESSCITY_EVENT = 'cu-leave-accesscity';
+
+/** Intentional leave — AppStream must not treat the stop as an unexpected drop. */
+let userLeaveRequested = false;
+
+export function isUserLeaveRequested(): boolean {
+    return userLeaveRequested;
+}
+
+/** Tear down the WebRTC client and keep it down. Remote session destroy stays in App. */
+export function requestUserLeaveStream(): void {
+    userLeaveRequested = true;
+    safeTerminateStream();
+}
+
 export function safeTerminateStream(): void {
     try {
         const r = AppStreamer.stop();
