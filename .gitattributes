@@ -40,6 +40,7 @@
 # Binary assets — never touch line endings or run any text filters.
 *.usdc  binary
 *.usdz  binary
+*.hdr   binary
 *.wav   binary
 *.mp3   binary
 *.ogg   binary

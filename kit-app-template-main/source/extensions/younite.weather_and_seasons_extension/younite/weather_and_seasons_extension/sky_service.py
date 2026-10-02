@@ -53,6 +53,7 @@ def apply_sky_control(raw_payload):
         from pxr import UsdGeom, Usd
 
         from younite.messaging_core_extension.message_utils import normalize_event_payload
+        from .hdr_sky import apply_hdr_sky
 
         payload = normalize_event_payload(raw_payload)
 
@@ -95,6 +96,8 @@ def apply_sky_control(raw_payload):
         dome_light_prim = stage.GetPrimAtPath(f"{env_base}/sky/DomeLight")
         if not dome_light_prim or not dome_light_prim.IsValid():
             dome_light_prim = None
+
+        use_hdr = False
 
         edit_context = Usd.EditContext(stage, Usd.EditTarget(stage.GetSessionLayer()))
 
@@ -377,6 +380,17 @@ def apply_sky_control(raw_payload):
                     else:
                         set_attribute(distant_light_prim, "inputs:intensity", MIN_DISTANT_INTENSITY, float)
 
+            use_hdr = apply_hdr_sky(
+                stage,
+                env_base,
+                payload,
+                time_of_day=time_of_day,
+                day_of_year=day_of_year,
+                latitude=latitude,
+                solar_angles=calculate_solar_angles,
+                weather_presets=WEATHER_PRESETS,
+            )
+
         # Refresh the viewport camera after lights are ready so weather
         # changes take effect. Do not poke during player-ready / IBL cycle.
         lights_ready = False
@@ -396,7 +410,7 @@ def apply_sky_control(raw_payload):
             except Exception:
                 pass
 
-        if not distant_light_prim:
+        if not distant_light_prim and not use_hdr:
             return "no_light"
         print("[sky] Sky control applied")
         return "ok"

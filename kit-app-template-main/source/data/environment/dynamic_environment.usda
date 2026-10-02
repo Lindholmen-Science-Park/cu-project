@@ -1,94 +1,44 @@
 #usda 1.0
 (
     defaultPrim = "Environment"
-    doc = "CumulusLight Environment payload. Referenced by scenes/sublayers/dynamic_sky_layer.usda (world translate lives on that layer). Also usable as a Composer drag-in."
+    doc = "Sunny Sky HDR rig. Noon intensities are the quick-menu baseline (sky_service scales them for time of day, season, and weather). sunny_sky.hdr is partly_cloudy with the gray ground plate replaced by horizon blue."
     metersPerUnit = 1
     upAxis = "Y"
 )
 
 def Xform "Environment"
 {
-    custom string date = "2026-02-26"
-    custom double location:latitude = 57.692830562
-    custom double location:longitude = 11.985996056
-    custom double location:north_orientation = 0
-    custom float time:current = 14.009137
-    custom float weather:cloud_coverage = 0
-    custom bool weather:cumulus_enabled = 1
-
-    def Xform "sky" (
-        prepend references = @https://omniverse-content-production.s3.us-west-2.amazonaws.com/Environments/2024_1/DomeLights/Dynamic/CumulusLight.usd@
-    )
+    def Xform "Sunny_Sky"
     {
-        float3 xformOp:rotateZYX = (0, 0, 0)
-
-        over "Looks"
-        {
-            over "SkyMaterial"
-            {
-                over "Shader"
-                {
-                    float inputs:Azimuth = 139.93712
-                    custom float inputs:CloudCoverage = 0
-                    custom bool inputs:CumulusEnabled = 1
-                    float inputs:DayOfYear = 100
-                    float inputs:Declination = 7.9998345
-                    float inputs:Elevation = 40.139137
-                    float inputs:Latitude = 57.7089
-                    float inputs:Longitude = -0.985
-                    float inputs:NorthOrientation = 0
-                    float inputs:SHA = 29.793592
-                    float inputs:TimeOfDay = 14.009137
-                    custom bool inputs:SunPositionFromTOD = 0
-                    custom bool inputs:UseCloudTime = 0
-                    float inputs:TimeOfDaySpeed = 0
-                }
-            }
-        }
-
-        over "AxisNorth"
-        {
-            double3 xformOp:rotateZYX = (0, 0, 0)
-
-            over "AxisLatitude"
-            {
-                double3 xformOp:rotateZYX = (0, 0, 57.7089)
-
-                over "AxisSHA"
-                {
-                    double3 xformOp:rotateZYX = (150.20640829557885, 0, 0)
-
-                    over "AxisDeclination"
-                    {
-                        double3 xformOp:rotateZYX = (0, 0, 7.999834338981633)
-
-                        over "DistantLight"
-                        {
-                            color3f inputs:color = (1, 0.98, 0.95)
-                            float inputs:intensity = 2400
-                        }
-                    }
-                }
-            }
-
-            over "AxisAzimuth"
-            {
-                double3 xformOp:rotateZYX = (0, 139.9371142832247, 0)
-
-                over "AxisElevation"
-                {
-                    double3 xformOp:rotateZYX = (0, 0, 40.1391377706579)
-                }
-            }
-        }
-
-        over "DomeLight" (
-            prepend apiSchemas = ["ShadowAPI"]
+        def DomeLight "sky" (
+            prepend apiSchemas = ["ShapingAPI", "ShadowAPI"]
         )
         {
-            float inputs:intensity = 0.9
-            bool inputs:shadow:enable = false
-            float3 xformOp:rotateZYX = (270, 0, 0)
+            float intensity = 800
+            float shaping:cone:angle = 180
+            float shaping:focus = 0
+            color3f shaping:focusTint = (0, 0, 0)
+            float specular = 1
+            asset texture:file = @./sunny_sky.hdr@
+            token texture:format = "latlong"
+            token visibility = "inherited"
+            bool visibleInPrimaryRay = 1
+            bool inputs:shadow:enable = 0
+            double3 xformOp:translate = (0, 0, 0)
+            double3 xformOp:rotateXYZ = (270, 0, 0)
+            double3 xformOp:scale = (1, 1, 1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+        }
+
+        def DistantLight "DistantLight"
+        {
+            float angle = 4.3
+            float intensity = 2200
+            token visibility = "inherited"
+            double3 xformOp:translate = (0, 0, 0)
+            double3 xformOp:rotateXYZ = (310.6366313590111, -125.93251524567805, 0.8821359067542289)
+            double3 xformOp:scale = (1, 1, 1)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
         }
     }
 }
