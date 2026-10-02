@@ -43,6 +43,10 @@ export default defineConfig({
                 changeOrigin: true,
                 rewrite: (path) => path.replace(/^\/api/, ''),
             },
+            '/speech': {
+                target: 'http://127.0.0.1:8088',
+                changeOrigin: true,
+            },
         },
     },
     // index.html is the only Rollup input. A second HTML entry splits

@@ -13,6 +13,10 @@ status: stable
 
 Short **manual** demos: Kit + web-viewer on an office GPU PC, reachable from **mobile data**. Ops runbook and templates live in **`infra/office-demo-streaming/`**.
 
+## Invariants
+
+- Staging on this Linux workstation is started only by the user, with `./startstream_office_demo_supervised.sh` from the repo root. Do not start Kit, Vite, or that script.
+
 ## Do not confuse with
 
 | Path | Role |

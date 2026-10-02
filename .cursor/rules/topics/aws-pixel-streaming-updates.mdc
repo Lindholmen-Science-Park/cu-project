@@ -1,0 +1,37 @@
+---
+description: AWS pixel-streaming updates — Ubuntu gate after a Windows pull, before AMI, worker-config, or terraform. GPU workers are Ubuntu; startstream.bat does not prove the worker boots.
+globs:
+  - infra/aws-pixel-streaming/**
+alwaysApply: false
+status: stable
+---
+
+# AWS Pixel Streaming Updates
+
+Windows development is not proof that an Ubuntu GPU worker boots. After a pull on the Linux workstation, run the Ubuntu gate before any AWS change. Full checklist: `infra/aws-pixel-streaming/docs/aws-update-ubuntu-gate.md`.
+
+## Invariants
+
+- GPU workers are Ubuntu (`g6e.xlarge`, default `eu-north-1`). The stream runs as user `ubuntu` via `templates/worker-user-data.sh.tftpl`.
+- Gate A (this Linux machine, every pull that will be deployed): LF line endings, `bash -n` / `python3 -m py_compile` on worker scripts, no `D:\`, `startstream.bat`, or Windows `py` launcher on the worker path.
+- Gate B (app or AMI only): smoke Kit on the current Ubuntu AMI (`nvidia-smi`, `/opt/goteverse/start-streaming.sh`, `younite.ai_agent_extension`, log `AgentService ready` / not `OFFLINE (missing credentials)`). Then create a new AMI, set `worker_ami_id`, `terraform apply`, and start a fresh session.
+- `worker-config/` is pulled from S3 on boot. An already-running worker does not pick up a new AMI or a new S3 config.
+- Colocated `goteverse-speech` stays masked on the Kit GPU.
+- On-demand `g6e.xlarge` is about 1.97 USD/hour. Terminate the test instance when the smoke test ends.
+- This Linux workstation is local staging. Its stream is not always on, and the agent never starts it. The user tests staging manually with `./startstream_office_demo_supervised.sh`. AWS pixel streaming is production. Never point the broker, a warm pool, or a session at this machine. A passing local stream does not update AMIs; that is a separate production step.
+
+## Key files
+
+- `infra/aws-pixel-streaming/docs/aws-update-ubuntu-gate.md`
+- `infra/aws-pixel-streaming/README.md` (Updating The Worker App / AMI)
+- `infra/aws-pixel-streaming/templates/worker-user-data.sh.tftpl`
+- `infra/aws-pixel-streaming/worker-config/stream-supervisor.sh`
+
+## Do not
+
+- Treat a Windows `startstream.bat` success as proof the Ubuntu worker starts.
+- Commit `terraform.tfvars`, `worker.env`, or AWS credentials.
+- Leave a test `g6e` running. Cleanup terminates a tagged worker with no live session after a short grace, and after `worker_max_lifetime_minutes` (default 8 hours) in any case.
+- Expect an existing session to pick up a new AMI. Start a new session.
+- Register this workstation with the broker, or run its Kit stream and a broker session at the same time.
+- Start the stream on this machine. Staging is manual: the user runs `./startstream_office_demo_supervised.sh`. Do not run `startstream.sh` or `startstream.bat`.

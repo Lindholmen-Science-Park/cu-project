@@ -12,4 +12,5 @@ FASTER_WHISPER_ALLOW_PATTERNS = (
     "tokenizer_config.json",
     "vocab.json",
     "vocabulary.json",
+    "vocabulary.txt",
 )

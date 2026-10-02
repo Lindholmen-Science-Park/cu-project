@@ -33,6 +33,12 @@ def _gpu_memory_mib() -> tuple[int | None, int | None]:
 
 
 def _default_worker(settings: Settings):
+    from .engines import PIPER_TTS_ENGINE, normalize_tts_engine
+
+    if normalize_tts_engine(settings.tts_engine, default=settings.tts_default_engine) == PIPER_TTS_ENGINE:
+        from .piper_worker import PiperTTSWorker
+
+        return PiperTTSWorker(settings)
     from .chatterbox_worker import ChatterboxTTSWorker
 
     return ChatterboxTTSWorker(settings)
