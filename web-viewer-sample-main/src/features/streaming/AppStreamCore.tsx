@@ -85,6 +85,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
     navTourStep = null,
     onNavTourLookDrag,
     onNavTourLookEnd,
+    onNavTourMoveTap,
     positionAdjustEnabled = false,
     positionAdjustHint = '',
     onResolutionReconnect,
@@ -653,6 +654,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        onNavTourMoveTap,
         positionAdjustEnabled,
         positionAdjustHint,
     });
@@ -859,6 +861,7 @@ const AppStreamCore: React.FC<AppStreamCoreProps> = ({
                         navTourStep={navTourStep}
                         onNavTourLookDrag={onNavTourLookDrag}
                         onNavTourLookEnd={onNavTourLookEnd}
+                        onNavTourMoveTap={onNavTourMoveTap}
                         pickContext={{
                             nextClickPlacesMarker,
                             nextClickPlacesIncident,

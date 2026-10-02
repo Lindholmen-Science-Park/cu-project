@@ -183,9 +183,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             }
             const avatarId = String(payload.avatarId || '');
 
-            if (tryConsumeNavTourSagaClick(avatarId)) {
-                return;
-            }
+            // Interact step ends here. Chat still opens — the tour does not
+            // apply the CMS interaction range.
+            tryConsumeNavTourSagaClick(avatarId);
 
             const name = String(payload.avatarName || t('streaming.defaultAvatarName'));
             ctrl.setAvatarChatConfig(chatConfigFromCmsNpc(payload, name));

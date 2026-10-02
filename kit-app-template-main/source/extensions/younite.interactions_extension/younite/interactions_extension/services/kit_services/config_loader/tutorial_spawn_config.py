@@ -9,14 +9,43 @@ from __future__ import annotations
 from typing import Optional, Tuple
 
 TUTORIAL_SPAWN_PRIM_NAME = "tutorial_spawnpoint"
+# Interact-step stand: in front of the guide, inside the CMS click range.
+TUTORIAL_MEET_SPAWN_PRIM_NAME = "tutorial_meet_spawnpoint"
+TUTORIAL_MEET_DISTANCE_M = 3.5
 
 # Session CMS (or engine) guide prim — used by picking for nav-tour look-step.
 _guide_prim_path: str = ""
+_guide_interaction_id: str = ""
+_guide_nav_tour_cfg: Optional[dict] = None
+_guide_npc_cfg: dict = {}
 
 
 def set_guide_prim_path(prim_path: str) -> None:
     global _guide_prim_path
     _guide_prim_path = str(prim_path or "").strip().rstrip("/")
+
+
+def remember_guide_spawn_context(
+    prim_path: str,
+    interaction_id: str,
+    nav_tour_cfg: Optional[dict],
+    npc_cfg: Optional[dict],
+) -> None:
+    """Keep the guide that authored the tour spawns so a later walk can recreate them."""
+    global _guide_interaction_id, _guide_nav_tour_cfg, _guide_npc_cfg
+    set_guide_prim_path(prim_path)
+    _guide_interaction_id = str(interaction_id or "").strip()
+    _guide_nav_tour_cfg = dict(nav_tour_cfg) if isinstance(nav_tour_cfg, dict) else None
+    _guide_npc_cfg = dict(npc_cfg or {})
+
+
+def guide_spawn_context() -> Tuple[str, str, Optional[dict], dict]:
+    return (
+        _guide_prim_path,
+        _guide_interaction_id,
+        _guide_nav_tour_cfg,
+        _guide_npc_cfg,
+    )
 
 
 def guide_prim_path() -> str:

@@ -24,6 +24,7 @@ export type AccessibleStreamPointerOverlayProps = {
     navTourStep: NavTourStep | null;
     onNavTourLookDrag?: () => void;
     onNavTourLookEnd?: () => void;
+    onNavTourMoveTap?: () => void;
     pickContext: Omit<StreamPickContext, 'sendCustomMessage' | 'navTourStep'>;
 };
 
@@ -34,6 +35,7 @@ const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayPro
     navTourStep,
     onNavTourLookDrag,
     onNavTourLookEnd,
+    onNavTourMoveTap,
     pickContext,
 }) => {
     const { t } = useTranslation();
@@ -173,6 +175,10 @@ const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayPro
 
         if (key === 'Enter' || key === ' ') {
             event.preventDefault();
+            if (navTourStep === 'move') {
+                onNavTourMoveTap?.();
+                return;
+            }
             activatePick();
             return;
         }
@@ -192,7 +198,7 @@ const AccessibleStreamPointerOverlay: React.FC<AccessibleStreamPointerOverlayPro
         }
 
         moveCursor(dx, dy);
-    }, [activatePick, cursorStep, lookModeLatched, lookStep, moveCursor, sendLookDelta]);
+    }, [activatePick, cursorStep, lookModeLatched, lookStep, moveCursor, navTourStep, onNavTourMoveTap, sendLookDelta]);
 
     const handleKeyUp = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
         if (event.key !== 'Control') return;

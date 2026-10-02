@@ -13,7 +13,7 @@ from .session_spawn_authoring import (
     create_or_update_npc_spawn_point,
     create_or_update_tutorial_spawn_point,
 )
-from .tutorial_spawn_config import set_guide_prim_path, should_author_tutorial_spawn
+from .tutorial_spawn_config import remember_guide_spawn_context, should_author_tutorial_spawn
 
 
 def _set_scale_op(op, xyz) -> bool:
@@ -343,6 +343,7 @@ def attach_npc_payload(
         prim_path,
         interaction_id=interaction_id,
         nav_tour_cfg=nav_tour_cfg,
+        npc_cfg=npc_cfg,
     )
     if should_author_tutorial_spawn(nav_tour_cfg, interaction_id):
-        set_guide_prim_path(prim_path)
+        remember_guide_spawn_context(prim_path, interaction_id, nav_tour_cfg, npc_cfg)

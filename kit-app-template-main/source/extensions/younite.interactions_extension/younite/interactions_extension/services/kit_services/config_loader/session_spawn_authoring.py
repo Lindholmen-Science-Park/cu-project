@@ -9,7 +9,11 @@ from .... import usd_helpers
 from .cms_npc_registry import spawn_leaf_for_npc
 from .npc_body_forward import npc_body_forward_local_z
 from .tutorial_spawn_config import (
+    TUTORIAL_MEET_DISTANCE_M,
+    TUTORIAL_MEET_SPAWN_PRIM_NAME,
     TUTORIAL_SPAWN_PRIM_NAME,
+    guide_prim_path,
+    guide_spawn_context,
     should_author_tutorial_spawn,
     tutorial_spawn_pose,
 )
@@ -171,27 +175,59 @@ def create_or_update_npc_spawn_point(avatar_prim_path: str, npc_cfg: dict) -> No
         print(f"[interactions] npc spawn point failed for {avatar_prim_path}: {ex}")
 
 
+def _author_avatar_child_spawn(
+    stage,
+    session_layer,
+    avatar_prim_path: str,
+    prim_name: str,
+    local_translate,
+    local_rotate_y_deg: float,
+) -> None:
+    """Session-layer Xform under the guide so CMS moves keep the offset."""
+    from pxr import Gf, Sdf, Usd, UsdGeom
+
+    parent_path = str(avatar_prim_path).rstrip("/")
+    nested_path = f"{parent_path}/{prim_name}"
+    parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(parent_path))
+    if parent_spec is None:
+        return
+    spawn_spec = session_layer.GetPrimAtPath(Sdf.Path(nested_path))
+    if spawn_spec is None:
+        Sdf.PrimSpec(parent_spec, prim_name, Sdf.SpecifierDef, "Xform")
+    else:
+        spawn_spec.specifier = Sdf.SpecifierDef
+        if not spawn_spec.typeName:
+            spawn_spec.typeName = "Xform"
+
+    with Usd.EditContext(stage, session_layer):
+        sp = stage.GetPrimAtPath(nested_path)
+        if not sp or not sp.IsValid():
+            return
+        xf = UsdGeom.Xformable(sp)
+        xf.ClearXformOpOrder()
+        xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(local_translate)
+        xf.AddRotateXYZOp().Set(Gf.Vec3d(0.0, float(local_rotate_y_deg), 0.0))
+
+
 def create_or_update_tutorial_spawn_point(
     avatar_prim_path: str,
     *,
     interaction_id: str,
     nav_tour_cfg: Optional[dict],
+    npc_cfg: Optional[dict] = None,
 ) -> None:
-    """Session-layer ``<avatar>/tutorial_spawnpoint`` — nav-tour start pose relative to NPC."""
+    """Session-layer tour spawns parented on the guide avatar.
+
+    ``tutorial_spawnpoint`` is the look-step pose from ``_GUIDE_SPAWN_PROFILES``.
+    ``tutorial_meet_spawnpoint`` is 3.5 m along the mesh forward, facing the guide,
+    so the walk and cancel targets follow CMS placement instead of
+    ``PlayerSpawnPoint_01``.
+    """
     if not should_author_tutorial_spawn(nav_tour_cfg, interaction_id):
         return
-    pose = tutorial_spawn_pose(interaction_id)
-    if pose is None:
-        print(
-            f"[interactions] tutorial spawn: no engine profile for guide "
-            f"{interaction_id!r}"
-        )
-        return
-    offset_m, local_rotate_y = pose
-    prim_name = TUTORIAL_SPAWN_PRIM_NAME
     try:
         import omni.usd
-        from pxr import Gf, Sdf, Usd, UsdGeom
+        from pxr import Gf
 
         stage = omni.usd.get_context().get_stage()
         if not stage:
@@ -203,38 +239,107 @@ def create_or_update_tutorial_spawn_point(
         mpu = float(usd_helpers.get_stage_meters_per_unit(stage) or 1.0)
         if mpu <= 0.0:
             mpu = 1.0
-        local_t = Gf.Vec3d(
-            float(offset_m[0]) / mpu,
-            float(offset_m[1]) / mpu,
-            float(offset_m[2]) / mpu,
-        )
-
         session_layer = stage.GetSessionLayer()
 
-        legacy_path = f"/World/{prim_name}"
-        _remove_session_prim(session_layer, legacy_path)
-
-        parent_path = str(avatar_prim_path).rstrip("/")
-        nested_path = f"{parent_path}/{prim_name}"
-
-        parent_spec = Sdf.CreatePrimInLayer(session_layer, Sdf.Path(parent_path))
-        if parent_spec is None:
-            return
-        spawn_spec = session_layer.GetPrimAtPath(Sdf.Path(nested_path))
-        if spawn_spec is None:
-            spawn_spec = Sdf.PrimSpec(parent_spec, prim_name, Sdf.SpecifierDef, "Xform")
+        pose = tutorial_spawn_pose(interaction_id)
+        if pose is None:
+            print(
+                f"[interactions] tutorial spawn: no engine profile for guide "
+                f"{interaction_id!r}"
+            )
         else:
-            spawn_spec.specifier = Sdf.SpecifierDef
-            if not spawn_spec.typeName:
-                spawn_spec.typeName = "Xform"
+            offset_m, local_rotate_y = pose
+            _remove_session_prim(session_layer, f"/World/{TUTORIAL_SPAWN_PRIM_NAME}")
+            _author_avatar_child_spawn(
+                stage,
+                session_layer,
+                avatar_prim_path,
+                TUTORIAL_SPAWN_PRIM_NAME,
+                Gf.Vec3d(
+                    float(offset_m[0]) / mpu,
+                    float(offset_m[1]) / mpu,
+                    float(offset_m[2]) / mpu,
+                ),
+                local_rotate_y,
+            )
 
-        with Usd.EditContext(stage, session_layer):
-            sp = stage.GetPrimAtPath(nested_path)
-            if not sp or not sp.IsValid():
-                return
-            xf = UsdGeom.Xformable(sp)
-            xf.ClearXformOpOrder()
-            xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble).Set(local_t)
-            xf.AddRotateXYZOp().Set(Gf.Vec3d(0.0, local_rotate_y, 0.0))
+        z_sign = npc_body_forward_local_z(npc_cfg or {})
+        meet_yaw = 180.0 if z_sign < 0.0 else 0.0
+        _remove_session_prim(session_layer, f"/World/{TUTORIAL_MEET_SPAWN_PRIM_NAME}")
+        _author_avatar_child_spawn(
+            stage,
+            session_layer,
+            avatar_prim_path,
+            TUTORIAL_MEET_SPAWN_PRIM_NAME,
+            Gf.Vec3d(0.0, 0.0, z_sign * (TUTORIAL_MEET_DISTANCE_M / mpu)),
+            meet_yaw,
+        )
     except Exception as ex:
         print(f"[interactions] tutorial spawn point failed for {avatar_prim_path}: {ex}")
+
+
+_TUTORIAL_SPAWN_LEAVES = frozenset({
+    TUTORIAL_SPAWN_PRIM_NAME,
+    TUTORIAL_MEET_SPAWN_PRIM_NAME,
+})
+
+
+def _valid_prim_path(stage, path: str) -> str:
+    prim = stage.GetPrimAtPath(path) if path else None
+    if prim and prim.IsValid():
+        return path
+    return ""
+
+
+def _find_spawn_leaf(stage, leaf: str) -> str:
+    """Guide child, then CMS placements, then one level under /World."""
+    guide = guide_prim_path()
+    if guide:
+        hit = _valid_prim_path(stage, f"{guide}/{leaf}")
+        if hit:
+            return hit
+    placements = stage.GetPrimAtPath("/World/CmsPlacements")
+    if placements and placements.IsValid():
+        for row in placements.GetChildren():
+            child = row.GetChild(leaf)
+            if child and child.IsValid():
+                return str(child.GetPath())
+    world = stage.GetPrimAtPath("/World")
+    if world and world.IsValid():
+        for child in world.GetChildren():
+            nested = child.GetChild(leaf)
+            if nested and nested.IsValid():
+                return str(nested.GetPath())
+        return _valid_prim_path(stage, f"/World/{leaf}")
+    return ""
+
+
+def resolve_tutorial_spawn_path(stage, requested: str) -> str:
+    """Map a tour spawn leaf or path to the session prim the walk can read.
+
+    ``PlayerSpawnPoint_01`` lived at ``/World/<name>``. The meet stand is a
+    child of the CMS guide (``/World/CmsPlacements/<id>/tutorial_meet_spawnpoint``),
+    so a leaf-only or stale path must be rewritten before ``GetPrimAtPath``.
+    """
+    raw = str(requested or "").strip()
+    leaf = raw.rstrip("/").rsplit("/", 1)[-1]
+    if leaf not in _TUTORIAL_SPAWN_LEAVES or stage is None:
+        return raw
+    if raw.startswith("/"):
+        hit = _valid_prim_path(stage, raw)
+        if hit:
+            return hit
+    if leaf == TUTORIAL_MEET_SPAWN_PRIM_NAME:
+        guide, interaction_id, nav_tour_cfg, npc_cfg = guide_spawn_context()
+        if guide and not _valid_prim_path(stage, f"{guide}/{leaf}"):
+            create_or_update_tutorial_spawn_point(
+                guide,
+                interaction_id=interaction_id,
+                nav_tour_cfg=nav_tour_cfg,
+                npc_cfg=npc_cfg,
+            )
+    found = _find_spawn_leaf(stage, leaf)
+    if found:
+        return found
+    print(f"[nav_tour] {leaf} not on stage (requested {raw!r})")
+    return raw
