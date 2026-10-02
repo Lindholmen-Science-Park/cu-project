@@ -119,6 +119,8 @@ The bootstrap template at `templates/worker-user-data.sh.tftpl` expects the AMI 
 
 ### Updating The Worker App / AMI
 
+Follow `docs/aws-update-ubuntu-gate.md` on every AWS update. Development is on Windows; the pull lands on the Linux workstation; GPU workers are Ubuntu. Gate A (line endings, bash, paths) runs on that workstation. The user starts staging by hand with `./startstream_office_demo_supervised.sh`; do not start the stream. Gate B (Kit smoke on the current AMI) runs before a new AMI is cut. A Windows `startstream.bat` success does not prove the worker boots.
+
 EC2 AMIs are immutable: you cannot update an existing AMI in place. The practical update path is to patch a running build/test instance, verify it, create a new AMI from that instance, and point `worker_ami_id` at the new AMI.
 
 For the AI Agent production fix, the AMI must contain an app build where `source/apps/younite.usd_viewer_streaming_base.kit` loads `younite.ai_agent_extension`. After copying a fresh app build to the instance, verify:
