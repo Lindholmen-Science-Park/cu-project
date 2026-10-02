@@ -16,7 +16,7 @@ This Linux workstation is staging only. Its stream is not always running, and an
 
 User-data in `templates/worker-user-data.sh.tftpl` syncs `s3://<artifact-bucket>/worker-config/` on every boot and starts the stream as `ubuntu`. AMIs are immutable. An already-running worker keeps the AMI it booted.
 
-Colocated speech stays off on the Kit GPU. User-data masks `goteverse-speech`.
+Chatterbox and large Whisper stay off on the Kit GPU. User-data masks `goteverse-speech`. CPU Piper and Faster Whisper small run as `goteverse-speech-cpu` on port 8088, which CloudFront `/speech/v1` uses.
 
 ## Gate A — every pull on this Linux machine
 
@@ -53,15 +53,7 @@ grep -n "younite.usd_viewer_streaming_base.kit" /opt/goteverse/start-streaming.s
 
 Start Kit the same way as the AMI checklist in `../README.md`, then confirm the log. Expected lines include `API client targeting ...` and `AgentService ready ... ONLINE`. If the log says `OFFLINE (missing credentials)`, fix `worker.env` in S3 or `/opt/goteverse/config/worker.env` before creating the AMI.
 
-Only after that:
-
-1. Create a new AMI from the patched instance.
-2. Set `worker_ami_id` in `terraform.tfvars` (gitignored; do not commit it or `worker.env`).
-3. `terraform apply`.
-4. Start a fresh session (`POST /sessions` or the landing page).
-5. Terminate the build/test instance.
-
-Existing sessions and already-running workers do not pick up the new AMI.
+Do not create the AMI at this point. The update machine stays reserved for the user test. See the next section.
 
 ## Sign-in on this machine
 
@@ -73,7 +65,7 @@ aws login --region eu-north-1
 aws sts get-caller-identity
 ```
 
-Before an update, read tagged GPU workers. Historical region `eu-central-1` stays in the sweep even when the live region is `eu-north-1`.
+Before an update, read tagged GPU workers in both regions. Historical region `eu-central-1` stays in the sweep even when the live region is `eu-north-1`. If any are up, confirm at least one is free and use that one as the update machine. See the next section.
 
 ```bash
 for region in eu-north-1 eu-central-1; do
@@ -91,3 +83,61 @@ Also check the public broker, which reports DynamoDB sessions rather than raw EC
 ```bash
 curl -sS https://8zejta5u5l.execute-api.eu-north-1.amazonaws.com/availability
 ```
+
+## Update machine
+
+When an update is about to start, list running workers first. Do not launch a GPU instance just to write this document.
+
+A worker is free when it is running, its `WorkerRole` tag is `warm`, and its session row in `accesscity-pixel-streaming-poc-sessions` (`eu-north-1`) has `sessionType=warm`, `status=ready`, `workerStatus=ready`, and no `connectionToken`. `assigned` and `sessionType=user` are in use. The `SessionId` tag on a warm worker is that warm row's own id, not a user assignment.
+
+- No workers up: say so. An app or AMI update still follows Gate B; do not treat an empty account as a reason to skip the free-worker check next time.
+- Workers are up and none are free: stop. Do not push the update onto an assigned or user worker.
+- At least one is free: that worker is the update machine. If more than one is free, prefer `eu-north-1` and leave the others for viewers. Confirm the chosen worker is still free immediately before the copy. A new viewer session can claim any ready warm worker. Do not turn the update machine into an `assigned` user session.
+
+This staging machine is the source of truth for the application and the assets. After a change is tested here, the update machine is brought to that same state. Files that exist only on the worker are deleted. A partial copy that leaves old assets in place is not an update.
+
+Mirror these trees, including deletes:
+
+- `kit-app-template-main/source/` → `/opt/goteverse/app/source/`
+- `kit-app-template-main/source/extensions/` → `/opt/goteverse/app/exts/` (Kit loads `exts/`, not `source/extensions/`)
+
+Do not delete the worker Kit runtime (`/opt/goteverse/app/_build`, `/opt/goteverse/app/kit`) as part of that mirror. This workstation's `_build` is not the worker runtime.
+
+`source/data/nucleus/` is gitignored. This staging machine is not connected to Nucleus, so that folder is not refreshed by the git pull. On the worker it is `/opt/goteverse/app/source/data/nucleus/`. It is part of the same mirror, deletes included, but only after the user confirms the copy on this machine.
+
+Before the Nucleus mirror, ask whether the assets on this machine are current. Accept only:
+
+- **A)** nothing to update
+- **B)** the update has been done on this machine
+- **C)** the update has not been done
+
+A or B: mirror `source/data/nucleus/` onto the worker and delete files the staging tree no longer has. C: stop. Do not upload and do not delete on the worker. Wait until the assets on this machine have been updated. Do not send a stale tree to AWS.
+
+## Hold the update machine and test
+
+After the mirror, Kit on the update machine must reach `scene.loaded` (and `AgentService ready`, not `OFFLINE (missing credentials)`). Then keep that machine reserved. Do not return it to the warm pool and do not let the landing page claim it.
+
+The broker claims any warm row with `status=ready` and `workerStatus=ready`. Cleanup releases a warm `connectionToken` about 3 minutes after `reservedAt` (`worker_claim_timeout_minutes`). Hold the machine like this:
+
+- `sessionType` stays `warm` and `status` stays `ready`, so the viewer lease can authorize.
+- Set `workerStatus` to `reserved` so `POST /sessions` will not claim it.
+- Set `connectionToken` and `sessionGeneration`.
+- Set `reservedAt` several hours ahead so the 3-minute claim release does not fire during the test.
+
+Give the user the viewer URL, not the landing page. The landing page claims some other free warm worker. The viewer host is the stream-viewer CloudFront domain (currently `https://d2tcey236vdo2q.cloudfront.net/`). Query: `server` (the worker public IP), `signalingPort`, `mediaPort`, `sessionId`, `generation`, `connectionToken`.
+
+If Kit recycles before the user confirms, the supervisor clears the token and marks the row ready again. Put the reservation back. Do not hand the machine to the pool.
+
+Wait until the user says the stream works. Do not create the AMI before that.
+
+## AMI from the loaded machine
+
+Create the AMI from this reserved update machine after Kit has already opened the stage. That disk holds the warmed Kit caches, so the next boot is as short as a snapshot can make it. Do not bake the AMI from a cold instance that has never loaded the scene. GPU memory is not in the image. `create-image --no-reboot` keeps the loaded machine up; the boot-time win is the caches already written on the root volume.
+
+When the AMI is available:
+
+1. Set `worker_ami_id` in `terraform.tfvars` (gitignored; do not commit it or `worker.env`).
+2. `terraform apply` so the launch template, broker, and landing page hand out this image.
+3. Replace warm workers that still run the previous image. An already-running worker does not pick up the new AMI. New landing-page sessions must boot the new image.
+
+Do not register this staging workstation with the broker.
