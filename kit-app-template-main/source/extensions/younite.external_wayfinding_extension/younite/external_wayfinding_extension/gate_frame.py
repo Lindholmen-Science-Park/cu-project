@@ -11,10 +11,7 @@ this centering. Do not add that offset here.
 from __future__ import annotations
 
 import math
-import struct
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Tuple
 
 FALSE_EASTING = 145_000.0
 FALSE_NORTHING = 6_400_000.0
@@ -27,10 +24,6 @@ REF_N = 6397784.53
 _WGS84_A = 6_378_137.0
 _WGS84_F = 1.0 / 298.257223563
 _WGS84_E2 = 2.0 * _WGS84_F - _WGS84_F * _WGS84_F
-
-_MAGIC = b"GTND"
-_NODE_REC = struct.Struct("<Ifff")
-_EDGE_REC = struct.Struct("<IIB3x")
 
 
 def _meters_per_degree(lat_deg: float) -> Tuple[float, float]:
@@ -62,84 +55,11 @@ def wgs84_rh_to_usd(lon: float, lat: float, rh2000_m: float) -> Tuple[float, flo
     return gate_local_to_usd(east, north, rh2000_m)
 
 
-@dataclass
-class GateGraph:
-    model: str
-    xyz_by_id: Dict[int, Tuple[float, float, float]]
-    edges: List[Tuple[int, int]] = field(default_factory=list)
-
-    def usd_by_id(self, node_id: int) -> Optional[Tuple[float, float, float]]:
-        local = self.xyz_by_id.get(int(node_id))
-        if local is None:
-            return None
-        return gate_local_to_usd(*local)
-
-
-_CACHE: Dict[str, GateGraph] = {}
-
-
-def _repo_root() -> Path:
-    # .../kit-app-template-main/source/extensions/<ext>/younite/<pkg>/gate_frame.py
-    return Path(__file__).resolve().parents[6]
-
-
-def gate_nodes_bin_path(model: str) -> Path:
-    name = "original" if str(model).strip().lower() == "original" else "enriched"
-    return _repo_root() / "web-twin" / "public" / "venue" / f"gate_nodes_{name}.bin"
-
-
-def load_gate_graph(model: str = "enriched") -> GateGraph:
-    """Read the packed graph Web Twin already uses (Gate USDA local metres)."""
-    key = "original" if str(model).strip().lower() == "original" else "enriched"
-    cached = _CACHE.get(key)
-    if cached is not None:
-        return cached
-
-    path = gate_nodes_bin_path(key)
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"Gate node graph not found at {path}. "
-            "Regenerate with web-twin/scripts/extract_gate_nodes.py."
-        )
-
-    data = path.read_bytes()
-    if len(data) < 12 or data[:4] != _MAGIC:
-        raise ValueError(f"Not a Gate node bin: {path}")
-    version = data[4]
-    if version < 1 or version > 2:
-        raise ValueError(f"Unsupported Gate node bin version {version}")
-
-    node_count = struct.unpack_from("<I", data, 8)[0]
-    offset = 12
-    xyz_by_id: Dict[int, Tuple[float, float, float]] = {}
-    rec = _NODE_REC.size
-    if offset + node_count * rec > len(data):
-        raise ValueError(f"Truncated Gate node bin: {path}")
-    for _ in range(node_count):
-        node_id, x, y, z = _NODE_REC.unpack_from(data, offset)
-        xyz_by_id[int(node_id)] = (float(x), float(y), float(z))
-        offset += rec
-
-    edges: List[Tuple[int, int]] = []
-    if offset + 4 <= len(data):
-        seat_count = struct.unpack_from("<I", data, offset)[0]
-        offset += 4
-        for _ in range(seat_count):
-            if offset >= len(data):
-                break
-            name_len = data[offset]
-            offset += 1 + name_len + 4
-        if version >= 2 and offset + 4 <= len(data):
-            edge_count = struct.unpack_from("<I", data, offset)[0]
-            offset += 4
-            rec_e = _EDGE_REC.size
-            for _ in range(edge_count):
-                if offset + rec_e > len(data):
-                    break
-                start, end, _code = _EDGE_REC.unpack_from(data, offset)[:3]
-                edges.append((int(start), int(end)))
-                offset += rec_e
-
-    graph = GateGraph(model=key, xyz_by_id=xyz_by_id, edges=edges)
-    _CACHE[key] = graph
-    return graph
+def usd_to_wgs84_rh(x: float, y: float, z: float) -> Tuple[float, float, float]:
+    """Stage (X east, Y up, Z) → (lon, lat, height). Height is stage Y."""
+    m_lat, m_lon = _meters_per_degree(REF_LAT)
+    easting = float(x) + FALSE_EASTING
+    northing = -float(z) + FALSE_NORTHING
+    lon = REF_LON + (easting - REF_E) / m_lon
+    lat = REF_LAT + (northing - REF_N) / m_lat
+    return float(lon), float(lat), float(y)

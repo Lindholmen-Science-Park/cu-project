@@ -2,22 +2,26 @@ import { useState, useCallback, useRef } from 'react';
 import { sendMessage } from '../../messaging';
 import type { ExternalWayfindResult } from '../../types';
 
-const SWEREF_CRS = 'EPSG:5845';
-
 /**
- * SWEREF 99 12 00 + RH2000 (m) — national grid E/N, not CBO tile-local offsets.
- * Start: Gate exterior ground example.
- * Dest P-35-5: E/N from seats_lookup world → Cesium lat/lon → EPSG:5845 (pyproj);
- * H = seat world Y (metres) − CU_DT bridge Y, not ellipsoid.
+ * WGS84 longitude, latitude, and RH2000 height (m). Same numbers Gate `/route`
+ * accepts as `{ x: lon, y: lat, z }`. Taken from a successful seat P-35-5 call.
  */
-const DEFAULT_START = { e: 320472.39, n: 6399281.95, h: 6.8 };
-const DEFAULT_DEST = { e: 320443.95, n: 6399185.41, h: 20.66 }; // seat P-35-5 (seats_lookup)
+const DEFAULT_START = {
+    lat: 57.69998628814208,
+    lon: 11.987341180940827,
+    h: 4.55,
+};
+const DEFAULT_DEST = {
+    lat: 57.69896930403617,
+    lon: 11.986902480341417,
+    h: 20.48,
+};
 
-function buildGeoBlock(e: number, n: number, h: number) {
+function buildGeoBlock(lon: number, lat: number, h: number) {
     return {
-        crs: SWEREF_CRS,
-        axisOrder: 'eastNorthUp' as const,
-        coordinates: [e, n, h],
+        crs: 'EPSG:4326',
+        axisOrder: 'lonLatHeight' as const,
+        coordinates: [lon, lat, h],
     };
 }
 
@@ -33,11 +37,11 @@ export function useExternalWayfinding() {
     const [accessibleRoute, setAccessibleRoute] = useState(false);
     const [preferElevator, setPreferElevator] = useState(false);
     const [model, setModel] = useState('enriched');
-    const [startE, setStartE] = useState(String(DEFAULT_START.e));
-    const [startN, setStartN] = useState(String(DEFAULT_START.n));
+    const [startLat, setStartLat] = useState(String(DEFAULT_START.lat));
+    const [startLon, setStartLon] = useState(String(DEFAULT_START.lon));
     const [startH, setStartH] = useState(String(DEFAULT_START.h));
-    const [destE, setDestE] = useState(String(DEFAULT_DEST.e));
-    const [destN, setDestN] = useState(String(DEFAULT_DEST.n));
+    const [destLat, setDestLat] = useState(String(DEFAULT_DEST.lat));
+    const [destLon, setDestLon] = useState(String(DEFAULT_DEST.lon));
     const [destH, setDestH] = useState(String(DEFAULT_DEST.h));
     const [result, setResult] = useState<ExternalWayfindResult | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -66,8 +70,8 @@ export function useExternalWayfinding() {
         const payload: Record<string, unknown> = {
             requestId,
             destination: buildGeoBlock(
-                parseCoord(destE, DEFAULT_DEST.e),
-                parseCoord(destN, DEFAULT_DEST.n),
+                parseCoord(destLon, DEFAULT_DEST.lon),
+                parseCoord(destLat, DEFAULT_DEST.lat),
                 parseCoord(destH, DEFAULT_DEST.h),
             ),
             options: { accessibleRoute, preferElevator },
@@ -78,8 +82,8 @@ export function useExternalWayfinding() {
             payload.usePlayerStart = true;
         } else {
             payload.start = buildGeoBlock(
-                parseCoord(startE, DEFAULT_START.e),
-                parseCoord(startN, DEFAULT_START.n),
+                parseCoord(startLon, DEFAULT_START.lon),
+                parseCoord(startLat, DEFAULT_START.lat),
                 parseCoord(startH, DEFAULT_START.h),
             );
         }
@@ -90,21 +94,13 @@ export function useExternalWayfinding() {
         preferElevator,
         model,
         usePlayerStart,
-        startE,
-        startN,
+        startLat,
+        startLon,
         startH,
-        destE,
-        destN,
+        destLat,
+        destLon,
         destH,
     ]);
-
-    const handleExternalWayfindShowNodes = useCallback(() => {
-        const requestId = `ew-nodes-${Date.now()}-${++requestIdRef.current}`;
-        setLoading(true);
-        setError(null);
-        setResult(null);
-        sendMessage('externalWayfindShowNodes', { requestId, model });
-    }, [model]);
 
     const applyExternalWayfindResult = useCallback((payload: Record<string, unknown>) => {
         setLoading(false);
@@ -114,14 +110,11 @@ export function useExternalWayfinding() {
             return;
         }
         if (payload.success === true) {
-            const kind = payload.kind === 'graph' ? 'graph' : 'route';
             setResult({
-                kind,
+                kind: 'route',
                 distanceMeters: Number(payload.distanceMeters) || 0,
                 estimatedDurationSeconds: Number(payload.estimatedDurationSeconds) || 0,
                 waypointCount: Number(payload.waypointCount) || 0,
-                nodeCount: payload.nodeCount != null ? Number(payload.nodeCount) : undefined,
-                edgeCount: payload.edgeCount != null ? Number(payload.edgeCount) : undefined,
                 drawnCount:
                     payload.drawnCount != null ? Number(payload.drawnCount) : undefined,
             });
@@ -145,16 +138,16 @@ export function useExternalWayfinding() {
         setPreferElevator,
         model,
         setModel,
-        startE,
-        setStartE,
-        startN,
-        setStartN,
+        startLat,
+        setStartLat,
+        startLon,
+        setStartLon,
         startH,
         setStartH,
-        destE,
-        setDestE,
-        destN,
-        setDestN,
+        destLat,
+        setDestLat,
+        destLon,
+        setDestLon,
         destH,
         setDestH,
         result,
@@ -162,7 +155,6 @@ export function useExternalWayfinding() {
         handleExternalWayfindClose,
         handleExternalWayfindClear,
         handleExternalWayfindFetch,
-        handleExternalWayfindShowNodes,
         applyExternalWayfindResult,
     };
 }
