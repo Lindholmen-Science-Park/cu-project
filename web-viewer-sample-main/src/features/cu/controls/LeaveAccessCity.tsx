@@ -8,6 +8,9 @@ import './CuPillButton.css';
 import './CuPrimaryPillButton.css';
 import './LeaveAccessCity.css';
 
+/** Flip on when feedback has a destination. Markup and styles stay in place. */
+const SHOW_LEAVE_FEEDBACK = false;
+
 interface LeaveAccessCityButtonProps {
     onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }
@@ -98,11 +101,12 @@ export const LeaveAccessCityDialog: React.FC<LeaveAccessCityDialogProps> = ({ op
                     <Cross02Icon width={24} height={24} />
                     {t('controls.leaveConfirmStay')}
                 </button>
-                {/* Feedback has no destination yet. */}
-                <button type="button" className="cu-leave-dialog__feedback">
-                    <FeedbackIcon width={24} height={24} />
-                    {t('controls.leaveConfirmFeedback')}
-                </button>
+                {SHOW_LEAVE_FEEDBACK && (
+                    <button type="button" className="cu-leave-dialog__feedback">
+                        <FeedbackIcon width={24} height={24} />
+                        {t('controls.leaveConfirmFeedback')}
+                    </button>
+                )}
             </div>
         </div>,
         document.body,
