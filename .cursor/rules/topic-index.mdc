@@ -57,7 +57,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`, `collider-layer`.
 
-**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-fps-overlay`, `kit-sdk-update`, `platform-restrictions`. AWS GPU workers: `aws-pixel-streaming-updates` (Ubuntu gate after a Windows pull, before AMI / worker-config / terraform). This workstation is staging: the user starts `./startstream_office_demo_supervised.sh` by hand. Never start that stream, and never combine it with the broker.
+**kit / stream** — `events-api`, `streaming-profiles`, `payload-orchestrator`, `world-state-sync`, `stage-init`, `resolution-streaming`, `office-demo-streaming`, `lod-management`, `hydra-rendering`, `omnipbr-opacity`, `viewport-capture`, `kit-fps-overlay`, `kit-sdk-update`, `platform-restrictions`. AWS GPU workers: `aws-pixel-streaming-updates` (Ubuntu gate; a free warm worker is the update machine and stays reserved for the viewer test; AMI from that loaded machine only after the user confirms, then the landing page; Nucleus mirror only after A or B). This workstation is staging: the user starts `./startstream_office_demo_supervised.sh` by hand. Never start that stream, and never combine it with the broker.
 
 **ops** — `incidents`, `maintenance-bots`. Related: `people-agents` (dev crowd, not bots).
 
@@ -88,7 +88,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Elevator coins missing / no floor ride buttons | `cms-elevators.mdc` — CMS `kind: elevator` row with `enabled: true`, `floors[]` levels matching `shortcuts.json`; event must be selected |
 | Ticket office missing on venue map | `cms-ticket-office.mdc` — CMS `kind: ticketOffice` row with `enabled: true`; venue map Find on map → **Ticket office** (flat filter, not under Food & drinks) |
 | Stream from office PC to mobile / iPad (NAT, H.264, HAProxy) | `office-demo-streaming.mdc` |
-| AWS update / new AMI / Windows change on the Ubuntu GPU worker | `aws-pixel-streaming-updates.mdc` — Gate A on the Linux pull, Gate B Kit smoke before a new AMI. This workstation is staging; never combine it with the broker |
+| AWS update / new AMI / Windows change on the Ubuntu GPU worker / Nucleus assets onto a worker | `aws-pixel-streaming-updates.mdc` — Gate A on the Linux pull. A free warm worker is the update machine and is mirrored to this staging machine, extras deleted. Ask before mirroring `source/data/nucleus/` (A nothing to update, B done, C wait). Keep it reserved and give the viewer URL. AMI only after the user confirms, from that loaded machine, then the landing page. This workstation is staging; never combine it with the broker |
 | Click destination rings / ping rings on point-and-click | `navmesh-path-endpoint-ping.mdc` |
 | First-person swipe too sensitive / different speed at top vs bottom | `world-grab.mdc` — 1:1 lock; old zone sliders removed. Analog leftovers: `touch-look.mdc` |
 | Cursor stays on tree / Google Maps grab / hold-drag slides off the pointer | `world-grab.mdc` |

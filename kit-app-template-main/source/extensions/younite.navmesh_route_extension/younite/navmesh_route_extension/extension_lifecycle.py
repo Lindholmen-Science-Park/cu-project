@@ -5,8 +5,24 @@ from __future__ import annotations
 import asyncio
 
 
+def _streaming_viewer() -> bool:
+    try:
+        import carb.settings
+
+        name = str(carb.settings.get_settings().get("/app/name") or "")
+    except Exception:
+        return False
+    return "streaming" in name.lower()
+
+
 def startup_navmesh_route_services(ext) -> None:
     """Construct route services, orchestrator, bridge hooks, and FP navmesh prepare."""
+    if _streaming_viewer():
+        from .services.kit_services.navmesh_bake_orchestrator.proxy_purpose import (
+            force_proxy_purpose_hidden,
+        )
+
+        force_proxy_purpose_hidden()
     from .services.kit_services.navmesh_route_service import NavMeshRouteService
     from .services.kit_services.navmesh_bake_orchestrator import (
         NavMeshBakeOrchestrator,

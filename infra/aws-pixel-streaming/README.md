@@ -119,7 +119,7 @@ The bootstrap template at `templates/worker-user-data.sh.tftpl` expects the AMI 
 
 ### Updating The Worker App / AMI
 
-Follow `docs/aws-update-ubuntu-gate.md` on every AWS update. Development is on Windows; the pull lands on the Linux workstation; GPU workers are Ubuntu. Gate A (line endings, bash, paths) runs on that workstation. The user starts staging by hand with `./startstream_office_demo_supervised.sh`; do not start the stream. Gate B (Kit smoke on the current AMI) runs before a new AMI is cut. A Windows `startstream.bat` success does not prove the worker boots.
+Follow `docs/aws-update-ubuntu-gate.md` on every AWS update. Development is on Windows; the pull lands on the Linux workstation; GPU workers are Ubuntu. Gate A (line endings, bash, paths) runs on that workstation. The user starts staging by hand with `./startstream_office_demo_supervised.sh`; do not start the stream. Gate B (Kit smoke on the current AMI) runs before a new AMI is cut. A Windows `startstream.bat` success does not prove the worker boots. If a worker is already up, use a free warm one as the update machine and mirror this staging machine's app and assets onto it, deleting files the worker alone still has. Mirror `source/data/nucleus/` only after the user says there is nothing to update or that this machine's copy is current. Keep that machine reserved and send the user its viewer URL. After they confirm, create the AMI from that loaded machine, then apply it so the landing page serves the new image.
 
 EC2 AMIs are immutable: you cannot update an existing AMI in place. The practical update path is to patch a running build/test instance, verify it, create a new AMI from that instance, and point `worker_ami_id` at the new AMI.
 
