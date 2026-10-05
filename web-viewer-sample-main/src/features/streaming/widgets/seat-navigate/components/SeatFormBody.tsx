@@ -6,6 +6,7 @@ import {
     CU_WHEELCHAIR_SECTION_LETTERS,
 } from '../constants';
 import { GetDirectionsButtonIcon, NavigationDestinationIcon } from '../../NavigationIcons';
+import TeleportMeButton from '../../TeleportMeButton';
 import RouteMeasureDisplay from './RouteMeasureDisplay';
 import SeatChoiceDropdown from './SeatChoiceDropdown';
 
@@ -206,16 +207,11 @@ const SeatFormBody: React.FC<SeatFormBodyProps> = ({
                     </span>
                 </button>
                 {onTeleport && (
-                    <button
-                        type="button"
+                    <TeleportMeButton
                         onClick={onTeleport}
                         disabled={!isComplete || actionsBusy}
-                        className="cu-outlined-pill-btn cu-seat-panel__btn cu-seat-panel__btn--teleport"
                         title={t('seat.teleportTitle')}
-                        aria-label={t('seat.teleportMe')}
-                    >
-                        <span className="cu-seat-panel__btn-label">{t('seat.teleportMe')}</span>
-                    </button>
+                    />
                 )}
             </div>
 

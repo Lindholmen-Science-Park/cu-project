@@ -21,6 +21,7 @@ import wheelchairMovingRaw from '@icons/figma/wheelchair_moving.svg?raw';
 import destinationRaw from '@icons/figma/destination.svg?raw';
 import inverseRaw from '@icons/figma/inverse.svg?raw';
 import directionsRaw from '@icons/figma/directions.svg?raw';
+import teleportMeRaw from '@icons/figma/Teleport me.svg?raw';
 import navigationRaw from '@icons/figma/navigation.svg?raw';
 import navigationIntroRaw from '@icons/figma/navigation_intro.svg?raw';
 import locationPinRaw from '@icons/figma/location_pin.svg?raw';
@@ -163,6 +164,11 @@ export function InverseIcon(props: FigmaIconProps) {
 
 export function DirectionsIcon(props: FigmaIconProps) {
     return figmaIcon(directionsRaw, 'figma-icon figma-icon--directions', props);
+}
+
+/** Find my seat — “Teleport me” pill. Artboard is 20×20; lemon via parent CSS. */
+export function TeleportMeIcon(props: FigmaIconProps) {
+    return figmaIcon(teleportMeRaw, 'figma-icon figma-icon--teleport-me', props);
 }
 
 /** Start navigation CTA — circle compass. */

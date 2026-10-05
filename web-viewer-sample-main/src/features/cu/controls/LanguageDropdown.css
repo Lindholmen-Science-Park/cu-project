@@ -100,12 +100,13 @@
     background: var(--Lighter-Purple, #d8cfff);
 }
 
-/* Settings + onboarding: lavender closed trigger only (transparent header when open) */
-.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger {
+/* Settings + onboarding: lavender closed trigger only (transparent header when open).
+   Find my seat owns its own empty / selected fills in SeatNavigateWidget.css. */
+.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat):not(.cu-seat-panel__section-lang-dropdown) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger {
     background: var(--Lighter-Purple, #d8cfff);
 }
 
-.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger:hover {
+.Dropdown_Language_LIGHT:not(.Dropdown_Language_LIGHT--chat):not(.cu-seat-panel__section-lang-dropdown) .cu-lang-dropdown-anchor:not(.cu-lang-dropdown-anchor--open) .cu-lang-dropdown-trigger:hover {
     background: var(--Lighter-Purple, #d8cfff);
     filter: brightness(0.98);
 }

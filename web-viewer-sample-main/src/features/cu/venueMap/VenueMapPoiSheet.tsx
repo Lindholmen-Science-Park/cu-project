@@ -7,6 +7,7 @@ import { useControl, useEnvironment, useNavigation } from '../../streaming/conte
 import { useModalAccessibility } from '../../streaming/hooks/useModalAccessibility';
 import { resolvePoiLocalizedTitle } from '../../streaming/utils/poiLocalizedTitle';
 import { GetDirectionsButtonIcon } from '../../streaming/widgets/NavigationIcons';
+import TeleportMeButton from '../../streaming/widgets/TeleportMeButton';
 import type { VenueMapMarker } from './venueMapTypes';
 import {
     onVenueMapSheetCloseBirdEye,
@@ -138,13 +139,7 @@ const VenueMapPoiSheet: React.FC<VenueMapPoiSheetProps> = ({ marker, onClose, on
                         {t('search.toiletGetDirections')}
                     </button>
                     {marker.primPath ? (
-                        <button
-                            type="button"
-                            className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
-                            onClick={handleTeleport}
-                        >
-                            {t('search.toiletTeleportThere')}
-                        </button>
+                        <TeleportMeButton onClick={handleTeleport} />
                     ) : null}
                 </div>
                 <PoiMetadataRows poiType={marker.poiType} metadata={marker.metadata} variant="sheet" />

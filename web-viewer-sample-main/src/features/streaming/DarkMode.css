@@ -1770,12 +1770,9 @@ body[data-theme='dark'] .cu-seat-panel__handlebar-pill {
     color: rgba(246, 246, 246, 0.55) !important;
   }
 
-  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon {
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon,
+  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-teleport-me-btn__icon {
     color: rgba(220, 255, 125, 0.55) !important;
-  }
-
-  :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__btn--teleport:disabled {
-    color: #a89fc4 !important;
   }
 
   :root:not([data-theme='light']) .cu-seat-panel__card--sheet .cu-seat-panel__move-btn:disabled {
@@ -1822,13 +1819,10 @@ body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary
 }
 
 :root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon,
-body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon {
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon,
+:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-teleport-me-btn__icon,
+body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--primary:disabled .cu-teleport-me-btn__icon {
   color: rgba(220, 255, 125, 0.55) !important;
-}
-
-:root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--teleport:disabled,
-body[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__btn--teleport:disabled {
-  color: #a89fc4 !important;
 }
 
 :root[data-theme='dark'] .cu-seat-panel__card--sheet .cu-seat-panel__move-btn:disabled,
