@@ -1,9 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-    MainViewHandPointingIcon,
-    MainViewNavigationIcon,
-} from '../../controls/main-icons/MainViewIcons';
+import { MainViewNavigationIcon } from '../../controls/main-icons/MainViewIcons';
 import { useNavTour } from './navTour/NavTourContext';
 import './SagaWelcomeOnboarding.css';
 
@@ -18,37 +15,21 @@ const SagaWelcomeOnboarding: React.FC = () => {
         >
             <div className="saga-welcome-onboarding__panel">
                 <div className="saga-welcome-onboarding__bubble-slot" aria-hidden="true" />
-                <div className="saga-welcome-onboarding__cta-row" role="group" aria-label={t('onboarding.sagaWelcomeCtaGroup')}>
-                <button
-                    type="button"
-                    className="saga-welcome-onboarding__cta"
-                    onClick={navTour.startNavTour}
-                >
-                    <MainViewNavigationIcon
-                        className="saga-welcome-onboarding__cta-icon"
-                        width={16}
-                        height={16}
-                    />
-                    <span className="saga-welcome-onboarding__cta-label">
-                        {t('onboarding.howDoINavigate')}
-                    </span>
-                </button>
-                <button
-                    type="button"
-                    className="saga-welcome-onboarding__cta saga-welcome-onboarding__cta--placeholder"
-                    disabled
-                    aria-disabled="true"
-                    aria-label={t('onboarding.takeWelcomeTourComingSoon')}
-                >
-                    <MainViewHandPointingIcon
-                        className="saga-welcome-onboarding__cta-icon"
-                        width={16}
-                        height={16}
-                    />
-                    <span className="saga-welcome-onboarding__cta-label">
-                        {t('onboarding.takeWelcomeTour')}
-                    </span>
-                </button>
+                <div className="saga-welcome-onboarding__cta-row">
+                    <button
+                        type="button"
+                        className="saga-welcome-onboarding__cta"
+                        onClick={navTour.startNavTour}
+                    >
+                        <MainViewNavigationIcon
+                            className="saga-welcome-onboarding__cta-icon"
+                            width={16}
+                            height={16}
+                        />
+                        <span className="saga-welcome-onboarding__cta-label">
+                            {t('onboarding.howDoINavigate')}
+                        </span>
+                    </button>
                 </div>
             </div>
         </div>

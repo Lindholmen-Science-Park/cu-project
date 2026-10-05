@@ -67,7 +67,6 @@ Run through this **before** writing the code, not after:
 | POI / restroom / quiet-zone / directions route failures (4.1.3 / 3.3.x) | **Evaluated Partial** — interim only: `RouteErrorAlert.tsx` (`.sr-only`), `navRouteErrorMessages.ts`, `routeErrorByRouteId`; list rows `.sr-only` + `aria-describedby`. **Do not add visible error UI** until design supplies per-case copy; then replace sr-only with approved strings. |
 | Language card + combobox (phase 1 onboarding) | `OnboardingOverlay.tsx` — `role="dialog"`, `useModalAccessibility`, `useCuModalBackgroundInert` + `LanguageDropdown.tsx` |
 | Nav tour bottom sheet | `NavTourOverlay.tsx` — `useModalAccessibility` only (**never** `useCuModalBackgroundInert` on tour — breaks `#remote-video` drag); overlay `pointer-events: none`; move hotspot 44px; step `aria-live` |
-| Saga welcome disabled CTA | `SagaWelcomeOnboarding.tsx` — visible `takeWelcomeTour`; `aria-label` = `takeWelcomeTourComingSoon` |
 | Bookmarks panel Escape stack | `BookmarksPanel.tsx` — export → edit → sheet → reorder → **`onClose()`** on main view |
 | Venue map POI sheets | `VenueMapPoiSheet.tsx` — backdrop dismiss `<button>`, `useModalAccessibility` |
 | Bookmark detail sheet | `BookmarkDetailSheet.tsx` — non-modal `role="region"` inside the bookmarks dialog; list stays interactive (no backdrop); close via header X / Escape |

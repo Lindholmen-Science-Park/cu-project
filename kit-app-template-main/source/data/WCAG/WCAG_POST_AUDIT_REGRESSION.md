@@ -30,7 +30,7 @@
 | Feature | Landed (approx.) | Code review | Fixes in repo |
 |---------|-------------------|-------------|---------------|
 | Two-phase onboarding (language card) | `5e720c28` | Partial | `OnboardingOverlay` — `role="dialog"`, `useModalAccessibility` |
-| Saga welcome CTAs | same | Partial | Disabled “welcome tour” — `aria-label` + i18n coming-soon string |
+| Saga welcome CTAs | same | Removed | Placeholder “welcome tour” button later removed; only “How do I navigate?” remains |
 | Nav tour overlay | `ca9bd657` | Gaps | Focus trap, step `aria-labelledby` + live status, 44px move hotspot (**no** background `inert`) |
 | Venue map panel + POI sheet | `1a7692ea` | Mostly OK | Player arrow `role="img"`; footer placeholders `aria-label` (not `title`-only) |
 | Bookmarks panel + detail sheet | `4381649a` | Mostly OK | Detail sheet backdrop dismiss button (match restroom/venue pattern) |
@@ -49,11 +49,11 @@
 | `OnboardingOverlay.tsx` | `role="dialog"` + `aria-modal` + `useModalAccessibility` + `aria-labelledby` on heading |
 | `NavTourOverlay.tsx` | `useModalAccessibility`, step text labelling, sr-only `aria-live` status (**not** `useCuModalBackgroundInert` — breaks stream drag) |
 | `NavTourOverlay.css` | Move-step hotspot `min-width/height: 44px` |
-| `SagaWelcomeOnboarding.tsx` | Disabled placeholder CTA — `aria-label` with coming-soon copy |
+| `SagaWelcomeOnboarding.tsx` | Disabled placeholder CTA later removed (no welcome-tour video) |
 | `VenueMapPanel.tsx` | Player location wrapper `role="img"`; footer pills `aria-label` |
 | `BookmarkDetailSheet.tsx` | Sheet backdrop dismiss `<button>` for keyboard/SR |
 | `BookmarksPanel.tsx` | Escape on main view calls `onClose()` (layered with export/edit/sheet/reorder) |
-| `en/sv/fr/es.json` | `onboarding.takeWelcomeTourComingSoon` |
+| `en/sv/fr/es.json` | `onboarding.takeWelcomeTourComingSoon` later removed with the placeholder CTA |
 
 ---
 

@@ -423,9 +423,15 @@ def apply_sky_control(raw_payload):
 
 
 _ENV_PATH = "/World/Environment"
+_HDR_DOME_PATH = f"{_ENV_PATH}/Sunny_Sky/sky"
 # Dome recentre only — never write shader CloudTime (per-frame or 1 Hz).
 _FOLLOW_EPSILON_M = 8.0
 _FOLLOW_INTERVAL_S = 0.35
+# Alternating offset so each startup refresh differs from the last one.
+# A same-value write is a Hydra no-op, which is why the sky stays black
+# until Overview moves the camera and the translate actually changes.
+_refresh_nudge_m = 0.5
+_REFRESH_HOLD_FRAMES = 8
 
 _runtime_sub = None
 _last_follow = None
@@ -507,12 +513,17 @@ def snap_sky_dome_to_camera() -> bool:
 
 
 async def refresh_sky_dome(app) -> None:
-    """Re-push the dome transform and rebind the viewport camera.
+    """Force the renderer to rebuild the dome background.
 
-    A snap that lands on the already-authored value is a no-op for Hydra, so a
-    transform the renderer missed during startup churn stays stale (black sky)
-    until a teleport writes a new value. Nudge first so the final snap differs.
+    Startup snaps write the camera position the dome already has, and Hydra
+    ignores that. The old refresh nudged half a metre and snapped back within
+    two frames, so the net change was often dropped too. Overview works
+    because the bird-eye camera leaves a new translate in place.
+
+    The HDR dome is infinite, so a lasting sub-metre offset does not move the
+    picture. Each call uses the other offset and holds it for several frames.
     """
+    global _last_follow, _refresh_nudge_m
     try:
         import omni.usd
         from pxr import Gf, Usd
@@ -520,19 +531,33 @@ async def refresh_sky_dome(app) -> None:
         pos = _viewport_camera_world_pos()
         stage = omni.usd.get_context().get_stage()
         env = stage.GetPrimAtPath(_ENV_PATH) if stage else None
-        if pos is not None and env and env.IsValid():
+        if pos is None or not env or not env.IsValid():
+            return
+        nudge = _refresh_nudge_m
+        _refresh_nudge_m = 1.0 if nudge < 0.75 else 0.5
+        target = (pos[0], pos[1] + nudge, pos[2])
+        dome = stage.GetPrimAtPath(_HDR_DOME_PATH)
+        intensity = dome.GetAttribute("intensity") if dome and dome.IsValid() else None
+        original = intensity.Get() if intensity else None
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            tr = env.GetAttribute("xformOp:translate")
+            if not tr:
+                return
+            tr.Set(Gf.Vec3d(*target))
+            if intensity and original is not None:
+                intensity.Set(float(original) + 1.0)
+        _last_follow = target
+        for _ in range(_REFRESH_HOLD_FRAMES):
+            await app.next_update_async()
+        if intensity and original is not None:
             with Usd.EditContext(stage, stage.GetSessionLayer()):
-                tr = env.GetAttribute("xformOp:translate")
-                if tr:
-                    tr.Set(Gf.Vec3d(pos[0], pos[1] + 0.5, pos[2]))
-            await app.next_update_async()
-            await app.next_update_async()
-        snap_sky_dome_to_camera()
+                intensity.Set(float(original))
         from omni.kit.viewport.utility import get_active_viewport
 
         viewport = get_active_viewport()
         if viewport:
             viewport.set_active_camera(viewport.get_active_camera())
+        print(f"[sky] dome refresh held offset {nudge:.1f} m for {_REFRESH_HOLD_FRAMES} frames")
     except Exception as exc:
         print(f"[sky] dome refresh failed: {exc}")
 
@@ -581,13 +606,22 @@ def log_sky_state(tag: str) -> None:
                 mat.GetPath() if mat else None,
             )
 
-        dome = stage.GetPrimAtPath(f"{_ENV_PATH}/sky/DomeLight")
+        dome = stage.GetPrimAtPath(_HDR_DOME_PATH)
+        if not dome or not dome.IsValid():
+            dome = stage.GetPrimAtPath(f"{_ENV_PATH}/sky/DomeLight")
         dome_info = "missing"
         if dome and dome.IsValid():
-            inten = dome.GetAttribute("inputs:intensity")
-            dome_info = "vis=%s intensity=%s" % (
+            inten = dome.GetAttribute("intensity")
+            if not inten or not inten.Get():
+                inten = dome.GetAttribute("inputs:intensity")
+            tex = dome.GetAttribute("texture:file")
+            tex_val = tex.Get() if tex else None
+            resolved = getattr(tex_val, "resolvedPath", "") if tex_val else ""
+            dome_info = "path=%s vis=%s intensity=%s tex=%s" % (
+                dome.GetPath(),
                 UsdGeom.Imageable(dome).ComputeVisibility(tc),
                 inten.Get() if inten else None,
+                resolved or ("UNRESOLVED(%s)" % tex_val if tex_val else "none"),
             )
 
         mdl = "missing"

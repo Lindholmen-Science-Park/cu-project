@@ -47,10 +47,7 @@
     "letsStartExploring": "Empecemos a explorar",
     "languagePrompt": "¿Qué idioma prefieres?",
     "howDoINavigate": "¿Cómo navego?",
-    "takeWelcomeTour": "Hacer tour de bienvenida",
-    "takeWelcomeTourComingSoon": "Tour de bienvenida, próximamente",
     "sagaWelcomeAriaLabel": "Opciones de bienvenida con Saga",
-    "sagaWelcomeCtaGroup": "Acciones rápidas de bienvenida",
     "sagaGreeting": "Bienvenido a Scandinavium. ¡Haz clic en mí si necesitas ayuda!",
     "navTour": {
       "ariaLabel": "Tutorial de navegación",

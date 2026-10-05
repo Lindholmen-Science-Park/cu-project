@@ -15,7 +15,7 @@ First-run experience for the **CU** (public) mode. Two cooperating pieces:
 
 ## Invariants
 - CU only (`CuViewLayer`). Two phases: language card → Saga welcome CTA → 3-step nav tour. Prefs persist in `cu-ui-prefs.mdc`.
-- Phase 2 spacer is `pointer-events: none` so the Saga bubble stays clickable. "Take welcome tour" is disabled (aria coming-soon) — do not invent a second tour.
+- Phase 2 spacer is `pointer-events: none` so the Saga bubble stays clickable. The only CTA is **How do I navigate?** — there is no welcome-tour video button.
 - Do not call `useCuModalBackgroundInert` on the in-world tour overlay (it `inert`s `#remote-video`). Spawn pose is Kit `tutorial_spawn_config.py` + `engine.json` `navTour`.
 - Re-home on `finalizing_world` **or** `ready` (CMS-off refresh never re-enters finalize) still uses scene `PlayerSpawnPoint_01`. Tour start, walk, cancel, and complete use session children of the guide (`tutorial_spawnpoint`, `tutorial_meet_spawnpoint`), not that scene spawn. Send the full guide path; Kit must not PrimRange the city for the leaf name.
 
@@ -26,7 +26,7 @@ First-run experience for the **CU** (public) mode. Two cooperating pieces:
 
 ## Do not
 - Persist onboarding flags outside `CuUiPrefsContext`.
-- Invent visible CTA copy for the disabled welcome-tour button.
+- Add a second Saga-welcome CTA. The welcome-tour video was never supplied and the button was removed.
 - Gate onboarding re-home on `sceneLoading && finalizing_world` only.
 - Flatten `tutorial_spawnpoint` or `tutorial_meet_spawnpoint` to `/World` — both stay children of the guide so a CMS move keeps the offset.
 - Gate the tour's Saga click on CMS `interactionRangeMeters`. The interact step opens chat without that range.
@@ -44,7 +44,7 @@ Both phases are gated in `CuViewLayer.tsx` and only render once `stream.streamRe
 | 2 — Saga welcome | `SagaWelcomeOnboarding.tsx` | `appUI.sagaWelcomeOnboardingVisible && !navTour.inTour && !onboardingVisible` | CTA **"How do I navigate?"** → `navTour.startNavTour()`; or auto-dismiss (below) |
 
 - **Phase 1** (`OnboardingOverlay`) sets language via `useCuUiPrefs` with `{ persist: false }` until confirmed; `useCuModalBackgroundInert(true)` + `useModalAccessibility` on the language dialog (`role="dialog"`, `aria-modal`).
-- **Phase 2** (`SagaWelcomeOnboarding`) renders a bubble-slot spacer (kept `pointer-events: none` so the Saga greeting bubble behind it stays clickable — see `interactions-avatars.mdc`) plus two CTAs; only "How do I navigate?" is wired. The second CTA ("Take welcome tour") is **disabled** — visible label only; screen readers get `onboarding.takeWelcomeTourComingSoon` via `aria-label` (no extra visible copy).
+- **Phase 2** (`SagaWelcomeOnboarding`) renders a bubble-slot spacer (kept `pointer-events: none` so the Saga greeting bubble behind it stays clickable — see `interactions-avatars.mdc`) and one full-width CTA, **How do I navigate?**, which starts the nav tour.
 - **Phase 2 auto-dismiss** (`dismissSagaWelcomeOnboarding`) fires when: the Saga chat opens (`avatarChatOpen` and not `suppressWelcomeDismiss`), the camera switches to `bird_eye`, or the player **leaves Saga proximity after having been in range** (greeting bubble + CTA row hide together). The tour itself suppresses dismiss via `navTour.inTour` / `suppressWelcomeDismiss`.
 
 ### Phase 2 proximity & leave-zone (web + Kit)
@@ -219,7 +219,7 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 
 ## Localization
 
-All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Step text: `onboarding.navTour.stepLook` / `stepMove` / `stepInteract`; plus `ariaLabel`, `close`, `moveHotspotLabel`. Phase copy: `onboarding.welcomeHeading`, `languagePrompt`, `letsStartExploring`, `howDoINavigate`, `takeWelcomeTour`, `takeWelcomeTourComingSoon` (sr-only via `aria-label` on disabled CTA), `sagaGreeting`, etc. See `localization.mdc`.
+All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Step text: `onboarding.navTour.stepLook` / `stepMove` / `stepInteract`; plus `ariaLabel`, `close`, `moveHotspotLabel`. Phase copy: `onboarding.welcomeHeading`, `languagePrompt`, `letsStartExploring`, `howDoINavigate`, `sagaGreeting`, etc. See `localization.mdc`.
 
 ---
 

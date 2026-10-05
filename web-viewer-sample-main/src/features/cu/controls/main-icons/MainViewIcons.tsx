@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-    HandPointingIcon,
     LogoIcon,
     MicrophoneIcon,
     NarrationOffIcon,
@@ -26,11 +25,6 @@ export function MainViewLogoIcon(props: MainViewIconProps) {
 /** Saga welcome — "How do I navigate?" */
 export function MainViewNavigationIcon(props: MainViewIconProps) {
     return <NavigationIntroIcon className="cu-main-view-navigation-icon" {...props} />;
-}
-
-/** Saga welcome — "Take welcome tour". */
-export function MainViewHandPointingIcon(props: MainViewIconProps) {
-    return <HandPointingIcon className="cu-main-view-hand-pointing-icon" {...props} />;
 }
 
 /** Floating chrome — overview / bird-eye view toggle. */

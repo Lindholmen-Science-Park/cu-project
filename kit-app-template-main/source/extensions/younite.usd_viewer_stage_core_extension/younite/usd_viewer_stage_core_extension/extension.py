@@ -401,7 +401,7 @@ class StageCoreExtension(omni.ext.IExt):
         startup_timing.mark("lights_cycled", str(len(light_paths)))
 
     async def _snap_sky_dome_before_overlay(self, app) -> None:
-        """Keep the camera inside the ~100 m metre-stage sky dome before overlay drop."""
+        """Dirty the dome so Hydra binds the sky before the overlay drops."""
         from younite.weather_and_seasons_extension.sky_service import (
             log_sky_state,
             refresh_sky_dome,

@@ -62,7 +62,6 @@ import sunHorizonRaw from '@icons/figma/sun_horizon.svg?raw';
 import narrationOnRaw from '@icons/figma/narration_on.svg?raw';
 import narrationOffRaw from '@icons/figma/narration_off.svg?raw';
 import logoRaw from '@icons/figma/logo.svg?raw';
-import handPointingRaw from '@icons/figma/hand_pointing.svg?raw';
 import quickSettingsRaw from '@icons/figma/quick_settings.svg?raw';
 import overviewRaw from '@icons/figma/overview.svg?raw';
 import searchRaw from '@icons/figma/search.svg?raw';
@@ -410,10 +409,6 @@ export function NarrationOffIcon(props: FigmaIconProps) {
 
 export function LogoIcon(props: FigmaIconProps) {
     return figmaIcon(logoRaw, 'figma-icon figma-icon--logo', props);
-}
-
-export function HandPointingIcon(props: FigmaIconProps) {
-    return figmaIcon(handPointingRaw, 'figma-icon figma-icon--hand_pointing', props);
 }
 
 export function QuickSettingsIcon(props: FigmaIconProps) {
