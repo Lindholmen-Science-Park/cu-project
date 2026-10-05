@@ -19,6 +19,8 @@ import {
   syncPoiMarkers,
 } from './poiMapSource';
 import { clearRouteLine, fitMapToRoute, setRouteLine } from '../navigation/routeMapSource';
+import { bindVehicleStream, type MapBounds } from '../../services/vtLabsStream';
+import { clearVehicleFeatures, setVehicleFeatures, VEHICLE_LAYER_ID } from './vehicleMapLayer';
 import { attachRouteEnd } from '../navigation/routeTrail';
 import type { PlayerPose, WalkingRoute } from '../navigation/routeTypes';
 
@@ -36,6 +38,7 @@ type MapViewProps = {
   onOpenVenue?: () => void;
   onChooseMapPoint?: (point: { lon: number; lat: number }) => void;
   routePicking?: boolean;
+  showLiveVehicles?: boolean;
 };
 
 function clickIsOnMapChrome(target: EventTarget | null): boolean {
@@ -85,6 +88,7 @@ export function MapView({
   onOpenVenue,
   onChooseMapPoint,
   routePicking = true,
+  showLiveVehicles = false,
 }: MapViewProps) {
   const { t } = useTranslation();
   const { prefs } = usePrefs();
@@ -375,6 +379,10 @@ export function MapView({
         onOpenVenueRef.current?.();
         return;
       }
+      if (map.getLayer(VEHICLE_LAYER_ID)) {
+        const vehicles = map.queryRenderedFeatures(event.point, { layers: [VEHICLE_LAYER_ID] });
+        if (vehicles.length > 0) return;
+      }
       if (!routePickingRef.current) return;
       onChooseMapPointRef.current?.({ lon: event.lngLat.lng, lat: event.lngLat.lat });
     };
@@ -406,6 +414,57 @@ export function MapView({
       detach?.();
     };
   }, [camera, interactive, env.mapboxToken, prefs.theme, mapEpoch]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !showLiveVehicles) {
+      if (map) clearVehicleFeatures(map);
+      return undefined;
+    }
+    let latest: Parameters<typeof setVehicleFeatures>[1] = [];
+    let needsPaint = false;
+    const paint = () => {
+      needsPaint = !setVehicleFeatures(map, latest);
+    };
+    const bounds = (): MapBounds | null => {
+      const box = map.getBounds();
+      if (!box) return null;
+      return {
+        north: box.getNorth(),
+        south: box.getSouth(),
+        east: box.getEast(),
+        west: box.getWest(),
+      };
+    };
+    let stop = () => {};
+    const start = () => {
+      stop();
+      stop = bindVehicleStream({
+        getBounds: bounds,
+        subscribeMoves: (onMove) => {
+          map.on('moveend', onMove);
+          return () => map.off('moveend', onMove);
+        },
+        onVehicles: (vehicles) => {
+          latest = vehicles;
+          paint();
+        },
+      });
+    };
+    const flushWhenIdle = () => {
+      if (needsPaint) paint();
+    };
+    const cancelReady = whenMapReady(map, start);
+    map.on('style.load', paint);
+    map.on('idle', flushWhenIdle);
+    return () => {
+      cancelReady();
+      map.off('style.load', paint);
+      map.off('idle', flushWhenIdle);
+      stop();
+      clearVehicleFeatures(map);
+    };
+  }, [showLiveVehicles, env.mapboxToken, prefs.theme, mapEpoch]);
 
   useEffect(() => {
     const map = mapRef.current;

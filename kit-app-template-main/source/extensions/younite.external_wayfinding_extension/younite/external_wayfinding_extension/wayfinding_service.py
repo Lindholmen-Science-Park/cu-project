@@ -44,7 +44,7 @@ def _player_start_api_point() -> Dict[str, float]:
         raise RuntimeError("Player world position unavailable (is the player spawned?)")
 
     x, y_raw, z = (float(pos[0]), float(pos[1]), float(pos[2]))
-    # Same point Gate nodemap navigation posts: lat/lon from the georeference, z = stage Y.
+    # Same point Gate nodemap navigation posts: Gate-frame lat/lon, z = stage Y.
     from .gate_nav import _usd_to_api
 
     api = _usd_to_api(x, y_raw, z)

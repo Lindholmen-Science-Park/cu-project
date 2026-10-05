@@ -45,6 +45,26 @@ resource "aws_s3_object" "worker_env" {
   server_side_encryption = "AES256"
 }
 
+resource "aws_s3_object" "prepare_worker_runtime" {
+  bucket = aws_s3_bucket.artifacts.id
+  key    = "worker-config/prepare-worker-runtime.sh"
+  source = "${path.module}/worker-config/prepare-worker-runtime.sh"
+  etag   = filemd5("${path.module}/worker-config/prepare-worker-runtime.sh")
+
+  content_type           = "text/x-shellscript; charset=utf-8"
+  server_side_encryption = "AES256"
+}
+
+resource "aws_s3_object" "goteverse_streaming_service" {
+  bucket = aws_s3_bucket.artifacts.id
+  key    = "worker-config/goteverse-streaming.service"
+  source = "${path.module}/worker-config/goteverse-streaming.service"
+  etag   = filemd5("${path.module}/worker-config/goteverse-streaming.service")
+
+  content_type           = "text/plain; charset=utf-8"
+  server_side_encryption = "AES256"
+}
+
 resource "aws_s3_object" "stream_supervisor" {
   bucket = aws_s3_bucket.artifacts.id
   key    = "worker-config/stream-supervisor.sh"

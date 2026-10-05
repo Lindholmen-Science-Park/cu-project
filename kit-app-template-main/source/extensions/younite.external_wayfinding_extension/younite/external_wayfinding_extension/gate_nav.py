@@ -17,18 +17,15 @@ _cache_vias: Optional[List[Point]] = None
 
 
 def _usd_to_api(x: float, y: float, z: float) -> dict:
-    from younite.usd_viewer_stage_core_extension.services.core_services.geo_coordinate_service import (
-        get_geo_coordinate_service,
-    )
+    """Stage XYZ → Gate ``{x: lon, y: lat, z: stage Y}``.
 
-    geo = get_geo_coordinate_service()
-    if not geo or not geo.ready:
-        raise RuntimeError("GeoCoordinateService not ready")
-    latlon = geo.usd_to_latlon(float(x), float(y), float(z))
-    if not latlon:
-        raise RuntimeError("Could not convert scene position to WGS84")
-    lat, lon, _ellipsoid = latlon
-    # Stage Y is RH2000 on the shared CBO frame. Do not send ellipsoid height.
+    Uses the Gate/CBO frame (``usd_to_wgs84_rh``), the inverse of the placement
+    that puts returned nodes on our chairs. Cesium ``usd_to_latlon`` is a
+    different map and shifts a seat by about one to two rows.
+    """
+    from .gate_frame import usd_to_wgs84_rh
+
+    lon, lat, _height = usd_to_wgs84_rh(float(x), float(y), float(z))
     return {"x": float(lon), "y": float(lat), "z": round(float(y), 2)}
 
 
