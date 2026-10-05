@@ -8,8 +8,6 @@ export type WeatherOption = 'sun' | 'rain' | 'fog' | 'snow';
 
 export type SeasonOption = 'summer' | 'spring' | 'autumn' | 'winter';
 
-export type ControlsMenuCardId = 'explore';
-
 export interface SettingsSwitchProps {
     id: string;
     label: string;

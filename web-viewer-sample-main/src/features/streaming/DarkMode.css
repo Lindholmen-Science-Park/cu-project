@@ -729,6 +729,11 @@ body[data-theme='dark'] .avatar-chat-dock-send-fab {
   :root:not([data-theme='light']) .cu-figma-action-btn--featured .cu-figma-action-btn-sub {
     color: var(--Off-white, #f6f6f6) !important;
   }
+
+  :root:not([data-theme='light']) .cu-figma-action-btn--featured .cu-figma-action-btn-icon-wrap--featured,
+  :root:not([data-theme='light']) .cu-figma-action-btn--featured .cu-figma-action-btn-icon-wrap--featured .cu-settings-fa-icon {
+    color: var(--Off-white, #f6f6f6) !important;
+  }
 }
 
 :root[data-theme='dark'] .cu-figma-action-btn--featured,
@@ -743,6 +748,13 @@ body[data-theme='dark'] .cu-figma-action-btn--featured {
 :root[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub,
 body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-title,
 body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-sub {
+  color: var(--Off-white, #f6f6f6) !important;
+}
+
+:root[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-icon-wrap--featured,
+:root[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-icon-wrap--featured .cu-settings-fa-icon,
+body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-icon-wrap--featured,
+body[data-theme='dark'] .cu-figma-action-btn--featured .cu-figma-action-btn-icon-wrap--featured .cu-settings-fa-icon {
   color: var(--Off-white, #f6f6f6) !important;
 }
 

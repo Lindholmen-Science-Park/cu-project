@@ -1,10 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
-import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../../types';
+import { CUControlsSearchChipIntent } from '../../types';
 import { SEARCH_SUGGESTION_CHIPS } from './searchSuggestionChips';
 import { useVoiceSearch } from '../../hooks/useVoiceSearch';
-import { beginViewTransition } from '../../../streaming/viewTransition';
 import { searchChatPortraitSrc } from '@icons/npcPortraitIcons';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../../streaming/contexts';
 import { useModalAccessibility } from '../../../streaming/hooks/useModalAccessibility';
@@ -15,7 +14,6 @@ import ControlsMenuActions from './components/ControlsMenuActions';
 import ControlsSearchPanel from './components/ControlsSearchPanel';
 import ControlsSearchDock from './components/ControlsSearchDock';
 import { useControlsMenuEscape } from './hooks/useControlsMenuEscape';
-import { useExplorePressedFlash } from './hooks/useExplorePressedFlash';
 import './styles/index.css';
 
 interface ControlsMenuProps {
@@ -42,7 +40,6 @@ function ControlsMenu({
     const appUI = useAppUI();
     const nav = useNavigation();
     const env = useEnvironment();
-    const isOverview = env.currentCamera === 'bird_eye';
     const onSearchChipNavigate = appUI.handleSearchChipNavigate;
     const onSendToAI = chat.handleSearchSendToAI;
     const hasActiveConversation = chat.conversation.hasConversation(chat.welcomeAvatarChatConfig.avatarId);
@@ -66,8 +63,6 @@ function ControlsMenu({
     const prevSeatWidgetOpenRef = useRef(false);
     const prevRestroomWidgetOpenRef = useRef(false);
     const prevQuietWidgetOpenRef = useRef(false);
-    const [, setPressedCard] = useState<ControlsMenuCardId | null>(null);
-    const { explorePressedFlash, flashExplorePressed } = useExplorePressedFlash();
     const searchInputRef = useRef<HTMLInputElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -105,7 +100,6 @@ function ControlsMenu({
         setSearchText('');
         setIsSearchOverlayOpen(false);
         setActiveSearchChipIntent(null);
-        setPressedCard(null);
         appUI.dismissOpenSheets();
         onClose();
     }, [onClose, appUI]);
@@ -190,7 +184,6 @@ function ControlsMenu({
         }
         // Do not mirror the chip label into `searchText` — pressed styling uses `activeSearchChipIntent` + filter match.
         setSearchText('');
-        setPressedCard(null);
         setActiveSearchChipIntent(intent);
         if (intent === 'seat' || intent === 'restroom' || intent === 'quiet') {
             // First-person: keep search mounted underneath so closing the child UI
@@ -208,36 +201,14 @@ function ControlsMenu({
         onSearchChipNavigate(intent);
     };
 
-    const handleExploreClick = () => {
-        flashExplorePressed();
-        closeMenu();
-    };
-
-    const handleOverviewClick = () => {
-        if (isOverview) {
-            closeMenu();
-            return;
-        }
-        if (appUI.sagaWelcomeOnboardingVisible) {
-            appUI.dismissSagaWelcomeOnboarding();
-        }
-        beginViewTransition({
-            target: 'birdEye',
-            message: t('streaming.switchingOverview'),
-            onFadeOutComplete: () => {
-                env.handleCameraChange('bird_eye');
-            },
-        });
-        closeMenu();
-    };
-
     const handleVenueMapClick = () => {
         onOpenVenueMap();
         closeMenu();
     };
 
     const openSearchOverlay = useCallback(() => {
-        setIsSearchOverlayOpen(true);
+        flushSync(() => setIsSearchOverlayOpen(true));
+        searchInputRef.current?.focus({ preventScroll: true });
     }, []);
 
     const submitDockSearch = useCallback(() => {
@@ -274,10 +245,7 @@ function ControlsMenu({
 
             {!isSearchOverlayOpen && (
                 <ControlsMenuActions
-                    explorePressedFlash={explorePressedFlash}
-                    isOverview={isOverview}
-                    onExploreClick={handleExploreClick}
-                    onOverviewClick={handleOverviewClick}
+                    onOpenSearch={openSearchOverlay}
                     onOpenBookmarks={onOpenBookmarks}
                     onOpenVenueMap={handleVenueMapClick}
                     onOpenSettings={onOpenSettings}
@@ -299,16 +267,18 @@ function ControlsMenu({
                 />
             )}
 
-            <ControlsSearchDock
-                searchInputRef={searchInputRef}
-                searchText={searchText}
-                isSearchOverlayOpen={isSearchOverlayOpen}
-                searchChildForeground={searchChildForeground}
-                voiceSearch={voiceSearch}
-                onSearchTextChange={setSearchText}
-                onOpenSearchOverlay={openSearchOverlay}
-                onSubmitSearch={submitDockSearch}
-            />
+            {isSearchOverlayOpen && (
+                <ControlsSearchDock
+                    searchInputRef={searchInputRef}
+                    searchText={searchText}
+                    isSearchOverlayOpen={isSearchOverlayOpen}
+                    searchChildForeground={searchChildForeground}
+                    voiceSearch={voiceSearch}
+                    onSearchTextChange={setSearchText}
+                    onOpenSearchOverlay={openSearchOverlay}
+                    onSubmitSearch={submitDockSearch}
+                />
+            )}
         </div>
     );
 }

@@ -14,7 +14,7 @@
 
 .cu-controls-menu-search-dock .cu-controls-menu-search-inner {
     pointer-events: auto;
-    max-width: 560px;
+    max-width: var(--cu-panel-column, min(390px, var(--page-max-width-gutter)));
     width: 100%;
     margin: 0 auto;
 }
@@ -24,15 +24,16 @@
     position: relative;
     display: flex;
     width: 100%;
-    max-width: 100%;
+    /* Phone: bar still meets the screen edges. Wider views: only the search column, plus this bar's own inset. */
+    max-width: calc(var(--cu-panel-column, min(390px, var(--page-max-width-gutter))) + 32px);
+    margin: 0 auto;
     padding: 16px max(16px, env(safe-area-inset-right, 0px))
         max(40px, var(--cu-screen-bottom, env(safe-area-inset-bottom, 0px)))
         max(16px, env(safe-area-inset-left, 0px));
     flex-direction: row;
     align-items: center;
     gap: 10px;
-    align-self: stretch;
-    margin: 0;
+    align-self: center;
     box-sizing: border-box;
     border-radius: 24px 24px 0 0;
     background: var(--Lighter-Purple, #d8cfff);
@@ -399,7 +400,7 @@
     gap: 4px;
     min-height: 56px;
     padding: 8px 6px 8px 4px;
-    max-width: 560px;
+    max-width: var(--cu-panel-column, min(390px, var(--page-max-width-gutter)));
     width: 100%;
     margin: 0 auto;
     border-radius: 80px;

@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface ControlsMenuActionCardProps {
-    iconUrl: string;
+    icon: React.ReactNode;
     title: string;
     subtitle: string;
     titleAttr: string;
@@ -12,7 +12,7 @@ interface ControlsMenuActionCardProps {
 }
 
 const ControlsMenuActionCard: React.FC<ControlsMenuActionCardProps> = ({
-    iconUrl,
+    icon,
     title,
     subtitle,
     titleAttr,
@@ -31,12 +31,7 @@ const ControlsMenuActionCard: React.FC<ControlsMenuActionCardProps> = ({
     >
         <div className="cu-figma-action-btn-row">
             <span className="cu-figma-action-btn-icon-wrap cu-figma-action-btn-icon-wrap--featured">
-                <img
-                    className="cu-figma-action-btn-menu-icon--featured"
-                    src={iconUrl}
-                    alt=""
-                    draggable={false}
-                />
+                {icon}
             </span>
             <span className="cu-figma-action-btn-text-stack">
                 <span className="cu-figma-action-btn-title">{title}</span>

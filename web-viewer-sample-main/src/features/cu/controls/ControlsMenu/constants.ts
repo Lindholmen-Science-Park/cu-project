@@ -1,10 +1,15 @@
-import bookmarksMenuIconUrl from '@icons/main_menu/Bookmarks.svg';
-import venueMapMenuIconUrl from '@icons/main_menu/Venue-map.svg';
-import settingsMenuIconUrl from '@icons/main_menu/Settings.svg';
+import type { ComponentType } from 'react';
+import {
+    MenuBookmarkIcon,
+    MenuSearchIcon,
+    MenuSettingsIcon,
+    MenuVenueMapIcon,
+    type FigmaIconProps,
+} from '@icons/FigmaIcons';
 
 export interface ControlsMenuNavAction {
-    id: 'bookmarks' | 'venueMap' | 'settings';
-    iconUrl: string;
+    id: 'search' | 'venueMap' | 'bookmarks' | 'settings';
+    Icon: ComponentType<FigmaIconProps>;
     titleKey: string;
     subtitleKey: string;
     descriptionKey: string;
@@ -12,22 +17,29 @@ export interface ControlsMenuNavAction {
 
 export const CONTROLS_MENU_NAV_ACTIONS: ControlsMenuNavAction[] = [
     {
-        id: 'bookmarks',
-        iconUrl: bookmarksMenuIconUrl,
-        titleKey: 'controls.bookmarksTitle',
-        subtitleKey: 'controls.bookmarksSubtitle',
-        descriptionKey: 'controls.bookmarksDescription',
+        id: 'search',
+        Icon: MenuSearchIcon,
+        titleKey: 'common.search',
+        subtitleKey: 'controls.searchMenuSubtitle',
+        descriptionKey: 'controls.searchMenuDescription',
     },
     {
         id: 'venueMap',
-        iconUrl: venueMapMenuIconUrl,
+        Icon: MenuVenueMapIcon,
         titleKey: 'controls.venueMapTitle',
         subtitleKey: 'controls.venueMapSubtitle',
         descriptionKey: 'controls.venueMapDescription',
     },
     {
+        id: 'bookmarks',
+        Icon: MenuBookmarkIcon,
+        titleKey: 'controls.bookmarksTitle',
+        subtitleKey: 'controls.bookmarksSubtitle',
+        descriptionKey: 'controls.bookmarksDescription',
+    },
+    {
         id: 'settings',
-        iconUrl: settingsMenuIconUrl,
+        Icon: MenuSettingsIcon,
         titleKey: 'controls.settingsTitle',
         subtitleKey: 'controls.settingsSubtitle',
         descriptionKey: 'controls.settingsDescription',

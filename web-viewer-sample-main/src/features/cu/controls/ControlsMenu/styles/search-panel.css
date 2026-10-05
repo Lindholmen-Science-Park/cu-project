@@ -15,19 +15,18 @@
 }
 
 /*
- * Avatar + bubble — same max-width as .cu-controls-search-panel-inner (title row);
- * suggestion chips sit below in .cu-controls-search-section (full width of the panel).
+ * Avatar + bubble — same column as the title row and suggestion cards.
  */
 .cu-controls-search-assistant-strip {
     width: 100%;
-    max-width: 560px;
+    max-width: var(--cu-panel-column, min(390px, var(--page-max-width-gutter)));
     margin: 0 auto;
     min-width: 0;
     box-sizing: border-box;
 }
 
 .cu-controls-search-panel-inner {
-    max-width: 560px;
+    max-width: var(--cu-panel-column, min(390px, var(--page-max-width-gutter)));
     width: 100%;
     margin: 0 auto;
     display: flex;
@@ -232,16 +231,16 @@
     color: var(--Lemon, #dcff7d);
 }
 
-/* Full width of search panel (same edge alignment as seat sheet); not limited to 560px column. */
+/* Same 390px column as Settings and Venue map. Cards fill that column, not the viewport. */
 .cu-controls-search-section {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    align-self: stretch;
+    align-self: center;
     width: 100%;
     min-width: 0;
-    max-width: none;
-    margin: 0;
+    max-width: var(--cu-panel-column, min(390px, var(--page-max-width-gutter)));
+    margin: 0 auto;
     box-sizing: border-box;
     padding-inline: 0;
     align-items: stretch;
@@ -250,9 +249,8 @@
 }
 
 /*
- * At most three cards per row. They grow to fill the row (wider screens make
- * bigger cards, not a fourth column). Below the 390px phone frame the row
- * drops to two cards that still share the full width. Gap 24.
+ * At most three cards per row inside the search column. Below the 390px
+ * phone frame the row drops to two cards that share that column. Gap 24.
  */
 .cu-controls-search-chips {
     --cu-search-chip-gap: 24px;

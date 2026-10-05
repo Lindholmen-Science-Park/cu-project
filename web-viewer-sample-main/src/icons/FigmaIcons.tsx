@@ -14,6 +14,7 @@ import {
     FIGMA_EVENT_CALENDAR_WIDTH_PX,
     FIGMA_EVENT_CALENDAR_HEIGHT_PX,
     FIGMA_SEARCH_CARD_ICON_PX,
+    FIGMA_MENU_ACTION_ICON_PX,
     FIGMA_SENSORY_MODE_ICON_PX,
 } from './cuSvgFromRaw';
 import personWalkingRaw from '@icons/figma/person_walking.svg?raw';
@@ -47,6 +48,10 @@ import copyRaw from '@icons/figma/copy.svg?raw';
 import binRaw from '@icons/figma/bin.svg?raw';
 import exportRaw from '@icons/figma/export.svg?raw';
 import mainMenuBarsRaw from '@icons/figma/main_menu_bars.svg?raw';
+import menuSearchRaw from '@icons/figma/menu_search.svg?raw';
+import menuVenueMapRaw from '@icons/figma/menu_venue_map.svg?raw';
+import menuBookmarkRaw from '@icons/figma/menu_bookmark.svg?raw';
+import menuSettingsRaw from '@icons/figma/menu_settings.svg?raw';
 import settingsRaw from '@icons/figma/settings.svg?raw';
 import globeLanguageRaw from '@icons/figma/globe_language.svg?raw';
 import caretUpRaw from '@icons/figma/caret_up.svg?raw';
@@ -344,6 +349,46 @@ export function MainMenuBarsIcon(props: FigmaIconProps) {
 
 export function SettingsIcon(props: FigmaIconProps) {
     return figmaIcon(settingsRaw, 'figma-icon figma-icon--settings', props);
+}
+
+/** Main menu action card — magnifying glass (40×40). */
+export function MenuSearchIcon(props: FigmaIconProps) {
+    return figmaIcon(menuSearchRaw, 'figma-icon figma-icon--menu_search', {
+        fit: 'contain',
+        width: FIGMA_MENU_ACTION_ICON_PX,
+        height: FIGMA_MENU_ACTION_ICON_PX,
+        ...props,
+    });
+}
+
+/** Main menu action card — venue schematic (40×40). */
+export function MenuVenueMapIcon(props: FigmaIconProps) {
+    return figmaIcon(menuVenueMapRaw, 'figma-icon figma-icon--menu_venue_map', {
+        fit: 'contain',
+        width: FIGMA_MENU_ACTION_ICON_PX,
+        height: FIGMA_MENU_ACTION_ICON_PX,
+        ...props,
+    });
+}
+
+/** Main menu action card — bookmark ribbon (40×40). */
+export function MenuBookmarkIcon(props: FigmaIconProps) {
+    return figmaIcon(menuBookmarkRaw, 'figma-icon figma-icon--menu_bookmark', {
+        fit: 'contain',
+        width: FIGMA_MENU_ACTION_ICON_PX,
+        height: FIGMA_MENU_ACTION_ICON_PX,
+        ...props,
+    });
+}
+
+/** Main menu action card — gear (40×40). */
+export function MenuSettingsIcon(props: FigmaIconProps) {
+    return figmaIcon(menuSettingsRaw, 'figma-icon figma-icon--menu_settings', {
+        fit: 'contain',
+        width: FIGMA_MENU_ACTION_ICON_PX,
+        height: FIGMA_MENU_ACTION_ICON_PX,
+        ...props,
+    });
 }
 
 export function GlobeLanguageIcon(props: FigmaIconProps) {
@@ -665,6 +710,7 @@ export {
     FIGMA_BOOKMARK_ARROW_ICON_PX,
     FIGMA_EVENT_CALENDAR_WIDTH_PX,
     FIGMA_EVENT_CALENDAR_HEIGHT_PX,
+    FIGMA_MENU_ACTION_ICON_PX,
     FIGMA_SENSORY_MODE_ICON_PX,
     CuSvgFromRaw,
 };

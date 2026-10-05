@@ -8,13 +8,19 @@
     flex-direction: column;
     min-height: 0;
     height: 100%;
+    --cu-panel-column: min(390px, var(--page-max-width-gutter));
+    /* Edges of the centered column, or the page edge when that column fills the screen. */
+    --cu-panel-column-inset-x: max(
+        0px,
+        calc((100vw - var(--page-edge-left) - var(--page-edge-right) - var(--cu-panel-column)) / 2)
+    );
     background: #EAE7E599;
     backdrop-filter: blur(40px);
     -webkit-backdrop-filter: blur(40px);
     animation: cu-fadeIn 0.22s ease;
 }
 
-/* Search view — solid beige, no frost blur (QA / Figma) */
+/* Search view — solid beige, no frost blur (QA / Figma). */
 .cu-controls-menu-frost--search {
     background: var(--Beige, #eae7e5);
     backdrop-filter: none;
@@ -24,15 +30,19 @@
 .cu-controls-menu-x {
     position: fixed;
     top: 40px;
-    right: var(--page-edge-right);
+    right: calc(var(--page-edge-right) + var(--cu-panel-column-inset-x, 0px));
     z-index: 10052;
+}
+
+.cu-controls-menu-frost .cu-leave-accesscity-btn {
+    left: calc(var(--page-edge-left) + var(--cu-panel-column-inset-x, 0px));
 }
 
 /* Hamburger same slot as X — search overlay (same 3-bar control as Settings header) */
 .cu-hamburger.cu-controls-menu-frost-hamburger {
     position: fixed;
     top: 40px;
-    right: var(--page-edge-right);
+    right: calc(var(--page-edge-right) + var(--cu-panel-column-inset-x, 0px));
     z-index: 10052;
 }
 
@@ -42,7 +52,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 96px var(--page-edge-right) 140px var(--page-edge-left);
+    padding: 96px var(--page-edge-right) max(24px, env(safe-area-inset-bottom, 0px)) var(--page-edge-left);
     box-sizing: border-box;
     width: 100%;
     overflow-y: auto;
@@ -52,7 +62,7 @@
 @media (max-height: 500px) {
     .cu-controls-menu-body {
         padding-top: 16px;
-        padding-bottom: 100px;
+        padding-bottom: 16px;
         justify-content: flex-start;
     }
 }
