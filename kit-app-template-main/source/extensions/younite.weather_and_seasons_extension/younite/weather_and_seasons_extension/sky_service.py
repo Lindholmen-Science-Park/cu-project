@@ -427,12 +427,6 @@ _HDR_DOME_PATH = f"{_ENV_PATH}/Sunny_Sky/sky"
 # Dome recentre only — never write shader CloudTime (per-frame or 1 Hz).
 _FOLLOW_EPSILON_M = 8.0
 _FOLLOW_INTERVAL_S = 0.35
-# Alternating offset so each startup refresh differs from the last one.
-# A same-value write is a Hydra no-op, which is why the sky stays black
-# until Overview moves the camera and the translate actually changes.
-_refresh_nudge_m = 0.5
-_REFRESH_HOLD_FRAMES = 8
-
 _runtime_sub = None
 _last_follow = None
 _follow_age = 0.0
@@ -478,10 +472,9 @@ def _viewport_camera_world_pos():
 def snap_sky_dome_to_camera() -> bool:
     """Place ``/World/Environment`` on the viewport camera.
 
-    Cumulus ``SkySphere`` stays scale 10000 (~100 m on the metre stage). The
-    city is kilometres across and offset from origin; growing the mesh is not
-    safe. The camera must sit at the dome centre or the sky is black.
-    Returns True if a snap was written.
+    The Sunny Sky dome is infinite, so this does not bind the sky. Startup
+    black sky is the UsdLux cycle in stage core, run once before the overlay
+    drops. Returns True if a snap was written.
     """
     global _last_follow
     try:
@@ -510,56 +503,6 @@ def snap_sky_dome_to_camera() -> bool:
         return True
     except Exception:
         return False
-
-
-async def refresh_sky_dome(app) -> None:
-    """Force the renderer to rebuild the dome background.
-
-    Startup snaps write the camera position the dome already has, and Hydra
-    ignores that. The old refresh nudged half a metre and snapped back within
-    two frames, so the net change was often dropped too. Overview works
-    because the bird-eye camera leaves a new translate in place.
-
-    The HDR dome is infinite, so a lasting sub-metre offset does not move the
-    picture. Each call uses the other offset and holds it for several frames.
-    """
-    global _last_follow, _refresh_nudge_m
-    try:
-        import omni.usd
-        from pxr import Gf, Usd
-
-        pos = _viewport_camera_world_pos()
-        stage = omni.usd.get_context().get_stage()
-        env = stage.GetPrimAtPath(_ENV_PATH) if stage else None
-        if pos is None or not env or not env.IsValid():
-            return
-        nudge = _refresh_nudge_m
-        _refresh_nudge_m = 1.0 if nudge < 0.75 else 0.5
-        target = (pos[0], pos[1] + nudge, pos[2])
-        dome = stage.GetPrimAtPath(_HDR_DOME_PATH)
-        intensity = dome.GetAttribute("intensity") if dome and dome.IsValid() else None
-        original = intensity.Get() if intensity else None
-        with Usd.EditContext(stage, stage.GetSessionLayer()):
-            tr = env.GetAttribute("xformOp:translate")
-            if not tr:
-                return
-            tr.Set(Gf.Vec3d(*target))
-            if intensity and original is not None:
-                intensity.Set(float(original) + 1.0)
-        _last_follow = target
-        for _ in range(_REFRESH_HOLD_FRAMES):
-            await app.next_update_async()
-        if intensity and original is not None:
-            with Usd.EditContext(stage, stage.GetSessionLayer()):
-                intensity.Set(float(original))
-        from omni.kit.viewport.utility import get_active_viewport
-
-        viewport = get_active_viewport()
-        if viewport:
-            viewport.set_active_camera(viewport.get_active_camera())
-        print(f"[sky] dome refresh held offset {nudge:.1f} m for {_REFRESH_HOLD_FRAMES} frames")
-    except Exception as exc:
-        print(f"[sky] dome refresh failed: {exc}")
 
 
 def log_sky_state(tag: str) -> None:

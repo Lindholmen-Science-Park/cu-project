@@ -68,7 +68,7 @@ Work in roughly this order; re-run calibration after each major step.
 - [x] **OSM** — `generate_roads.py` + `bake_roads.bat`; graph/visuals are composed city metres (Cesium ENU + CBO XZ). Live layer `sublayers/osm_layer.usda`. See `osm-navigation.mdc`.
 - [x] **Seats** — CAD/instancer stay mm; live mount `sublayers/seats_layer.usda`; `create_lookup.py` writes metre world (`seat-data-pipeline.mdc`). Do not ÷100 seat JSON or remount via the old cm overrides.
 - [x] **Seated crowd** — payload stays mm Z-up; live mount `sublayers/seated_people_layer.usda` copies `seats_layer` xform (`seated-crowd.mdc`). Do not reuse the obsolete cm `0.1` stack.
-- [x] **Dynamic sky** — CumulusLight stays cm; live `SkySphere` **10000**; `CloudScaleExp` **70.1**; camera-follow on `/World/Environment`; clouds **static** (`TimeOfDaySpeed` 0). See `lighting-init.mdc`.
+- [x] **Dynamic sky** — Sunny Sky HDR dome in `environment/dynamic_environment.usda` plus `sunny_sky.hdr`. Infinite dome; one UsdLux cycle at startup (`lighting-init.mdc`). No Cumulus `SkySphere`.
 - [x] **Interactions / engine.json** — `positionOffset` rewritten as metres (`[0, 1.70, 0]` etc.); Kit applies them as-is (no cm converter).
 - [x] **navigation_graph.json** — node `pos` mapped to composed world metres.
 - [x] **venueMapConfig** — origin is Kit seat-bbox only; no cm-era web fallback (`venue-map.mdc`).

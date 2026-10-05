@@ -53,7 +53,7 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 
 ## World, weather, geo, infra
 
-**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (static Cumulus, metre dome follow on the offset city), `skandi-lights` (Collect interior UsdLux on `scandinavium.usd` lighting prim), `light-culling`.
+**weather** — `rain-effect`, `snow-effect`, `wet-ground`, `seasonal-trees`. Lights / sky: `lighting-init` (Sunny Sky HDR, one UsdLux cycle before the overlay drops), `skandi-lights` (Collect interior UsdLux on `scandinavium.usd` lighting prim), `light-culling`.
 
 **city-tile*** — `city-tile-georeferencing`, `city-tile-georeferencing-units`. Related: `cesium-geolocation` (Kit), `cesium-omniverse-kit`, `globe-space-view` (web overlay), `tile-management`, `nucleus-integration`, `sublayers`, `collider-layer`.
 
@@ -136,15 +136,15 @@ Prefix = feature. `seat-navigation.mdc` is the parent; `seat-navigation-arrival.
 | Web Twin AI chat / Saga guide / city-agent credentials in the SPA | `web-twin.mdc` — AWS `POST /chat` on the share broker, not Kit `ai.agent.*`; log `web-twin/docs/AI_CHAT.md` |
 | Web Twin chat hits `/ai-chat` or accesscity.goteborg.se from the browser | `web-twin.mdc` — `{VITE_SHARE_API_ENDPOINT}/chat`; Vite `/ai-chat` is fallback only; log `AI_CHAT.md` |
 | Web Twin remaining work / todo / what to lift next | `web-twin.mdc` + `web-twin/docs/TODO.md` — bookmarks, settings UI, wheelchair, FOA, turn-by-turn, live layers |
-| Black sky after Horse Show / CMS / faster navmesh / after cm→metres / far in the city | `lighting-init.mdc` — metre SkySphere ~100 m on an ~8 km² offset city; snap `/World/Environment` to the camera before overlay, on teleport, and while walking. `office2.hdr` RTX error is months-old noise |
-| Random black sky on stream open (stage lights OK), fixed by Overview / event change | `lighting-init.mdc` § Intermittent black sky — `refresh_sky_dome` nudge + camera rebind, late-join re-bake; read `[sky:state]` log lines |
+| Black sky on stream open (sun still lights the scene), cleared by changing event or Overview | `lighting-init.mdc` — one UsdLux hide/show after the stream has drawn a frame, before the overlay drops. A missing `sunny_sky.hdr` is a flat gray dome, not this race |
+| Gray sky on AWS after the HDR swap | `lighting-init.mdc` — `sunny_sky.hdr` must be beside `dynamic_environment.usda`; `*.hdr` is binary |
 | Totally black stream until refresh if the browser was not focused at connect | `resolution-streaming.mdc` — `play()` on focus/visible; reconnect if `videoWidth` stays 0; not DomeLight IBL |
 | Avatar / billboard size changes between a tall window and a wide one | `resolution-streaming.mdc` — height-locked vertical FOV (~45.7°); width only adds the sides |
 | CCTV view in the stream does not match the Composer frame | `resolution-streaming.mdc` — `camera_cctv_*` skips height-lock; vertical aperture is the 1280×1080 gate |
 | Camera area colour missing on a ramp / under the camera | `camera-navmesh-areas.mdc` — flat sheet at the median floor height sits under the raised aisle |
 | iPhone rotate has no resolution overlay / stream stays 1280×720 | `resolution-streaming.mdc` — iOS 18+ fixed connect; `object-fit: cover` crops; do not send the phone aspect |
 | Avatars / CMS assets appear after the loading overlay drops (late browser join) | `stage-init.mdc` — first `ui.ready` holds `scene.loaded` until client `cmsEventSelect` compose; `cms-content-pipeline.mdc` restore always sends select |
-| Clouds too large / grainy / not moving / time-of-day slider no longer changes clouds | `lighting-init.mdc` — keep `SkySphere` 10000 + camera-follow; clouds are static (`TimeOfDaySpeed` 0); do not write `CloudTime` |
+| Clouds / time-of-day / season look wrong | `lighting-init.mdc` — Sunny Sky HDR; `hdr_sky.py` scales intensity and yaws the rig. There is no Cumulus sky mesh |
 | Stadium lights glow as orbs in the floor / dark disk on the ceiling / tell the modeller how to fix UsdLux | `skandi-lights.mdc` — lights are `/World/Skandinavium/Scandinavium_lighting` inside the `/root` payload; ghostFactor 0.2–0.4 + treatAsPoint |
 | Stadium materials differ from opening scandinavium.usd | `nucleus-integration.mdc` — one payload of `</root>` (Looks included). Do not compose `skandi_ov_materials_layer.usda` |
 | CMS rich-media headphones / VR / iPad icons huge / 100× after metre scene | `cms-content-pipeline.mdc` — `interaction_icons/*.usd` still `metersPerUnit=0.01`; `IconModel` `scale:unitsResolve` = asset/stage MPU; do not force scale 1 |

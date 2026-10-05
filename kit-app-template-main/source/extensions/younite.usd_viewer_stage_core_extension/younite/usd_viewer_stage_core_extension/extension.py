@@ -13,6 +13,8 @@ from .stage_loading_phase import (
 PRE_LIGHTS_EVENT = "younite.stage.preLights"
 PRE_SCENE_LOADED_EVENT = "younite.stage.preSceneLoaded"
 FINALIZE_WORLD_SETTLE_FRAMES = 8
+# Frames the stream must draw before the UsdLux hide/show. Earlier, RTX drops it.
+LIGHT_CYCLE_DRAW_FRAMES = 30
 from .stage_management import StageManager
 from .stage_readiness import stage_readiness
 from .stage_watcher import StageWatcher
@@ -120,9 +122,11 @@ class StageCoreExtension(omni.ext.IExt):
             pass
 
         # Core services (split out of this extension)
+        self._lights_activated = False
+        self._lights_lock = None
         self._ui_stage_service = UiStageService(
             stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task,
-            world_state=self._world_state_sync, relight_cb=self._relight_after_late_join,
+            world_state=self._world_state_sync, activate_lights_cb=self._activate_lights_before_overlay,
         )
         self._sky_control_service = SkyControlService(
             stage_manager=self._stage_manager, stage_readiness=stage_readiness, track_task_cb=self._track_task,
@@ -358,7 +362,7 @@ class StageCoreExtension(omni.ext.IExt):
             await app.next_update_async()
 
     async def _cycle_usdlux_ibl(self, app, stage) -> None:
-        """One IBL bake after mounts/navmesh. Do not remount payloads after this."""
+        """Hide and show every UsdLux light so RTX builds them."""
         from .startup_timing import startup_timing
 
         FRAMES_OFF = 8
@@ -400,43 +404,46 @@ class StageCoreExtension(omni.ext.IExt):
         print(f"[stage_core] lights initialised — {len(light_paths)} UsdLux prims cycled")
         startup_timing.mark("lights_cycled", str(len(light_paths)))
 
-    async def _snap_sky_dome_before_overlay(self, app) -> None:
-        """Dirty the dome so Hydra binds the sky before the overlay drops."""
-        from younite.weather_and_seasons_extension.sky_service import (
-            log_sky_state,
-            refresh_sky_dome,
-            snap_sky_dome_to_camera,
-        )
+    async def _activate_lights_before_overlay(self, app=None) -> None:
+        """One UsdLux cycle behind the loading overlay. Once per Kit session.
 
-        for _ in range(12):
-            if snap_sky_dome_to_camera():
-                break
-            await app.next_update_async()
-        log_sky_state("pre-overlay")
-        await refresh_sky_dome(app)
-
-    async def _refresh_sky_after_ready(self, app) -> None:
-        """Second dome refresh after the overlay drops (startup load churn has settled)."""
+        No-op until a client is connected. RTX drops the same toggle if it
+        runs before any frame has been drawn. Callers drop the overlay after
+        this returns. Refresh, resize, and a later event change do not repeat it.
+        """
+        if self._lights_activated:
+            return
         import asyncio
 
-        from younite.weather_and_seasons_extension.sky_service import log_sky_state, refresh_sky_dome
-
-        await asyncio.sleep(3.0)
-        log_sky_state("post-ready")
-        await refresh_sky_dome(app)
-
-    async def _relight_after_late_join(self) -> None:
-        """Late browser restore remounted payloads after the startup bake: bake again under the overlay."""
         import omni.kit.app as _kit
         import omni.usd
 
-        app = _kit.get_app()
-        stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
-        await self._cycle_usdlux_ibl(app, omni.usd.get_context().get_stage())
-        await self._snap_sky_dome_before_overlay(app)
+        if app is None:
+            app = _kit.get_app()
+        if self._lights_lock is None:
+            self._lights_lock = asyncio.Lock()
+        async with self._lights_lock:
+            if self._lights_activated:
+                return
+            import carb
+
+            from younite.weather_and_seasons_extension.sky_service import log_sky_state
+
+            try:
+                connected = bool(carb.settings.get_settings().get("/younite/client/connected"))
+            except Exception:
+                connected = False
+            if not connected:
+                return
+            stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
+            for _ in range(LIGHT_CYCLE_DRAW_FRAMES):
+                await app.next_update_async()
+            await self._cycle_usdlux_ibl(app, omni.usd.get_context().get_stage())
+            log_sky_state("lights")
+            self._lights_activated = True
 
     async def _finalize_scene_load(self):
-        """Mount world content, bake UsdLux IBL, snap the sky dome, then scene.loaded."""
+        """Mount world content, cycle UsdLux once the stream is drawing, then scene.loaded."""
         import asyncio
         import omni.kit.app as _kit
         import omni.usd
@@ -500,11 +507,9 @@ class StageCoreExtension(omni.ext.IExt):
                 stage = omni.usd.get_context().get_stage()
             await self._wait_startup_payloads_composed(app, stage)
 
-            stage_loading_phase.set_phase(PHASE_PREPARING_LIGHTS, "Preparing lights...")
-            if stage is None:
-                stage = omni.usd.get_context().get_stage()
-            await self._cycle_usdlux_ibl(app, stage)
-            await self._snap_sky_dome_before_overlay(app)
+            # Client already streaming: cycle now, still behind the overlay.
+            # A later first join cycles from the late-join hold instead.
+            await self._activate_lights_before_overlay(app)
 
             try:
                 if not stage_readiness.is_initialized():
@@ -520,8 +525,8 @@ class StageCoreExtension(omni.ext.IExt):
             stage_loading_phase.set_phase(PHASE_READY, "Ready")
             startup_timing.mark("scene_loaded", current_vt)
             print(startup_timing.summary())
-            print(f"[stage_core] scene.loaded dispatched (lights ready, viewType={current_vt})")
-            self._track_task(asyncio.ensure_future(self._refresh_sky_after_ready(app)))
+            lights = "cycled" if self._lights_activated else "deferred until client"
+            print(f"[stage_core] scene.loaded dispatched (lights {lights}, viewType={current_vt})")
 
             try:
                 if self._settings:
