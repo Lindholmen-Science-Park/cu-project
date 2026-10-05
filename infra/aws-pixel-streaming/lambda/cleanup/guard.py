@@ -188,6 +188,32 @@ def session_should_terminate(
     return False, None
 
 
+def session_should_release_disconnected(item, now, reconnect_grace_seconds):
+    """A viewer who left may reclaim the same URL until the grace ends.
+
+    This is not the idle timeout. A connected session has no disconnect stamp
+    and stays until the idle rule. After the grace, the worker returns to the
+    warm pool for the next viewer.
+    """
+    if item.get("sessionType", "user") != "user":
+        return False
+    if item.get("status") in {"terminating", None}:
+        return False
+
+    disconnected_at = item.get("disconnectedAt")
+    if disconnected_at is not None:
+        return now - int(disconnected_at) > reconnect_grace_seconds
+
+    if item.get("recycleReason") != "client_disconnect":
+        return False
+
+    updated_at = int(item.get("updatedAt", 0))
+    last_authorized_at = int(item.get("lastAuthorizedAt", 0))
+    if not updated_at or last_authorized_at >= updated_at:
+        return False
+    return now - updated_at > reconnect_grace_seconds
+
+
 def _tag(instance, key):
     for tag in instance.get("Tags") or []:
         if tag.get("Key") == key:

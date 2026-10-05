@@ -374,7 +374,25 @@ class OsmRouteOverlayService:
             handoff: Optional[str] = None
             ox, _, oz = self._get_osm_roads_offset()
 
-            if self._road_snap:
+            # A bake hit leaves the lane, including while Force OSM snap is on.
+            # That toggle only pulls clicks that are not on the walkable mesh.
+            nm_dist = None
+            on_navmesh_click = False
+            if not on_route_hit:
+                from ..route_composer.types import NAVMESH_TOLERANCE_M
+
+                nm_dist = self._distance_to_navmesh((wx, wy, wz))
+                on_navmesh_click = (
+                    nm_dist is not None and nm_dist <= float(NAVMESH_TOLERANCE_M)
+                )
+
+            if on_navmesh_click:
+                if self._player_off_navmesh():
+                    snap_reason = f"bridge_to_navmesh nm_dist={nm_dist:.2f} m"
+                    handoff = "to_navmesh"
+                else:
+                    snap_reason = f"jump_off nm_dist={nm_dist:.2f} m"
+            elif self._road_snap:
                 snapped = self._snap_off_navmesh(wx, wy, wz)
                 if snapped is not None:
                     target = snapped
@@ -422,26 +440,13 @@ class OsmRouteOverlayService:
                         snap_reason = f"bridge_to_osm dist={visible_hit[3]:.2f} m"
                         handoff = "to_osm"
             elif self._visible:
-                from ..route_composer.types import NAVMESH_TOLERANCE_M
-
-                nm_dist = self._distance_to_navmesh((wx, wy, wz))
-                on_navmesh_click = (
-                    nm_dist is not None
-                    and nm_dist <= float(NAVMESH_TOLERANCE_M)
+                nm_label = (
+                    f" nm_dist={nm_dist:.2f} m"
+                    if nm_dist is not None
+                    else " nm_unknown"
                 )
-                if on_navmesh_click and self._player_off_navmesh():
-                    snap_reason = f"bridge_to_navmesh nm_dist={nm_dist:.2f} m"
-                    handoff = "to_navmesh"
-                elif on_navmesh_click:
-                    snap_reason = f"jump_off nm_dist={nm_dist:.2f} m"
-                else:
-                    nm_label = (
-                        f" nm_dist={nm_dist:.2f} m"
-                        if nm_dist is not None
-                        else " nm_unknown"
-                    )
-                    # Miss / gap. Never project onto the closest OSM edge.
-                    snap_reason = f"ignored_off_navmesh{nm_label}"
+                # Miss / gap. Never project onto the closest OSM edge.
+                snap_reason = f"ignored_off_navmesh{nm_label}"
 
             print(
                 f"[osm_route_overlay] click world=({wx:.0f},{wy:.0f},{wz:.0f}) "

@@ -20,9 +20,12 @@ from .constants import (
 from .navmesh_pathfind import calculate_path_points
 from .route_end_flag import update_route_end_flag
 
+# Player-to-trail gap longer than this is the straight join the mover walks.
+_APPROACH_SPHERE_MIN_M = 2.0
+
 
 def _resample_path(points: List, spacing: float) -> List:
-    """Resample a polyline into evenly-spaced points along its length."""
+    """Evenly-spaced points along ``points``."""
     from pxr import Gf
 
     if len(points) < 2:
@@ -100,26 +103,14 @@ def _ensure_path_group(stage, group_path: str) -> None:
 
 
 def _ensure_glow_material(stage, mat_path: str):
-    from pxr import Gf, Sdf, UsdGeom, UsdShade
-
-    prim = stage.GetPrimAtPath(mat_path)
-    if prim and prim.IsValid():
-        mat = UsdShade.Material(prim)
-        if mat:
-            return mat
+    from pxr import Gf, Sdf, UsdShade
 
     mat = UsdShade.Material.Define(stage, mat_path)
-
-    shader_path = f"{mat_path}/Shader"
-    shader = UsdShade.Shader.Define(stage, shader_path)
+    shader = UsdShade.Shader.Define(stage, f"{mat_path}/Shader")
     shader.CreateIdAttr("UsdPreviewSurface")
 
-    color = Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])
-    emissive = Gf.Vec3f(
-        color[0] * SPHERE_EMISSIVE_INTENSITY,
-        color[1] * SPHERE_EMISSIVE_INTENSITY,
-        color[2] * SPHERE_EMISSIVE_INTENSITY,
-    )
+    color = Gf.Vec3f(*SPHERE_COLOR)
+    emissive = Gf.Vec3f(*(c * SPHERE_EMISSIVE_INTENSITY for c in SPHERE_COLOR))
 
     shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(color)
     shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(emissive)
@@ -131,6 +122,18 @@ def _ensure_glow_material(stage, mat_path: str):
     return mat
 
 
+def _paint_sphere(prim, mat) -> None:
+    from pxr import Gf, UsdGeom, UsdShade, Vt
+
+    sphere = UsdGeom.Sphere(prim)
+    if sphere:
+        sphere.CreateDisplayColorAttr().Set(
+            Vt.Vec3fArray([Gf.Vec3f(*SPHERE_COLOR)])
+        )
+    UsdShade.MaterialBindingAPI.Apply(prim)
+    UsdShade.MaterialBindingAPI(prim).Bind(mat)
+
+
 def _place_spheres(
     stage,
     group_path: str,
@@ -138,10 +141,9 @@ def _place_spheres(
     radius: float = SPHERE_RADIUS,
     y_offset: float = SPHERE_Y_OFFSET,
 ) -> None:
-    from pxr import Gf, UsdGeom, UsdShade, Vt
+    from pxr import Gf, UsdGeom
 
-    mat_path = f"{group_path}/GlowMaterial"
-    mat = _ensure_glow_material(stage, mat_path)
+    mat = _ensure_glow_material(stage, f"{group_path}/mat")
     needed = len(positions)
 
     group_prim = stage.GetPrimAtPath(group_path)
@@ -165,6 +167,7 @@ def _place_spheres(
         else:
             xform.ClearXformOpOrder()
             xform.AddTranslateOp().Set(new_pos)
+        _paint_sphere(prim, mat)
 
     for i in range(reuse_count, needed):
         sphere_path = f"{group_path}/wp_{i:04d}"
@@ -182,13 +185,7 @@ def _place_spheres(
                 float(pos[2]),
             )
         )
-
-        UsdShade.MaterialBindingAPI.Apply(prim)
-        UsdShade.MaterialBindingAPI(prim).Bind(mat)
-
-        sphere.CreateDisplayColorAttr().Set(
-            Vt.Vec3fArray([Gf.Vec3f(SPHERE_COLOR[0], SPHERE_COLOR[1], SPHERE_COLOR[2])])
-        )
+        _paint_sphere(prim, mat)
 
     for i in range(needed, len(existing)):
         stage.RemovePrim(existing[i])
@@ -247,6 +244,27 @@ def _trim_points_for_display(
     return list(points_gf)
 
 
+def _prepend_approach(
+    display: list,
+    player: Optional[Tuple[float, float, float]],
+) -> list:
+    """Draw the straight join from the player to the first trail point.
+
+    The mover beelines to that point. The stored polyline starts there, so
+    the join had no spheres.
+    """
+    if player is None or len(display) < 1:
+        return display
+    dx = float(display[0][0]) - float(player[0])
+    dz = float(display[0][2]) - float(player[2])
+    if dx * dx + dz * dz < _APPROACH_SPHERE_MIN_M * _APPROACH_SPHERE_MIN_M:
+        return display
+    from pxr import Gf
+
+    head = Gf.Vec3f(float(player[0]), float(player[1]), float(player[2]))
+    return [head] + list(display)
+
+
 def draw_path_curve(
     points_gf: list,
     path_prim: str = PATH_PRIM,
@@ -273,6 +291,7 @@ def draw_path_curve(
         if len(display_pts) < 2:
             display_pts = list(points_gf)
 
+        display_pts = _prepend_approach(display_pts, trim_from_pos)
         resampled = _resample_path(display_pts, SPHERE_SPACING)
         _ensure_path_group(stage, path_prim)
         update_route_end_flag(stage, path_prim, display_pts)

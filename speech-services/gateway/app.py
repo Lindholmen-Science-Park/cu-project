@@ -27,7 +27,7 @@ from shared.models import (
 )
 from tts import RemoteTTSWorker, StubTTSWorker, SynthesisInput
 from tts.cache import cache_media_type, normalize_tts_format, normalize_tts_text, safe_cache_path
-from tts.engines import CHATTERBOX_TTS_ENGINE, normalize_tts_engine
+from tts.engines import CHATTERBOX_TTS_ENGINE, PIPER_TTS_ENGINE, normalize_tts_engine
 from tts.languages import normalize_tts_language
 from tts.voices import VoiceCatalog
 
@@ -111,6 +111,8 @@ def _asr_workers(settings: Settings):
 
 
 def _remote_tts_worker(settings: Settings):
+    if settings.tts_default_engine.strip().lower() == PIPER_TTS_ENGINE:
+        return RemoteTTSWorker(settings, settings.tts_piper_service_url)
     return RemoteTTSWorker(settings, settings.tts_chatterbox_service_url)
 
 
@@ -124,6 +126,10 @@ def _tts_workers(settings: Settings):
     if settings.tts_worker_mode == "stub":
         return {
             CHATTERBOX_TTS_ENGINE: StubTTSWorker(settings),
+        }
+    if settings.tts_default_engine.strip().lower() == PIPER_TTS_ENGINE:
+        return {
+            PIPER_TTS_ENGINE: _remote_tts_worker(settings),
         }
     return {
         CHATTERBOX_TTS_ENGINE: _remote_tts_worker(settings),

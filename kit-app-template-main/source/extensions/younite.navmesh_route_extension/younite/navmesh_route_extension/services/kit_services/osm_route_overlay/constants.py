@@ -19,7 +19,9 @@ VISUAL_EDGE_CLASSES: Set[str] = {
 }
 
 OVERLAY_HOVER_M = 0.35
-OVERLAY_WIDTH_M = 1.10
+# Street-wide click strip. The quad is the PhysX target, so this is what
+# makes a route easier to hit than the old 1.10 m ribbon.
+OVERLAY_WIDTH_M = 4.0
 OVERLAY_COLOR = (0.32, 0.62, 0.95)
 OVERLAY_OPACITY = 0.22
 OVERLAY_EMISSIVE_GAIN = 0.06

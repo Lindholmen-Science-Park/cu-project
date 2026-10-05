@@ -17,7 +17,7 @@ First-run experience for the **CU** (public) mode. Two cooperating pieces:
 - CU only (`CuViewLayer`). Two phases: language card → Saga welcome CTA → 3-step nav tour. Prefs persist in `cu-ui-prefs.mdc`.
 - Phase 2 spacer is `pointer-events: none` so the Saga bubble stays clickable. "Take welcome tour" is disabled (aria coming-soon) — do not invent a second tour.
 - Do not call `useCuModalBackgroundInert` on the in-world tour overlay (it `inert`s `#remote-video`). Spawn pose is Kit `tutorial_spawn_config.py` + `engine.json` `navTour`.
-- Re-home on `finalizing_world` **or** `ready` (CMS-off refresh never re-enters finalize). Tour start teleports `/World/Saga/tutorial_spawnpoint` (parented like `PlayerSpawnPoint_Saga`); Kit must not PrimRange the city to find the leaf name.
+- Re-home on `finalizing_world` **or** `ready` (CMS-off refresh never re-enters finalize) still uses scene `PlayerSpawnPoint_01`. Tour start, walk, cancel, and complete use session children of the guide (`tutorial_spawnpoint`, `tutorial_meet_spawnpoint`), not that scene spawn. Send the full guide path; Kit must not PrimRange the city for the leaf name.
 
 ## Key files
 - `features/cu/overlays/onboarding/`, `navTour/`
@@ -28,7 +28,9 @@ First-run experience for the **CU** (public) mode. Two cooperating pieces:
 - Persist onboarding flags outside `CuUiPrefsContext`.
 - Invent visible CTA copy for the disabled welcome-tour button.
 - Gate onboarding re-home on `sceneLoading && finalizing_world` only.
-- Flatten `tutorial_spawnpoint` to `/World` — it stays a child of the guide so Composer moves keep the offset.
+- Flatten `tutorial_spawnpoint` or `tutorial_meet_spawnpoint` to `/World` — both stay children of the guide so a CMS move keeps the offset.
+- Gate the tour's Saga click on CMS `interactionRangeMeters`. The interact step opens chat without that range.
+- Leave a finished tour in place. Complete teleports to the meet spawn, same as cancel, so the next start gets the look-spawn facing.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -118,20 +120,21 @@ Same pattern as phase 2: `npcProximityRefreshRequest` immediately + 500 ms retry
 ## The three steps
 
 ### `look` — drag to look around until you find Saga
-- `startNavTour()` sends one `teleportToSpawnpoint` to **`/World/Saga/tutorial_spawnpoint`** (`NAV_TOUR_START_SPAWN_PATH`). Leaf name only forces a PrimRange of the city+stadium (visible hitch). Cancel uses `/World/PlayerSpawnPoint_01` (direct). Do not also `handleCameraChange`. Kit skips LOD/navmesh when already in first-person. Then locks navigation and enters `look` after `NAV_TOUR_LOOK_SETTLE_MS` (800 ms).
+- `startNavTour()` sends one `teleportToSpawnpoint` to **`{guide}/tutorial_spawnpoint`** (`NAV_TOUR_START_SPAWN`). The guide path is the CMS placement (`welcomeAvatarChatConfig.primPath`, latched for the tour). A leaf-only name forces a PrimRange of the city+stadium (visible hitch). Do not also `handleCameraChange`. Kit skips LOD/navmesh when already in first-person. Then locks navigation and enters `look` after `NAV_TOUR_LOOK_SETTLE_MS` (800 ms). The spawn's world yaw faces away from Saga.
 - The user must **drag-look**. `AppStreamConnected` forwards drag start/end to `notifyLookDrag` / `notifyLookEnd`; `notifyLookDrag` sets `hasDraggedLook` (gate so the step never auto-advances before the user has actually moved the camera).
 - **Advance = Saga centered.** Two detectors race, both gated on `hasDraggedLook && isLookStepReady()`:
   1. **Projection** (no Kit round-trip): `isSagaNearScreenCenter()` checks Saga's projected `uiInteractionBoxes` screen position against the visible stream center (cover-rect mapping, `NAV_TOUR_LOOK_CENTER_TOLERANCE` = 0.18 of min viewport dim). Runs on every `uiInteractionBoxes` update and after look-end.
   2. **Center pick probe**: sends `younite.pick.request { intent: 'navTourProbe', ndcX:0, ndcY:0 }` periodically (`NAV_TOUR_LOOK_PICK_INTERVAL_MS` = 1 s) and ~400 ms after a drag ends; the Kit response is matched via the **pick bridge** (`isSagaPickHit`).
 - On match → `advanceLookStep()` → `step = 'move'`.
 
-### `move` — press the hotspot to walk to Saga
-- The overlay shows a **move hotspot** (the GIF is a button). Tapping calls `handleMoveStepTap()` → sends `navigationStateSet { autoMove: true, navigationEnabled: true, endpointPath: NAV_TOUR_MEET_SPAWN_PATH, preserveOverlays: true, routeId: 'player' }`. The walk target is **`/World/PlayerSpawnPoint_01`** resolved by Kit at runtime (not baked XYZ), and `preserveOverlays: true` keeps NPC pointers/overlays alive during the auto-move (see the interactions `_on_navigation_state` overlay-preserve path).
+### `move` — press the floor to walk to the meet stand
+- The overlay GIF is still a button (`handleMoveStepTap`). A press anywhere on the floor does the same walk, including a press that drifts a few pixels (that used to count as a drag and get dropped).
+- `handleMoveStepTap()` sends `navigationStateSet { autoMove: true, navigationEnabled: true, endpointPath, preserveOverlays: true, routeId: 'player' }`. `endpointPath` is **`{guide}/tutorial_meet_spawnpoint`**, or the leaf `tutorial_meet_spawnpoint` when the guide path is not on the page yet. Kit rewrites that leaf to the session child (`resolve_tutorial_spawn_path` in `position_resolve.py`). `preserveOverlays: true` keeps NPC pointers alive during the auto-move.
 - **Advance = arrival.** The **navigation bridge** (`dispatchNavTourAutoMoveStatus` / `dispatchNavTourRouteArrival`) listens for the player-route `arrived` status → `advanceToInteractStep()` stops movement, re-locks nav, sets `step = 'interact'`, and schedules `playerFaceWorldXZ` toward Saga (`scheduleFaceTowardSaga`, retried at 100/350/750 ms to survive projection sync). A spurious `interrupted` only clears `moveStartedRef` so the user can re-tap; it must **not** block the arrival handler.
 
-### `interact` — click Saga to finish
-- The **interaction bridge** registers `completeNavTour` as the Saga-click handler. When the user clicks Saga, `tryConsumeNavTourSagaClick('saga')` (called from `ChatContext`'s `avatarChat.open` handler) **consumes** the click — so chat does **not** open — and ends the tour.
-- A **grace window** (`NAV_TOUR_SAGA_CLICK_GRACE_MS` = 800 ms) swallows the late Kit `avatarChat.open` that arrives just after the tour-complete click clears the handler.
+### `interact` — click Saga to open chat
+- The interact pick sends `younite.pick.request { intent: 'pointClick', allowNavigation: false, navTourInteract: true }`. `ClickRouter` treats an NPC hit with that flag as in range: it skips CMS `interactionRangeMeters`, the approach walk, and near-cull, then runs `avatarChat.open`.
+- `tryConsumeNavTourSagaClick('saga')` (from `ChatContext`'s `avatarChat.open`) ends the tour and **returns false**, so the chat still opens. A grace window (`NAV_TOUR_SAGA_CLICK_GRACE_MS` = 800 ms) only stops a second open from completing the tour twice.
 
 ---
 
@@ -146,14 +149,13 @@ The tour must react to events handled in `features/streaming/hooks/eventHandlers
 | `navTourInteractionBridge.ts` | `setNavTourSagaClickHandler` | `tryConsumeNavTourSagaClick(avatarId)` | from `ChatContext.tsx` `avatarChat.open` |
 | (look-drag) | — | `notifyLookDrag` / `notifyLookEnd` props | from `AppStreamConnected.tsx` pointer gestures |
 
-Handlers are registered **only for the active step** and torn down on step change, so events outside the tour are ignored. Each dispatcher returns `true` when it consumed the event so the normal handler chain short-circuits (e.g. a navTour Saga click does not also open chat).
+Handlers are registered **only for the active step** and torn down on step change, so events outside the tour are ignored. Pick and navigation dispatchers return `true` when they consumed the event. The Saga-click bridge does **not** consume `avatarChat.open` — the interact step opens chat.
 
 ---
 
 ## Cancel / complete / teleport back
 
-- `cancelNavTour()` (close button / `Escape`) → `finishTour(NAV_TOUR_MEET_SPAWN)` — teleports back to `PlayerSpawnPoint_01`.
-- `completeNavTour()` (interact-step Saga click) → `finishTour(null)` — stays where the player ended (next to Saga).
+- `cancelNavTour()` (close button / `Escape`) and `completeNavTour()` (Saga chat opens) both call `finishTour(meetSpawnPath)`. That teleports to **`{guide}/tutorial_meet_spawnpoint`**, which zeros the camera yaw left by `playerFaceWorldXZ`. Without that teleport, the next **How do I navigate** lands on the look spawn still facing Saga.
 - `finishTour()` stops movement, unlocks nav, clears all timers, sets `step = null`, and sets `suppressWelcomeDismiss` for `NAV_TOUR_WELCOME_RETURN_SETTLE_MS` (2500 ms) so the welcome panel / proximity logic doesn't dismiss prematurely while the teleport settles. It then re-shows NPC markers and re-fires `npcProximityRefreshRequest` (several delayed retries) so Saga's greeting bubble reappears.
 
 ---
@@ -164,7 +166,8 @@ The tour reuses existing services on the wire — no dedicated `younite.nav_tour
 
 | Message | Purpose in tour |
 |---------|-----------------|
-| `teleportToSpawnpoint` | Jump to `tutorial_spawnpoint` (start) / `PlayerSpawnPoint_01` (cancel) |
+| `teleportToSpawnpoint` | Look spawn on start; meet spawn on cancel and on complete |
+| `younite.pick.request` (`navTourInteract: true`) | Interact-step click; Kit skips the CMS interaction range for that NPC hit |
 | `navigationStateSet` | Lock/unlock nav; start auto-move to Saga (`endpointPath`, `preserveOverlays`) |
 | `navmeshRouteStop` | Stop the player route on arrival / finish |
 | `younite.pick.request` (`intent: navTourProbe`) | Center-ray probe to detect Saga during the look step |
@@ -180,12 +183,12 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 | Layer | What it owns |
 |-------|----------------|
 | **`engine.json` root `navTour`** (product flags — CMS-mergeable later) | `enabled`, `guideInteractionId` (interaction point id, e.g. `avatar_saga`) |
-| **`tutorial_spawn_config.py`** (Kit / engine-side) | `TUTORIAL_SPAWN_PRIM_NAME`, per-guide `localOffsetMeters` + `localRotateYDeg` in `_GUIDE_SPAWN_PROFILES` |
-| **`session_spawn_authoring.py`** | `create_or_update_tutorial_spawn_point` — session-layer child under `/World/<Avatar>/tutorial_spawnpoint` |
+| **`tutorial_spawn_config.py`** (Kit / engine-side) | Look pose in `_GUIDE_SPAWN_PROFILES`; meet stand `TUTORIAL_MEET_DISTANCE_M` (3.5 m) along body forward, facing the guide |
+| **`session_spawn_authoring.py`** | `create_or_update_tutorial_spawn_point` — both session children under the guide prim. `resolve_tutorial_spawn_path` finds or re-authors the meet child |
 | **`loader.py`** | `parse_nav_tour_cfg(raw)` once per reload; passes `nav_tour_cfg` + `interaction_id` into `attach_npc_payload` |
 | **`merge.py`** | Preserves root `navTour` when CMS placements merge into `interactionPoints` |
 
-**Authoring flow:** when `navTour.enabled` and the NPC row's `id === guideInteractionId`, `attach_npc_payload` calls `create_or_update_tutorial_spawn_point`. Pose comes from `_GUIDE_SPAWN_PROFILES[interaction_id]`, not `npcConfig`. Any legacy flat `/World/tutorial_spawnpoint` is removed from the session layer.
+**Authoring flow:** when `navTour.enabled` and the NPC row's `id === guideInteractionId`, `attach_npc_payload` calls `create_or_update_tutorial_spawn_point` and `remember_guide_spawn_context`. Look pose comes from `_GUIDE_SPAWN_PROFILES[interaction_id]`, not `npcConfig`. The meet child is `(0, 0, z_sign * 3.5 m)` with yaw `180` when body forward is −Z, else `0`, so the player faces the mesh. Legacy flat `/World/tutorial_spawnpoint` and `/World/tutorial_meet_spawnpoint` are removed. CMS anchors are `/World/CmsPlacements/<id>/…` (two levels under `/World`); a one-level `/World/<child>/<name>` search does not find them.
 
 **Follows avatar anchor:** spawn is parented under the guide Xform (e.g. `/World/Saga`), same pattern as overview meet points (`/World/Saga/PlayerSpawnPoint_Saga`). Moving Saga via the CMS/session Xform (or face-player yaw) keeps the relative offset. Teleport uses `find_spawn_point_prim` (absolute path or one-level `/World/<avatar>/<name>` — not a city PrimRange) + nested `_read_spawn_point_transform_world` (see `interactions-avatars.mdc`).
 
@@ -206,8 +209,9 @@ Tour **start pose** is split so CMS/external data can move avatar greetings and 
 
 ## Spawn points & assets
 
-- **`tutorial_spawnpoint`** — tour start pose, **authored at runtime** on the session layer as `/World/Saga/tutorial_spawnpoint` when the root `navTour` block is enabled and `guideInteractionId` matches the guide NPC (today `avatar_saga`). **Pose offsets live in Kit** (`tutorial_spawn_config.py`), not in CMS/`npcConfig`. Follows Saga when the session `/World/Saga` Xform moves. Teleport must send the **full prim path** (or `find_spawn_point_prim` one-level `/World/*/<name>` lookup) — never rely on a full `/World` PrimRange.
-- **`PlayerSpawnPoint_01`** — the "meet Saga" walk target and cancel fallback.
+- **`tutorial_spawnpoint`** — look-step pose, session child of the guide. Offsets live in `tutorial_spawn_config.py`, not CMS. Faces away from Saga.
+- **`tutorial_meet_spawnpoint`** — move target, cancel pose, and complete pose. 3.5 m in front of the guide, facing her. Not `PlayerSpawnPoint_01`.
+- **`PlayerSpawnPoint_01`** — onboarding re-home only (`AppUIContext`), when prefs are cleared. Not a tour target.
 - **Saga anchor XZ fallback** (`NAV_TOUR_SAGA_ANCHOR_XZ` in `navTourConstants.ts`) — used by `resolveSagaFaceXZ` when live projection isn't synced yet; keep in sync with Saga's live world XZ.
 - **Step GIFs** — `src/icons/onboarding/nav-tour/` (`hold-and-drag.gif`, `press-to-move.gif`, `interact.gif`), mapped per step in `navTourAnimations.ts` (`NAV_TOUR_ANIMATIONS`). The GIFs are **decorative** (`aria-hidden`); the localized instruction text is primary.
 
@@ -240,7 +244,9 @@ All copy is `onboarding.*` / `onboarding.navTour.*` i18n keys (EN/SV/FR/ES). Ste
 | `streaming/StreamOnlyWindow.tsx` | Mounts `NavTourProvider` |
 | `icons/onboarding/nav-tour/` | Step GIFs + `navTourAnimations.ts` |
 | `config_loader/tutorial_spawn_config.py` | Engine-side guide spawn poses + `parse_nav_tour_cfg` |
-| `config_loader/session_spawn_authoring.py` | Runtime `tutorial_spawnpoint` session-layer Xform |
+| `config_loader/session_spawn_authoring.py` | Runtime look + meet spawns; `resolve_tutorial_spawn_path` |
+| `click_router.py` | `navTourInteract` skips CMS range for the tour NPC click |
+| `streaming/streamPickAtNdc.ts` | Interact pick sets `navTourInteract`; move-step floor press calls `handleMoveStepTap` |
 | `config_loader/session_npc_authoring.py` | `attach_npc_payload` → calls spawn authoring when guide matches |
 | `data/interactions/engine.json` | Root `navTour` block (`enabled`, `guideInteractionId`) |
 

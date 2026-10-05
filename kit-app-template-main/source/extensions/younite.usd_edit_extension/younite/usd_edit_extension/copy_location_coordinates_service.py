@@ -170,6 +170,7 @@ class CopyLocationCoordinatesService:
                 " Yellow arrow shows facing direction. Session-only probe."
             ),
             geo_error_context="probe position",
+            geo_wgs84_stage_height=True,
         )
 
     def exit_mode(self):

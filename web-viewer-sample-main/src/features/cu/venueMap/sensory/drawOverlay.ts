@@ -1,8 +1,8 @@
 import { VENUE_MAP_DENSITY_CONFIG } from '../venueMapConfig';
 import type { VenueMapOriginXz } from '../venueMapTypes';
 import { worldXzToMapFraction } from '../worldToVenueMap';
-import { peoplePerM2ToRgba } from './heatmapField';
-import type { VenueMapDensityField } from './types';
+import { fieldValueToRgba } from './heatmapField';
+import type { VenueMapDensityField, VenueMapDensityFieldKind } from './types';
 
 function worldCellQuad(
     minX: number,
@@ -45,6 +45,7 @@ function worldCellQuad(
 interface PaintedCell {
     quad: [number, number][];
     density: number;
+    kind: VenueMapDensityFieldKind;
 }
 
 /** Pure canvas draw — no React deps; safe to call from ResizeObserver. */
@@ -84,21 +85,21 @@ export function drawDensityFieldOverlay(
                 if (density <= 0) continue;
                 const wx = minX + ((col + 0.5) / gridW) * spanX;
                 const wz = minZ + ((row + 0.5) / gridH) * spanZ;
-                const key = `${Math.round(wx)}|${Math.round(wz)}`;
+                const key = `${layer.kind}|${Math.round(wx)}|${Math.round(wz)}`;
                 const existing = byCell.get(key);
                 if (existing && existing.density >= density) continue;
                 const quad = worldCellQuad(
                     minX, maxX, minZ, maxZ, col, row, gridW, gridH, displayW, displayH, originXz,
                 );
                 if (!quad) continue;
-                byCell.set(key, { quad, density });
+                byCell.set(key, { quad, density, kind: layer.kind });
             }
         }
     }
 
     const cells = [...byCell.values()].sort((a, b) => a.density - b.density);
-    for (const { quad, density } of cells) {
-        const fill = peoplePerM2ToRgba(density);
+    for (const { quad, density, kind } of cells) {
+        const fill = fieldValueToRgba(kind, density);
         if (!fill) continue;
         ctx.fillStyle = fill;
         ctx.beginPath();

@@ -1,9 +1,11 @@
-/** USD spawn prim leaf name — runtime child of guide avatar (see `tutorial_spawn_config.py`). */
+/** Look-step spawn leaf — runtime child of the guide (see `tutorial_spawn_config.py`). */
 export const NAV_TOUR_START_SPAWN = 'tutorial_spawnpoint';
 
-/** Walk target — resolved at runtime via Kit ``endpointPath`` (not baked XYZ). */
-export const NAV_TOUR_MEET_SPAWN = 'PlayerSpawnPoint_01';
-export const NAV_TOUR_MEET_SPAWN_PATH = '/World/PlayerSpawnPoint_01';
+/**
+ * Interact-step stand. Runtime child of the guide, 3.5 m in front, facing her.
+ * Send the full prim path — CMS anchors are not `/World/<leaf>`.
+ */
+export const NAV_TOUR_MEET_SPAWN = 'tutorial_meet_spawnpoint';
 
 export const NAV_TOUR_SAGA_NPC_ID = 'avatar_saga';
 export const NAV_TOUR_SAGA_MAP_MARKER_ID = 'map_marker_saga';

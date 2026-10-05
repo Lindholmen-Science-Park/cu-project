@@ -97,6 +97,9 @@ class Settings:
     asr_vad_min_silence_ms: int = field(default_factory=lambda: _int_env("SPEECH_ASR_VAD_MIN_SILENCE_MS", 800))
     asr_vad_speech_pad_ms: int = field(default_factory=lambda: _int_env("SPEECH_ASR_VAD_SPEECH_PAD_MS", 300))
     asr_whisper_model: str = field(default_factory=lambda: _env("SPEECH_ASR_WHISPER_MODEL", WHISPER_MODEL_ID))
+    asr_whisper_model_path: str = field(
+        default_factory=lambda: os.getenv("SPEECH_ASR_WHISPER_MODEL_PATH", "").strip()
+    )
     asr_whisper_revision: str = field(
         default_factory=lambda: _env("SPEECH_ASR_WHISPER_REVISION", WHISPER_MODEL_REVISION)
     )
@@ -118,6 +121,13 @@ class Settings:
     )
     tts_host: str = field(default_factory=lambda: os.getenv("SPEECH_TTS_HOST", "127.0.0.1"))
     tts_chatterbox_port: int = field(default_factory=lambda: _int_env("SPEECH_TTS_CHATTERBOX_PORT", 8094))
+    tts_piper_port: int = field(default_factory=lambda: _int_env("SPEECH_TTS_PIPER_PORT", 8096))
+    tts_piper_service_url: str = field(
+        default_factory=lambda: os.getenv("SPEECH_TTS_PIPER_SERVICE_URL", "http://127.0.0.1:8096")
+    )
+    tts_piper_voices_dir: str = field(
+        default_factory=lambda: os.getenv("SPEECH_TTS_PIPER_VOICES_DIR", "voice-assets/piper")
+    )
     tts_request_timeout_s: float = field(default_factory=lambda: _float_env("SPEECH_TTS_REQUEST_TIMEOUT_S", 180.0))
     tts_status_timeout_s: float = field(default_factory=lambda: _float_env("SPEECH_TTS_STATUS_TIMEOUT_S", 1.0))
     tts_max_active_requests: int = field(default_factory=lambda: _int_env("SPEECH_TTS_MAX_ACTIVE_REQUESTS", 1))
@@ -164,6 +174,8 @@ class Settings:
 
     @property
     def tts_available_engines(self) -> list[str]:
+        if self.tts_default_engine.strip().lower() == "piper":
+            return ["piper"]
         return ["chatterbox"]
 
     @property
@@ -176,6 +188,10 @@ class Settings:
 
     @property
     def tts_voice_capabilities(self) -> list[dict[str, str]]:
+        if self.tts_default_engine.strip().lower() == "piper":
+            from tts.piper_voices import default_piper_voices
+
+            return [voice.capability() for voice in default_piper_voices(self)]
         voices: list[dict[str, str]] = []
         for language in self.tts_languages:
             voice = {

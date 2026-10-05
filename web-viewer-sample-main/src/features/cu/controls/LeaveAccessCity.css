@@ -1,0 +1,178 @@
+/* Top-left leave control — same row as the top-right close / hamburger. */
+.cu-leave-accesscity-btn {
+    position: fixed;
+    top: 40px;
+    left: var(--page-edge-left);
+    z-index: 10052;
+    display: flex;
+    width: 48px;
+    height: 48px;
+    padding: 10px;
+    box-sizing: border-box;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    aspect-ratio: 1 / 1;
+    border-radius: 80px;
+    border: 2px solid transparent;
+    background: var(--Dark-Purple, #351a84);
+    color: var(--Off-white, #f6f6f6);
+    box-shadow: 0 1px 5px 0 #d8cfff59;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+        background 0.25s ease,
+        transform 0.25s ease;
+}
+
+.cu-leave-accesscity-btn .cu-settings-fa-icon {
+    color: var(--Off-white, #f6f6f6);
+    width: 24px;
+    height: 24px;
+}
+
+button.cu-leave-accesscity-btn:focus {
+    outline: none;
+}
+
+button.cu-leave-accesscity-btn:focus-visible {
+    outline: 2px solid var(--Off-white, #f6f6f6);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .cu-leave-accesscity-btn:hover {
+        background: var(--Medium-Purple, #5421cc);
+        transform: scale(1.03);
+    }
+}
+
+.cu-leave-accesscity-btn:active {
+    transform: scale(0.98);
+}
+
+.cu-leave-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10070;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 24px var(--page-edge-right) 24px var(--page-edge-left);
+    background: rgba(234, 231, 229, 0.28);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    animation: cu-leave-dialog-backdrop-in 300ms ease-out;
+}
+
+.cu-leave-dialog {
+    width: min(357px, 100%);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin: 0;
+    padding: 32px;
+    border: none;
+    border-radius: 24px;
+    background: #eae7e5cc;
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 4px 10px 0 #00000033;
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, system-ui, sans-serif;
+    animation: cu-leave-dialog-in 300ms ease-out;
+}
+
+.cu-leave-dialog__title {
+    margin: 0;
+    width: 100%;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 120%;
+    text-align: center;
+    color: var(--Dark-Purple, #351a84);
+}
+
+button.cu-leave-dialog__choice {
+    width: 100%;
+    min-height: 56px;
+    height: auto;
+    padding: 16px 18px;
+    gap: 8px;
+    border-radius: 32px;
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 110%;
+}
+
+button.cu-pill-btn.cu-leave-dialog__choice {
+    background: var(--Off-white, #f6f6f6);
+    box-shadow: 0 2px 3px 0 #00000040;
+}
+
+.cu-leave-dialog__choice .cu-settings-fa-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.cu-leave-dialog__feedback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 18px;
+    border: 2px solid transparent;
+    border-radius: 32px;
+    background: transparent;
+    color: var(--Dark-Purple, #351a84);
+    font-family: Lexend, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 110%;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.cu-leave-dialog__feedback .cu-settings-fa-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    color: var(--Dark-Purple, #351a84);
+}
+
+button.cu-leave-dialog__feedback:focus {
+    outline: none;
+}
+
+button.cu-leave-dialog__feedback:focus-visible {
+    border-color: var(--Dark-Purple, #351a84);
+    outline: none;
+}
+
+@keyframes cu-leave-dialog-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes cu-leave-dialog-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}

@@ -6,7 +6,6 @@ from typing import List, Optional, Tuple
 from .context import ComposeContext
 from .finalize import finalize_route
 from .geometry import xz_dist2
-from .osm_classes import stitch_osm_leg
 from .types import DEFAULT_ISLAND, ComposedLeg, ComposedRoute, Vec3
 
 # A via farther than this from the outside node is a different graph node.
@@ -183,7 +182,13 @@ class ShortcutsMixin:
             island = self._identify_island(start) or DEFAULT_ISLAND
             corridor_end = ctx.corridor_graph_end if ctx.corridor_graph_end is not None else end
             return self._build_multi_segment_navmesh_route(
-                start, end, island, vias, ctx, corridor_end=corridor_end,
+                start,
+                end,
+                island,
+                vias,
+                ctx,
+                corridor_end=corridor_end,
+                straight_edges=not bool(getattr(plan, "navmesh_between_nodes", False)),
             )
         try:
             from ..route_measure.corridor_shortcut_plan import (
@@ -235,22 +240,17 @@ class ShortcutsMixin:
         """
         end_island = self._identify_island(end) or DEFAULT_ISLAND
         mode = self._active_osm_mode()
-        for label, bridge in self._candidate_bridges(
-            start, island=end_island, start_pos=end,
+        for label, bridge, gate_node in self._bridge_plan(
+            start, end, island=end_island, mode=mode, is_stale=ctx.is_stale,
         ):
             indoor = self._guided_indoor_from_bridge(
                 bridge, end, plan, ctx, end_island,
             )
             if indoor is None or not indoor.legs:
                 continue
-            osm_res = self._osm.plan(
-                start, bridge, ctx.is_stale, mode=mode, prefer_walkways=True,
-            )
-            if osm_res is None:
-                continue
-            osm_pts, osm_classes = osm_res
-            osm_leg = stitch_osm_leg(
-                osm_pts, osm_classes, start, bridge, trim="trailing",
+            osm_leg = self._handover_street_leg(
+                start, bridge, ctx, mode=mode, label=label, gate_node=gate_node,
+                gate_is_head=False,
             )
             if osm_leg is None:
                 continue
@@ -283,7 +283,7 @@ class ShortcutsMixin:
             )
             if lifted is not None:
                 return lifted
-        vias = _nodemap_vias_from_bridge(bridge, end, plan)
+        vias, from_gate = _nodemap_vias_from_bridge(bridge, end, plan)
         if not vias:
             print(
                 "[guided_route] nodemap replan from bridge produced no vias "
@@ -291,7 +291,12 @@ class ShortcutsMixin:
             )
             return None
         return self._build_multi_segment_navmesh_route(
-            bridge, end, end_island, vias, ctx,
+            bridge,
+            end,
+            end_island,
+            vias,
+            ctx,
+            straight_edges=not from_gate,
         )
 
     def _shortcut_leg_meta(self, plan) -> dict:
@@ -479,8 +484,11 @@ class ShortcutsMixin:
         return self._navmesh_leg(start, end, ctx)
 
 
-def _nodemap_vias_from_bridge(bridge: Vec3, end: Vec3, plan) -> List[Vec3]:
-    """Graph vias from the outside node inward. Empty when planning fails."""
+def _nodemap_vias_from_bridge(bridge: Vec3, end: Vec3, plan) -> Tuple[List[Vec3], bool]:
+    """Graph vias from the outside node inward. Empty when planning fails.
+
+    The bool is True when those vias came from Gate ``/route``.
+    """
     seat_id = None
     try:
         from ....seat_nav_target_bridge import get_seat_nav_target_seat_id
@@ -496,21 +504,21 @@ def _nodemap_vias_from_bridge(bridge: Vec3, end: Vec3, plan) -> List[Vec3]:
             (float(end[0]), float(end[1]), float(end[2])),
             corridor_section=getattr(plan, "corridor_section", None),
             target_seat_id=seat_id,
-            log_plan=True,
         )
     except Exception as exc:
         print(f"[guided_route] nodemap replan from bridge failed: {exc}")
-        return []
+        return [], False
     if route is None or not route.vias:
-        return []
+        return [], False
+    from_gate = getattr(route, "start_node", None) == "gate_start"
     vias = _vias_after_bridge(list(route.vias), bridge)
     if vias:
-        return vias
+        return vias, from_gate
     # The graph path is only the bridge node. Keep one step so the stitch
     # still has the door, and the destination tail is a normal NavMesh leg.
     return [
         (float(bridge[0]), float(bridge[1]), float(bridge[2])),
-    ]
+    ], from_gate
 
 
 def _vias_after_bridge(vias: List[Vec3], bridge: Vec3) -> List[Vec3]:

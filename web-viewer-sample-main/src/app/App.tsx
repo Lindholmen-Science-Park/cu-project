@@ -18,7 +18,7 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { safeTerminateStream } from '../features/streaming/streamUtils';
+import { CU_LEAVE_ACCESSCITY_EVENT, releaseAwsSessionToWarmPool, requestUserLeaveStream, safeTerminateStream } from '../features/streaming/streamUtils';
 import './App.css';
 import StreamOnlyWindow from '../features/streaming/StreamOnlyWindow';
 import {
@@ -83,6 +83,7 @@ export function App() {
   const [sessionId, setSessionId] = useState('');
   const [userId, setUserId] = useState(`user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`);
   const [isViewer] = useState(() => new URLSearchParams(window.location.search).get('viewer') === 'true');
+  const [hasLeftAccessCity, setHasLeftAccessCity] = useState(false);
 
   /**
    * Ends the currently running stream by the unique ID
@@ -127,6 +128,19 @@ export function App() {
       safeTerminateStream();
     };
   }, [sessionId, endStream]);
+
+  useEffect(() => {
+    const onLeave = () => {
+      requestUserLeaveStream();
+      setHasLeftAccessCity(true);
+      void releaseAwsSessionToWarmPool();
+      void endStream().catch((error) => {
+        console.warn('Failed to end session on leave:', error);
+      });
+    };
+    window.addEventListener(CU_LEAVE_ACCESSCITY_EVENT, onLeave);
+    return () => window.removeEventListener(CU_LEAVE_ACCESSCITY_EVENT, onLeave);
+  }, [endStream]);
 
   /**
    * Clean up only this user's session (multi-user friendly)
@@ -440,7 +454,7 @@ export function App() {
         )}
 
         {/* Stream without UI Form  */}
-        {currentForm === Forms.Stream && (
+        {currentForm === Forms.Stream && !hasLeftAccessCity && (
           <StreamOnlyWindow
             sessionId={StreamConfig.source === 'local' ? '' : sessionId}
             backendUrl={StreamConfig.source === 'local' ? '' : backendUrl}

@@ -37,6 +37,18 @@ def iter_outside_nodes(graph: Optional[NavGraph] = None) -> List[MagnetEntry]:
     ]
 
 
+def iter_osm_gateway_nodes(graph: Optional[NavGraph] = None) -> List[MagnetEntry]:
+    """``outside`` nodes flagged ``osm_gateway`` — the only NavMesh ↔ OSM joins."""
+    g = graph or load_navigation_graph()
+    if g is None:
+        return []
+    return [
+        (nid, pt)
+        for nid, pt, node in g.spatial
+        if g.is_enabled(nid) and bool(node.get("osm_gateway"))
+    ]
+
+
 def iter_main_entrances(graph: Optional[NavGraph] = None) -> List[MagnetEntry]:
     """``main_entrance`` nodes for route-composer island bridging."""
     g = graph or load_navigation_graph()

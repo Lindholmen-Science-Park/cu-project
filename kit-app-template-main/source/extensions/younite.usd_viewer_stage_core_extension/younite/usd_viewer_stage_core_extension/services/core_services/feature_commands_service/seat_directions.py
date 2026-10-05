@@ -113,6 +113,15 @@ class SeatDirectionsHandler:
                 if (end_use_stored_fp and stored_fp_pos)
                 else None
             )
+            # Copy the overview polyline now. Start navigation clears the
+            # dashed overlay before this runs, and first person must not
+            # plan the same seat again.
+            preview = self._matching_overview_preview(
+                seat_id,
+                seat_pos,
+                stored_fp_pos,
+                start_is_seat,
+            )
 
             # Both branches first enter first-person at the player's
             # stored FP location (handles view + LOD + navmesh prep).
@@ -179,6 +188,17 @@ class SeatDirectionsHandler:
             if not target_pos:
                 return
 
+            if preview is not None:
+                self._dispatch_seat_resolved(route_key, seat_id, target_pos)
+                adopted = await self._adopt_overview_preview(
+                    route_id, target_pos, preview,
+                )
+                if adopted:
+                    svc.dispatch_view_transition_ready(
+                        "firstPerson", True, "", spawn_point=""
+                    )
+                    return
+
             via_points_payload = self._plan_corridor_waypoints(
                 seat_id=seat_id,
                 seat_pos=seat_pos,
@@ -208,18 +228,7 @@ class SeatDirectionsHandler:
             # route the response into seat state (`activeSeatRouteId` +
             # `lastSeatPositionRef`) instead of POI state, which would
             # otherwise label the overlay as "Find toilets" by default.
-            try:
-                dispatch_to_events2(
-                    "seatDirectionsResolved",
-                    {
-                        "kind": "seat",
-                        "routeKey": route_key,
-                        "seatKey": seat_id,
-                        "endPos": target_pos,
-                    },
-                )
-            except Exception:
-                pass
+            self._dispatch_seat_resolved(route_key, seat_id, target_pos)
 
             # Hold the black view-transition overlay until waypoints
             # have been generated (or the route has failed). This
@@ -235,6 +244,104 @@ class SeatDirectionsHandler:
             svc.dispatch_view_transition_ready(
                 "firstPerson", False, str(exc), spawn_point=""
             )
+
+    def _dispatch_seat_resolved(self, route_key: str, seat_id: str, target_pos) -> None:
+        try:
+            from younite.messaging_core_extension.message_utils import (
+                dispatch_to_events2,
+            )
+
+            dispatch_to_events2(
+                "seatDirectionsResolved",
+                {
+                    "kind": "seat",
+                    "routeKey": route_key,
+                    "seatKey": seat_id,
+                    "endPos": target_pos,
+                },
+            )
+        except Exception:
+            pass
+
+    def _matching_overview_preview(
+        self,
+        seat_id: str,
+        seat_pos,
+        stored_fp_pos,
+        start_is_seat: bool,
+    ):
+        """Overview polyline when this commit is that same route."""
+        if start_is_seat or not stored_fp_pos or not seat_pos:
+            return None
+        try:
+            from younite.navmesh_route_extension.services.kit_services.bird_eye_preview_cache import (
+                take_if_same,
+            )
+            from younite.navmesh_route_extension.services.kit_services.route_composer.registry import (
+                get_route_service,
+            )
+
+            route_svc = get_route_service()
+            mode = route_svc._navmesh_mode_name() if route_svc is not None else None
+            preview = take_if_same(
+                seat_id=seat_id,
+                start=(
+                    float(stored_fp_pos[0]),
+                    float(stored_fp_pos[1]),
+                    float(stored_fp_pos[2]),
+                ),
+                end=(
+                    float(seat_pos[0]),
+                    float(seat_pos[1]),
+                    float(seat_pos[2]),
+                ),
+                mode=mode,
+                swapped=start_is_seat,
+            )
+            if preview is None:
+                print(
+                    "[feature_commands] seat directions: overview preview "
+                    "does not match, planning"
+                )
+            return preview
+        except Exception as exc:
+            print(f"[feature_commands] seat preview match failed: {exc}")
+            return None
+
+    async def _adopt_overview_preview(self, route_id: str, target_pos, preview) -> bool:
+        """Draw the overview polyline. Listener is up before the waypoints fire."""
+        try:
+            from younite.navmesh_route_extension.services.kit_services.route_composer.registry import (
+                get_route_service,
+            )
+
+            route_svc = get_route_service()
+            if route_svc is None:
+                return False
+            wait_task = asyncio.ensure_future(
+                self._svc.await_navmesh_route_settled(route_id)
+            )
+            await asyncio.sleep(0)
+            ok = bool(
+                route_svc.adopt_bird_eye_preview(
+                    route_id,
+                    "/World/PlayerCharacter",
+                    target_pos,
+                    preview,
+                )
+            )
+            if not ok:
+                if not wait_task.done():
+                    wait_task.cancel()
+                return False
+            try:
+                await wait_task
+            except Exception:
+                pass
+            return True
+        except Exception as exc:
+            print(f"[feature_commands] seat preview adopt failed: {exc}")
+            return False
 
     def _plan_corridor_waypoints(
         self,

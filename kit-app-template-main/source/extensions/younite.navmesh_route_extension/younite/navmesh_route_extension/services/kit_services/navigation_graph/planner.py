@@ -143,6 +143,63 @@ def astar(
     return None
 
 
+def costs_to_targets(
+    g: NavGraph,
+    starts: List[Tuple[str, float]],
+    targets: List[str],
+    *,
+    wheelchair: bool = False,
+) -> Dict[str, float]:
+    """XZ metres along the planner-preferred path from ``starts`` to each target.
+
+    Paths are chosen by weighted edge cost (same as ``astar``), but the value
+    is real walked metres, so it can be summed with street distances.
+    ``starts`` carry their attach distance in metres.
+    """
+    remaining = {t for t in targets if t in g.nodes and g.is_enabled(t)}
+    prefs = PlannerPreferences()
+    dist: Dict[str, float] = {}
+    metres: Dict[str, float] = {}
+    heap: List[Tuple[float, str]] = []
+    for sid, d0 in starts:
+        if sid in g.nodes and g.is_enabled(sid) and d0 < dist.get(sid, float("inf")):
+            dist[sid] = float(d0)
+            metres[sid] = float(d0)
+            heapq.heappush(heap, (float(d0), sid))
+    out: Dict[str, float] = {}
+    settled: set = set()
+    while heap and remaining:
+        d, current = heapq.heappop(heap)
+        if current in settled:
+            continue
+        settled.add(current)
+        if current in remaining:
+            out[current] = metres[current]
+            remaining.discard(current)
+        cur_pos = g.node_pos(current)
+        for conn in g.adj.get(current, []):
+            if not _edge_allowed(conn, wheelchair=wheelchair):
+                continue
+            target = str(conn.get("id") or "")
+            if not target or target in settled or not g.is_enabled(target):
+                continue
+            nd = d + _edge_cost(
+                g, current, conn, prefs=prefs, dest_section="",
+                wheelchair=wheelchair,
+            )
+            if nd < dist.get(target, float("inf")):
+                dist[target] = nd
+                tgt_pos = g.node_pos(target)
+                step_m = (
+                    dist_xz(cur_pos, tgt_pos)
+                    if cur_pos is not None and tgt_pos is not None
+                    else 0.0
+                )
+                metres[target] = metres[current] + step_m
+                heapq.heappush(heap, (nd, target))
+    return out
+
+
 def _resolve_goal_node(
     g: NavGraph,
     dest_pos: Point,
@@ -241,27 +298,12 @@ def use_corridor_first(
     """Two-phase via ``corridor_{sec}`` only when dest attach is bowl/stair."""
     sec = str(dest_section or "").strip().upper()
     if not sec or not dest_attach_is_bowl(g, goals):
-        print(
-            f"[nav_debug] corridor_first=False "
-            f"(dest_sec={sec or '-'} dest_attach_bowl="
-            f"{dest_attach_is_bowl(g, goals)})"
-        )
         return False
     decided = bool(
         ring_only
         or _should_corridor_first(
             player_pos, sec, target_seat_id=target_seat_id, dest_pos=dest_pos,
         )
-    )
-    zone = player_zone(player_pos)
-    dest_zone = player_zone(dest_pos) if dest_pos is not None else None
-    seat_sec = _seat_section(target_seat_id)
-    print(
-        f"[nav_debug] corridor_first={decided} "
-        f"zone={zone} dest_zone={dest_zone} "
-        f"dest_sec={sec} seat_sec={seat_sec or '-'} "
-        f"ring_only={ring_only} "
-        f"(seating uses seat_sec!=dest_sec)"
     )
     return decided
 

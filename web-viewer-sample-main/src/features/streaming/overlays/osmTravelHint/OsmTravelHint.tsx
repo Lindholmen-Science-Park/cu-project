@@ -8,12 +8,16 @@ import {
 /** Same lower-stream pill as hold-to-nudge (`stream-position-adjust-hint`). */
 const OsmTravelHint: React.FC = () => {
     const { t } = useTranslation();
-    const hint = useSyncExternalStore(subscribeOsmTravelHint, getOsmTravelHintSnapshot);
-    if (!hint) return null;
+    const snap = useSyncExternalStore(subscribeOsmTravelHint, getOsmTravelHintSnapshot);
+    if (!snap) return null;
 
-    const text = hint === 'bridge'
-        ? t('stream.osmBridgeActive')
-        : t('stream.osmPathActive');
+    const text = snap.hint === 'bridge_navmesh'
+        ? (snap.venue
+            ? t('stream.osmBridgeToNavmesh', { venue: snap.venue })
+            : t('stream.osmBridgeToNavmeshPlain'))
+        : snap.hint === 'bridge_osm'
+            ? t('stream.osmBridgeActive')
+            : t('stream.osmPathActive');
 
     return (
         <div

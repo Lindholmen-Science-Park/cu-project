@@ -12,7 +12,7 @@ import { useControl, useStream, useChat } from '../../../../streaming/contexts';
 import {
     NAV_TOUR_LOOK_PICK_INTERVAL_MS,
     NAV_TOUR_LOOK_SETTLE_MS,
-    NAV_TOUR_MEET_SPAWN_PATH,
+    NAV_TOUR_MEET_SPAWN,
     NAV_TOUR_SAGA_NPC_ID,
     NAV_TOUR_START_SPAWN,
     NAV_TOUR_WELCOME_RETURN_SETTLE_MS,
@@ -82,6 +82,18 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
     const moveStartedRef = useRef(false);
     const lookStepReadyAtRef = useRef(0);
     const faceTimerIdsRef = useRef<number[]>([]);
+    const guidePrim = String(
+        chat.welcomeAvatarChatConfig.primPath
+        || (ctrl.nearestNpc?.id === NAV_TOUR_SAGA_NPC_ID
+            ? ctrl.nearestNpc.npcConfig?.primPath
+            : '')
+        || '',
+    ).trim().replace(/\/$/, '');
+    const guidePrimRef = useRef(guidePrim);
+    guidePrimRef.current = guidePrim;
+    /** Last non-empty guide path. Welcome primPath can clear mid-tour. */
+    const latchedGuideRef = useRef('');
+    if (guidePrim) latchedGuideRef.current = guidePrim;
 
     const clearFaceTimers = useCallback(() => {
         for (const id of faceTimerIdsRef.current) {
@@ -172,15 +184,24 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
         }
     }, [clearFaceTimers, clearLookTimers, refreshAfterTeleport, refreshNpcProximitySoon, stopNavTourMovement]);
 
+    const meetSpawnPath = useCallback((): string => {
+        const guide = (guidePrimRef.current || latchedGuideRef.current || '').replace(/\/$/, '');
+        // Leaf is enough: Kit rewrites it to the guide child. The old walk
+        // always sent `/World/PlayerSpawnPoint_01` and never bailed on an empty path.
+        return guide ? `${guide}/${NAV_TOUR_MEET_SPAWN}` : NAV_TOUR_MEET_SPAWN;
+    }, []);
+
     const cancelNavTour = useCallback(() => {
         if (step === null || transitioningRef.current) return;
-        finishTour(NAV_TOUR_MEET_SPAWN_PATH);
-    }, [step, finishTour]);
+        finishTour(meetSpawnPath() || null);
+    }, [step, finishTour, meetSpawnPath]);
 
     const completeNavTour = useCallback(() => {
         if (step === null || transitioningRef.current) return;
-        finishTour(null);
-    }, [step, finishTour]);
+        // Same pose reset as cancel. Staying put keeps the face-Saga camera
+        // yaw, so the next start lands on the look spawn still facing her.
+        finishTour(meetSpawnPath() || null);
+    }, [step, finishTour, meetSpawnPath]);
 
     const startNavTour = useCallback(() => {
         if (!stream.streamReady || stream.sceneLoading || step !== null || transitioningRef.current) {
@@ -202,22 +223,13 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
         // teleportToSpawnpoint already requests firstPerson. Do not also call
         // handleCameraChange — web currentCamera defaults to bird_eye and that
         // queued a second FP enter (LOD + navmesh) before the tour spawn.
-        const guidePrim = String(
-            chat.welcomeAvatarChatConfig.primPath
-            || (ctrl.nearestNpc?.id === NAV_TOUR_SAGA_NPC_ID
-                ? ctrl.nearestNpc.npcConfig?.primPath
-                : '')
-            || '',
-        ).trim().replace(/\/$/, '');
-        if (guidePrim) {
-            teleportToSpawnpoint(`${guidePrim}/${NAV_TOUR_START_SPAWN}`);
+        const guide = (guidePrimRef.current || latchedGuideRef.current || '').replace(/\/$/, '');
+        if (guide) {
+            teleportToSpawnpoint(`${guide}/${NAV_TOUR_START_SPAWN}`);
         }
         beginLookStep();
     }, [
         applyTourNavLock,
-        chat.welcomeAvatarChatConfig.primPath,
-        ctrl.nearestNpc?.id,
-        ctrl.nearestNpc?.npcConfig?.primPath,
         refreshNpcProximity,
         step,
         stream.sceneLoading,
@@ -307,7 +319,8 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
     }, [applyTourNavLock, clearFaceTimers, refreshNpcProximitySoon]);
 
     const handleMoveStepTap = useCallback(() => {
-        if (step !== 'move' || moveStartedRef.current) return;
+        if (stepRef.current !== 'move' || moveStartedRef.current) return;
+        const endpointPath = meetSpawnPath();
         moveStartedRef.current = true;
         setNavTourMoveActive(true);
         try {
@@ -318,10 +331,10 @@ export function NavTourProvider({ children }: { children: React.ReactNode }) {
                 drawPath: false,
                 preserveOverlays: true,
                 routeId: 'player',
-                endpointPath: NAV_TOUR_MEET_SPAWN_PATH,
+                endpointPath,
             });
         } catch { /* ignore */ }
-    }, [step]);
+    }, [meetSpawnPath]);
 
     // Mid-sweep: react to projected Saga pointer crossing center (no Kit raycast).
     useEffect(() => {

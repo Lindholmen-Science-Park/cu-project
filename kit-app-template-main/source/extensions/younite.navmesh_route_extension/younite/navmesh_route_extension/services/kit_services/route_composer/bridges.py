@@ -1,21 +1,161 @@
 """NavMesh ↔ OSM bridge candidate selection."""
 from __future__ import annotations
 
-from typing import List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from .geometry import xz_dist2
 from .types import DEFAULT_ISLAND, Vec3
+
+# Gate → street node jump. Longer means the gate does not touch the street.
+_GATEWAY_MAX_BRIDGE_M = 30.0
+# Off-network walking costs more than the same metres on a footway.
+_GATEWAY_BRIDGE_WEIGHT = 1.5
+# Off-mesh point this close to the plaza mesh steps straight onto it.
+_DIRECT_BRIDGE_MAX_M = 15.0
+
+GATEWAY_LABEL = "gateway:"
+DIRECT_LABEL = "nm_direct"
 
 
 class BridgesMixin:
     """Bridge candidates for NavMesh ↔ OSM handover.
 
-    The handover is the closest ``outside`` nodemap node (plaza
-    ``scandinavium_outside_*``) to the off-mesh point. Main entrances
-    are only a fallback when every outside node fails. A plaza start
-    that is already closer to the city click than those nodes bridges
-    from the player instead of walking back to the doors.
+    Flagged ``osm_gateway`` plaza nodes are the joins. Each is scored on
+    the whole route: nodemap metres from the arena-ring-gated attach to the
+    gate (indoor starts leave via an entrance, never through a wall) +
+    weighted jump to its street node + street cost to the off-mesh point.
+    Other islands (no gateways) fall back to the closest ``outside`` node,
+    main entrances, then the nearest NavMesh point.
     """
+
+    def _ranked_gateways(
+        self,
+        off_mesh: Vec3,
+        on_mesh: Vec3,
+        *,
+        mode: str,
+        is_stale: Optional[Callable[[], bool]] = None,
+    ) -> List[Tuple[str, Vec3, str]]:
+        """``(label, gate_pos, osm_node_id)`` best-first. Empty when unflagged."""
+        try:
+            from ..navigation_graph.graph_scan import iter_osm_gateway_nodes
+
+            gates = iter_osm_gateway_nodes()
+        except Exception:
+            gates = []
+        if not gates:
+            return []
+        street = self._osm.gateway_street_costs(off_mesh, gates, mode=mode)
+        if not street or _stale(is_stale):
+            return []
+        usable = [
+            (gid, gpos) for gid, gpos in gates
+            if gid in street and street[gid][1] <= _GATEWAY_MAX_BRIDGE_M
+        ]
+        walks = self._gateway_walks(on_mesh, usable, mode=mode)
+        scored: List[Tuple[float, str, Vec3, str, float, float, float]] = []
+        for gid, gpos in usable:
+            walk_m = walks.get(gid)
+            if walk_m is None:
+                continue
+            nid, bridge_m, street_cost = street[gid]
+            total = walk_m + bridge_m * _GATEWAY_BRIDGE_WEIGHT + street_cost
+            scored.append((total, gid, gpos, nid, walk_m, bridge_m, street_cost))
+        scored.sort(key=lambda t: t[0])
+        if scored:
+            best = scored[0]
+            print(
+                f"[route_composer] gateway={best[1]} total={best[0]:.0f} "
+                f"walk={best[4]:.0f} bridge={best[5]:.0f} street={best[6]:.0f} "
+                f"({len(scored)}/{len(gates)} usable)"
+            )
+        return [(f"{GATEWAY_LABEL}{gid}", gpos, nid) for _, gid, gpos, nid, *_ in scored]
+
+    def _direct_bridge_point(
+        self, off_mesh: Vec3, on_mesh: Vec3, *, island: str,
+    ) -> Optional[Vec3]:
+        """Nearest plaza NavMesh point when a short outdoor step reaches it.
+
+        Both the street point and the on-mesh endpoint must be within
+        ``_DIRECT_BRIDGE_MAX_M``. A city click that merely lands near the
+        mesh edge is not a step-on — the walk across the venue belongs
+        to a gateway.
+        """
+        nm_pt = self._nearest_navmesh_point(off_mesh)
+        if nm_pt is None:
+            return None
+        limit2 = _DIRECT_BRIDGE_MAX_M * _DIRECT_BRIDGE_MAX_M
+        if xz_dist2(nm_pt, off_mesh) > limit2 or xz_dist2(nm_pt, on_mesh) > limit2:
+            return None
+        if self._identify_island(nm_pt) not in (island, None):
+            return None
+        try:
+            from ..navigation_graph.arena_rings import segment_stays_outdoor
+
+            if not segment_stays_outdoor(off_mesh, nm_pt):
+                return None
+        except Exception:
+            return None
+        return nm_pt
+
+    def _gateway_walks(
+        self,
+        on_mesh: Vec3,
+        gates: List[Tuple[str, Vec3]],
+        *,
+        mode: str,
+    ) -> Dict[str, float]:
+        """Walk metres from ``on_mesh`` to each reachable gate.
+
+        Nodemap first (same attach + graph as the drawn route); NavMesh
+        path length only when the graph cannot attach ``on_mesh``.
+        """
+        walks = _nodemap_walks(on_mesh, [gid for gid, _ in gates], mode=mode)
+        if walks is not None:
+            return walks
+        try:
+            from ....scripts.navmesh_shortest_path import navmesh_path_length_m
+        except Exception:
+            return {}
+        navmesh = self._active_navmesh()
+        out: Dict[str, float] = {}
+        for gid, gpos in gates:
+            try:
+                d = float(navmesh_path_length_m(on_mesh, gpos, navmesh_override=navmesh))
+            except Exception:
+                continue
+            if d != float("inf"):
+                out[gid] = d
+        return out
+
+    def _bridge_plan(
+        self,
+        off_mesh: Vec3,
+        on_mesh: Vec3,
+        *,
+        island: str,
+        mode: str,
+        is_stale: Optional[Callable[[], bool]] = None,
+    ) -> List[Tuple[str, Vec3, Optional[str]]]:
+        """Direct step-on, else the single best gateway, else legacy."""
+        out: List[Tuple[str, Vec3, Optional[str]]] = []
+        if island == DEFAULT_ISLAND:
+            direct = self._direct_bridge_point(off_mesh, on_mesh, island=island)
+            if direct is not None:
+                out.append((DIRECT_LABEL, direct, None))
+            else:
+                ranked = self._ranked_gateways(
+                    off_mesh, on_mesh, mode=mode, is_stale=is_stale,
+                )
+                if ranked:
+                    out.append(ranked[0])
+        if out:
+            return out
+        for label, pt in self._candidate_bridges(
+            off_mesh, island=island, start_pos=on_mesh,
+        ):
+            out.append((label, pt, None))
+        return out
 
     def _candidate_bridges(
         self,
@@ -24,7 +164,7 @@ class BridgesMixin:
         island: str,
         start_pos: Optional[Vec3] = None,
     ) -> List[Tuple[str, Vec3]]:
-        """Bridge candidates (best-first) for NavMesh↔OSM handover."""
+        """Legacy bridge candidates (best-first) when no gateway is flagged."""
         cands: List[Tuple[str, Vec3]] = []
         seen_pts: Set[Tuple[int, int, int]] = set()
 
@@ -98,4 +238,45 @@ class BridgesMixin:
         return cands
 
 
-__all__ = ["BridgesMixin"]
+def _stale(is_stale: Optional[Callable[[], bool]]) -> bool:
+    if is_stale is None:
+        return False
+    try:
+        return bool(is_stale())
+    except Exception:
+        return False
+
+
+def _nodemap_walks(
+    on_mesh: Vec3, gate_ids: List[str], *, mode: str,
+) -> Optional[Dict[str, float]]:
+    """Nodemap metres from the zone-gated attach at ``on_mesh`` to each gate.
+
+    ``None`` when the graph or attach is unavailable (caller falls back to
+    NavMesh path length).
+    """
+    try:
+        from ..navigation_graph.loader import load_navigation_graph
+        from ..navigation_graph.nodemap_attach import attach_start
+        from ..navigation_graph.planner import costs_to_targets
+
+        g = load_navigation_graph()
+        if g is None:
+            return None
+        starts = attach_start(on_mesh, g)
+        if not starts:
+            return None
+        return costs_to_targets(
+            g, list(starts), gate_ids, wheelchair=(mode == "wheelchair"),
+        )
+    except Exception as exc:
+        print(f"[route_composer] gateway nodemap walk failed: {exc}")
+        return None
+
+
+def follows_nodemap(label: str) -> bool:
+    """Walk the plaza graph to this bridge (not a raw NavMesh chord)."""
+    return label.startswith(("outside:", "entrance:", GATEWAY_LABEL))
+
+
+__all__ = ["BridgesMixin", "DIRECT_LABEL", "GATEWAY_LABEL", "follows_nodemap"]

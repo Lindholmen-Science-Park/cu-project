@@ -23,6 +23,7 @@ def test_tts_language_normalization_rejects_unsupported_language() -> None:
 def test_tts_engine_auto_defaults_to_chatterbox() -> None:
     assert normalize_tts_engine(None) == "chatterbox"
     assert normalize_tts_engine("auto") == "chatterbox"
+    assert normalize_tts_engine("piper") == "piper"
     with pytest.raises(ValueError, match="made-up-engine"):
         normalize_tts_engine("auto", default="made-up-engine")
 

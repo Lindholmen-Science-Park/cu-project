@@ -16,7 +16,7 @@ import '../streaming/DarkMode.css';
 import { useCuModalBackgroundInert } from './hooks/useCuModalBackgroundInert';
 import { useFitTextFontSize } from './hooks/useFitTextFontSize';
 
-import { useStream, useNavigation, useControl, useAppUI, useEnvironment } from '../streaming/contexts';
+import { useStream, useNavigation, useControl, useAppUI, useEnvironment, useSpatialSound, useVideo360 } from '../streaming/contexts';
 import { useNavTour } from './overlays/onboarding/navTour/NavTourContext';
 import { beginViewTransition } from '../streaming/viewTransition';
 import { resetPoiRouteOverlay } from '../streaming/poiRouteOverlayReset';
@@ -27,6 +27,7 @@ import {
     visualCaptureParams,
 } from '../../services/visualCapture';
 import { CU_CONTROLS_CLOSE_ALL } from './controls/cuControlsEvents';
+import { LeaveAccessCityButton, LeaveAccessCityDialog } from './controls/LeaveAccessCity';
 
 const ViewToggleExploreIcon: React.FC = () => (
     <svg
@@ -54,12 +55,15 @@ const CUControls: React.FC = () => {
     const appUI = useAppUI();
     const navTour = useNavTour();
     const env = useEnvironment();
+    const spatialSound = useSpatialSound();
+    const video360 = useVideo360();
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isPeopleOpen, setIsPeopleOpen] = useState(false);
     const [isSettingsPanelOpen, setIsSettingsPanelOpen] = useState(false);
     const [isBookmarksPanelOpen, setIsBookmarksPanelOpen] = useState(false);
     const [isVenueMapPanelOpen, setIsVenueMapPanelOpen] = useState(false);
+    const [isLeaveDialogOpen, setIsLeaveDialogOpen] = useState(false);
 
     useEffect(() => {
         if (!isVisualCaptureMode() || !visualCaptureParams.view) return;
@@ -106,7 +110,7 @@ const CUControls: React.FC = () => {
 
     const cuModalOpen =
         isPeopleOpen || isMenuOpen || isSettingsPanelOpen || isBookmarksPanelOpen || isVenueMapPanelOpen;
-    useCuModalBackgroundInert(cuModalOpen);
+    useCuModalBackgroundInert(cuModalOpen || isLeaveDialogOpen);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -158,6 +162,7 @@ const CUControls: React.FC = () => {
             setIsBookmarksPanelOpen(false);
             setIsVenueMapPanelOpen(false);
             setIsPeopleOpen(false);
+            setIsLeaveDialogOpen(false);
         }
     }, [hideCuChrome]);
 
@@ -304,6 +309,30 @@ const CUControls: React.FC = () => {
         setMode('dev');
     };
 
+    const openLeaveDialog = (event: React.MouseEvent<HTMLButtonElement>) => {
+        event.stopPropagation();
+        setIsLeaveDialogOpen(true);
+    };
+
+    const immersiveMediaOpen =
+        ctrl.videoPlayerOpen
+        || ctrl.videobookOpen
+        || ctrl.avatarChatOpen
+        || spatialSound.isOpen
+        || video360.isOpen;
+    const inWalkOrOverview =
+        (env.currentCamera === 'first_person' || env.currentCamera === 'bird_eye')
+        && !env.activeFixedCamera;
+    const secondaryPanelOpen =
+        isPeopleOpen || isSettingsPanelOpen || isBookmarksPanelOpen || isVenueMapPanelOpen;
+    /** Chrome button. The main menu renders its own copy so it stays inside that dialog. */
+    const showLeaveChrome =
+        !isMenuOpen
+        && !hideFloatingChrome
+        && !secondaryPanelOpen
+        && !immersiveMediaOpen
+        && inWalkOrOverview;
+
     const viewToggleAccessibleName =
         env.currentCamera === 'bird_eye'
             ? t('common.labelInName', {
@@ -317,6 +346,7 @@ const CUControls: React.FC = () => {
 
     return (
         <div className={`cu-controls${appUI.streamNavOverlayActive ? ' cu-controls--seat-route-embed' : ''}`}>
+            {showLeaveChrome && <LeaveAccessCityButton onClick={openLeaveDialog} />}
             {/* Persistent chrome only — modals/panels stay outside this landmark nav */}
             {!hideFloatingChrome && !isPeopleOpen && (
                 <nav className="cu-controls-chrome-nav" aria-label={t('controls.appChromeNav')}>
@@ -384,6 +414,9 @@ const CUControls: React.FC = () => {
                     onOpenBookmarks={openBookmarksPanel}
                     onOpenVenueMap={openVenueMapPanel}
                     onOpenSettings={openSettingsPanel}
+                    onRequestLeave={openLeaveDialog}
+                    leaveDialogOpen={isLeaveDialogOpen}
+                    showLeaveButton={!immersiveMediaOpen && inWalkOrOverview}
                 />
             )}
 
@@ -407,8 +440,14 @@ const CUControls: React.FC = () => {
                 <VenueMapPanel
                     onClose={closeVenueMapPanel}
                     onBackToMenu={closeVenueMapAndOpenControlsMenu}
+                    showSensoryTimePeriod={ctrl.cuSensoryTimePeriodEnabled}
                 />
             )}
+
+            <LeaveAccessCityDialog
+                open={isLeaveDialogOpen}
+                onStay={() => setIsLeaveDialogOpen(false)}
+            />
         </div>
     );
 };

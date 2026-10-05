@@ -1,0 +1,47 @@
+---
+description: AWS pixel-streaming updates — a pull is not the update. Ship the viewer, broker, worker-config, and for a Kit or asset change a loaded AMI in both regions, then replace old warm workers. Nucleus mirror only after A or B. GPU workers are Ubuntu.
+globs:
+  - infra/aws-pixel-streaming/**
+alwaysApply: false
+status: stable
+---
+
+# AWS Pixel Streaming Updates
+
+Windows development is not proof that an Ubuntu GPU worker boots. After a pull on the Linux workstation, run the Ubuntu gate before any AWS change. Full checklist: `infra/aws-pixel-streaming/docs/aws-update-ubuntu-gate.md`.
+
+## Invariants
+
+- GPU workers are Ubuntu (`g6e.xlarge`, default `eu-north-1`). The stream runs as user `ubuntu` via `templates/worker-user-data.sh.tftpl`.
+- Gate A (this Linux machine, every pull that will be deployed): LF line endings, `bash -n` / `python3 -m py_compile` on worker scripts, no `D:\`, `startstream.bat`, or Windows `py` launcher on the worker path.
+- Gate B (app or AMI only): smoke Kit on the Ubuntu update machine (`nvidia-smi`, `/opt/goteverse/start-streaming.sh`, `younite.ai_agent_extension`, log `AgentService ready` / not `OFFLINE (missing credentials)`, `scene.loaded`). Keep that machine reserved. The user tests the viewer URL. Only after they confirm, create the AMI from that already-loaded machine, set `worker_ami_id`, and `terraform apply` so the landing page serves it.
+- `worker-config/` is pulled from S3 on boot. An already-running worker does not pick up a new AMI or a new S3 config.
+- GPU speech stays off. `goteverse-speech` (Chatterbox and large Whisper) stays masked. `goteverse-speech-cpu` (Piper and Faster Whisper small, int8) listens on `0.0.0.0:8088` so CloudFront `/speech/v1` can reach it.
+- On-demand `g6e.xlarge` is about 1.97 USD/hour. Terminate the test instance when the smoke test ends.
+- This Linux workstation is local staging. Its stream is not always on, and the agent never starts it. The user tests staging manually with `./startstream_office_demo_supervised.sh`. AWS pixel streaming is production. Never point the broker, a warm pool, or a session at this machine. A passing local stream does not update AMIs; that is a separate production step.
+- Before every update, list workers in `eu-north-1` and `eu-central-1`. If any are up, at least one must be free (`WorkerRole=warm`, session `ready`, no `connectionToken`, not `assigned`). That free worker is the update machine. If several are free, prefer `eu-north-1` and leave the others for viewers. Confirm it is still free immediately before the copy. Do not push onto an assigned worker, and do not mark the update machine `assigned`.
+- This staging machine is the source of truth for the app and the assets. The update machine is mirrored to it, and files that exist only on the worker are deleted. Mirror `kit-app-template-main/source/` to `/opt/goteverse/app/source/` and `source/extensions/` to `/opt/goteverse/app/exts/`. Do not delete the worker Kit runtime (`_build`, `kit`).
+- `source/data/nucleus/` is part of that mirror, deletes included, but this machine is not on Nucleus. Before mirroring it, ask the user. Accept only A) nothing to update, B) updated on this machine, or C) not updated. On C, do not upload and do not delete worker assets. Wait until the answer is A or B.
+- After the mirror and `scene.loaded`, keep the update machine reserved: `sessionType=warm`, `status=ready`, `workerStatus=reserved`, plus `connectionToken`, `sessionGeneration`, and `reservedAt` several hours ahead. Tell the user the viewer URL (server, signalingPort, mediaPort, sessionId, generation, connectionToken). The landing page would claim a different worker. If Kit recycles, put the reservation back.
+- A pull is not the update. An end-user change ships on every surface that serves it, in the same update: viewer and landing page, broker and cleanup, `worker-config` on the running workers, and for a Kit app or asset change the mirror plus a new AMI in both regions. Replace warm workers still on the previous image. One region or the repo alone is not done.
+- Create the AMI only after the user confirms the test. Source it from that loaded machine so Kit caches are already on disk (`create-image --no-reboot`). Then set `worker_ami_id` for `eu-north-1` and the copied id for `eu-central-1` on both the broker and cleanup. New landing-page sessions must boot the new AMI.
+
+## Key files
+
+- `infra/aws-pixel-streaming/docs/aws-update-ubuntu-gate.md`
+- `infra/aws-pixel-streaming/README.md` (Updating The Worker App / AMI)
+- `infra/aws-pixel-streaming/templates/worker-user-data.sh.tftpl`
+- `infra/aws-pixel-streaming/worker-config/stream-supervisor.sh`
+
+## Do not
+
+- Treat a Windows `startstream.bat` success as proof the Ubuntu worker starts.
+- Commit `terraform.tfvars`, `worker.env`, or AWS credentials.
+- Leave a test `g6e` running. Cleanup terminates a tagged worker with no live session after a short grace, and after `worker_max_lifetime_minutes` (default 8 hours) in any case.
+- Expect an existing session to pick up a new AMI. Start a new session.
+- Register this workstation with the broker, or run its Kit stream and a broker session at the same time.
+- Start the stream on this machine. Staging is manual: the user runs `./startstream_office_demo_supervised.sh`. Do not run `startstream.sh` or `startstream.bat`.
+- Use an assigned or user worker as the update machine, or mirror `source/data/nucleus/` before the user answers A or B.
+- Leave worker-only app or asset files in place. The worker must match this staging machine.
+- Return the update machine to the warm pool, or create the AMI, before the user confirms the viewer test.
+- Bake the AMI from a cold instance that has not loaded the scene.

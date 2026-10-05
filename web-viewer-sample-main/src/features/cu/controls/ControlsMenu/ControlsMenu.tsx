@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import { CUControlsSearchChipIntent, ControlsMenuCardId } from '../../types';
@@ -23,6 +23,10 @@ interface ControlsMenuProps {
     onOpenBookmarks: () => void;
     onOpenVenueMap: () => void;
     onOpenSettings: () => void;
+    onRequestLeave: (event: MouseEvent<HTMLButtonElement>) => void;
+    /** Leave confirmation is the foreground dialog — Escape must not also close this menu. */
+    leaveDialogOpen: boolean;
+    showLeaveButton?: boolean;
 }
 
 function ControlsMenu({
@@ -30,6 +34,9 @@ function ControlsMenu({
     onOpenBookmarks,
     onOpenVenueMap,
     onOpenSettings,
+    onRequestLeave,
+    leaveDialogOpen,
+    showLeaveButton = true,
 }: ControlsMenuProps) {
     const chat = useChat();
     const appUI = useAppUI();
@@ -111,7 +118,7 @@ function ControlsMenu({
         appUI.dismissOpenSheets();
     }, [appUI]);
 
-    useControlsMenuEscape(isSearchOverlayOpen, closeMenu, closeSearchOverlay);
+    useControlsMenuEscape(isSearchOverlayOpen, closeMenu, closeSearchOverlay, leaveDialogOpen);
 
     // Clear filter text when leaving search view
     useEffect(() => {
@@ -261,6 +268,8 @@ function ControlsMenu({
                 isSearchOverlayOpen={isSearchOverlayOpen}
                 onCloseMenu={closeMenu}
                 onCloseSearchOverlay={closeSearchOverlay}
+                onRequestLeave={onRequestLeave}
+                showLeaveButton={showLeaveButton}
             />
 
             {!isSearchOverlayOpen && (

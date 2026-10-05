@@ -120,6 +120,30 @@ def _advance_polyline_trim_index(
     return idx
 
 
+# A later stretch must be this much nearer than the origin to skip ahead.
+_FORWARD_KEEP_MARGIN_M = 0.75
+
+
+def forward_keep_index(player_pos: Point, path_points: List[Point]) -> int:
+    """First vertex to keep when resuming off the route origin.
+
+    Half-plane trim drops vertices the player has already passed. If they
+    left the origin toward a later stretch of the path (the OSM line) and
+    that stretch is closer than walking back to the start, keep from there.
+    """
+    n = len(path_points)
+    half = _advance_polyline_trim_index(player_pos, path_points)
+    if n < 3:
+        return half
+    px, pz = float(player_pos[0]), float(player_pos[2])
+    ox, oz = float(path_points[0][0]), float(path_points[0][2])
+    d_origin = math.hypot(px - ox, pz - oz)
+    _rejoin, seg, _t, lat = project_player_on_polyline(player_pos, path_points[1:])
+    if lat + _FORWARD_KEEP_MARGIN_M < d_origin:
+        return max(half, seg + 1)
+    return half
+
+
 def trim_polyline_tail(
     player_pos: Point,
     path_points: List[Point],
@@ -131,7 +155,7 @@ def trim_polyline_tail(
     if len(path_points) < 2:
         return list(path_points), 0
 
-    lead = _advance_polyline_trim_index(player_pos, path_points)
+    lead = forward_keep_index(player_pos, path_points)
     sub = path_points[lead:]
     if len(sub) < 2:
         sub = path_points[-2:]
@@ -185,13 +209,17 @@ def polyline_rejoin_from_player(
     bridge_fn: BridgeFn,
     segment_speeds: Optional[List[float]] = None,
     segment_classes: Optional[List[str]] = None,
+    bridge_speed: float = 1.0,
+    bridge_class: str = "navmesh",
 ) -> Optional[Tuple[List[Point], List[float], List[str]]]:
-    """Trim ``path_points`` and connect ``player_pos`` with one NavMesh bridge to the tail.
+    """Trim ``path_points`` and connect ``player_pos`` with one bridge to the tail.
 
     Always drops vertices the player has passed. When already within
-    ``REJOIN_AT_POINT_M`` of the rejoin point, skip the NavMesh bridge and
+    ``REJOIN_AT_POINT_M`` of the rejoin point, skip the bridge and
     keep original tail spacing (no corridor sparsify).
     ``bridge_fn(start, end)`` returns walkable bridge points (>= 2) or ``None``.
+    ``bridge_speed`` / ``bridge_class`` tag that connector. Off-mesh OSM
+    resume uses street pace (``"bridge"``); on-mesh rejoin stays ``1.0``.
     """
     if len(path_points) < 2:
         return None
@@ -231,10 +259,12 @@ def polyline_rejoin_from_player(
     n_seg = len(merged) - 1
     orig_n = len(path_points)
     speeds = _rejoin_seg_meta(
-        segment_speeds, orig_n, trim_seg, bridge_seg_count, n_seg, 1.0,
+        segment_speeds, orig_n, trim_seg, bridge_seg_count, n_seg,
+        float(bridge_speed),
     )
     classes = _rejoin_seg_meta(
-        segment_classes, orig_n, trim_seg, bridge_seg_count, n_seg, "navmesh",
+        segment_classes, orig_n, trim_seg, bridge_seg_count, n_seg,
+        str(bridge_class or "navmesh"),
     )
 
     return merged, speeds, classes
@@ -283,6 +313,7 @@ def prune_guided_plan_for_player(
         chain_hops=plan.chain_hops,
         graph_distance_m=plan.graph_distance_m,
         graph_time_s=plan.graph_time_s,
+        navmesh_between_nodes=bool(getattr(plan, "navmesh_between_nodes", False)),
     )
 
 
@@ -312,6 +343,7 @@ __all__ = [
     "GUIDED_REJOIN_ROUTE_IDS",
     "REJOIN_AT_POINT_M",
     "player_lateral_error_m",
+    "forward_keep_index",
     "polyline_rejoin_from_player",
     "prune_guided_plan_for_player",
     "project_player_on_polyline",

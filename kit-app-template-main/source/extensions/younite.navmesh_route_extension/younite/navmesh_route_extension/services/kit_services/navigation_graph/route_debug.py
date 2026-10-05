@@ -1,4 +1,8 @@
-"""Human-readable logging for navigation-graph routing decisions."""
+"""Human-readable logging for navigation-graph routing decisions.
+
+Routine attach / corridor traces stay off. Composer result lines are separate.
+Set ``VERBOSE`` to print the edge-by-edge plan again.
+"""
 
 from __future__ import annotations
 
@@ -17,6 +21,9 @@ from .edge_costs import (
 )
 from .loader import NavGraph, Point, dist_xz, load_navigation_graph
 from .schema import CORRIDOR_KINDS
+
+# Edge-by-edge plan dumps. Composer result lines are printed elsewhere.
+VERBOSE = False
 
 Point3 = Tuple[float, float, float]
 
@@ -56,6 +63,8 @@ def log_graph_plan(
     wheelchair: bool = False,
 ) -> None:
     """Explain graph-phase attach + A* result."""
+    if not VERBOSE:
+        return
     sec = str(target_section or "").strip().upper() or "-"
     print(
         f"[nav_graph_debug] ── graph plan ({route_id}) section={sec} "

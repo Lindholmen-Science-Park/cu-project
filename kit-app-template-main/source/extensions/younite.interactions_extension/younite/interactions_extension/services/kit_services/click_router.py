@@ -129,7 +129,12 @@ class ClickRouter:
         ).strip()
 
         clickable, matched_path = self._resolve_clickable(prim_path)
-        if clickable and matched_path and not self._is_anchor_pickable(matched_path):
+        # Nav-tour interact step opens Saga's chat without the CMS range.
+        # Near-cull would otherwise swallow the click and look like a miss.
+        nav_tour_chat = bool(payload.get("navTourInteract")) and str(
+            (clickable or {}).get("interactionType") or ""
+        ) == "npc"
+        if clickable and matched_path and not nav_tour_chat and not self._is_anchor_pickable(matched_path):
             # Too close: the proximity pill is the only opener. Do not treat the
             # hit as a ground click — that calls marker.show() and brings the
             # yellow pyramids back.
@@ -137,7 +142,11 @@ class ClickRouter:
         world = self._extract_world_coord(hit)
 
         if clickable:
-            self._execute_clickable(clickable, matched_path or prim_path)
+            self._execute_clickable(
+                clickable,
+                matched_path or prim_path,
+                skip_range=nav_tour_chat,
+            )
             return
 
         try:
@@ -187,7 +196,13 @@ class ClickRouter:
                 return True
         return False
 
-    def _execute_clickable(self, clickable: dict, matched_path: str) -> None:
+    def _execute_clickable(
+        self,
+        clickable: dict,
+        matched_path: str,
+        *,
+        skip_range: bool = False,
+    ) -> None:
         interactable_id = str(clickable.get("id") or matched_path or "clickable")
 
         actions: List[Dict[str, Any]] = []
@@ -220,6 +235,12 @@ class ClickRouter:
             )
 
         approach_cfg = clickable.get("approach")
+        if skip_range:
+            # Onboarding interact: open chat here. Do not queue a walk that
+            # locked navigation would cancel, and do not apply CMS radius.
+            self._actions.execute_onclick(interactable_id=interactable_id, actions=actions)
+            return
+
         if isinstance(approach_cfg, dict) and approach_cfg.get("openOnArrival") is False:
             if self._handle_approach_only_click(clickable, click_prim, player_pos):
                 return

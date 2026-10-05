@@ -11,6 +11,9 @@ over "World"
         prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
         customData = {
             string description = "OV -2881.2, 2481.7, -4694.5 · WGS84 57.697886, 11.992392"
+            string deviceSerial = "B8A44F2106D0"
+            string publicCameraId = "ticket-office"
+            string sourceReference = "confirmed-ticket-office"
         }
     )
     {
@@ -30,6 +33,9 @@ over "World"
         prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
         customData = {
             string description = "OV -1706.1, 2485.6, -5046.9 · WGS84 57.697917, 11.992589"
+            string deviceSerial = "B8A44F0B1DE3"
+            string publicCameraId = "lobby"
+            string sourceReference = "confirmed-lobby"
         }
     )
     {
@@ -50,6 +56,9 @@ over "World"
         prepend apiSchemas = ["OmniRtxCameraAutoExposureAPI_1", "OmniRtxCameraExposureAPI_1"]
         customData = {
             string description = "OV -219.0, 2484.9, -5246.4 · WGS84 57.697935, 11.992838"
+            string deviceSerial = "B8A44F0BD6E8"
+            string publicCameraId = "lobby-other-doors"
+            string sourceReference = "confirmed-lobby-other-doors"
         }
     )
     {

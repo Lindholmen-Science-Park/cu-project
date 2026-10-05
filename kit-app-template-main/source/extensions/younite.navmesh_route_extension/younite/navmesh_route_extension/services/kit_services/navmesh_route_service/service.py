@@ -648,3 +648,78 @@ class NavMeshRouteService:
                 f"({len(out_pts)} waypoints, poiType={poi_type}{shortcut_tag})"
             )
         return apply_ok
+
+    def adopt_bird_eye_preview(
+        self,
+        route_id: str,
+        start_ref: Any,
+        end_ref: Any,
+        preview,
+    ) -> bool:
+        """Draw ``preview`` on ``route_id`` without planning again.
+
+        The preview polyline already went through the same stitch as a
+        first-person commit, including straight graph edges.
+        """
+        points = list(getattr(preview, "points", None) or [])
+        if len(points) < 2:
+            return False
+        rid = str(route_id or "default")
+        self._face_pending_routes.add(rid)
+        path_prim = f"/World/NavmeshRoutes/{_safe_prim_name(rid)}"
+        vias = list(getattr(preview, "via_points", None) or [])
+        section = getattr(preview, "corridor_section", None)
+        existing = self._routes.get(rid)
+        if existing is not None:
+            try:
+                existing.stop()
+            except Exception:
+                pass
+            self._routes.pop(rid, None)
+
+        ok = self.set_route_for_id(
+            rid,
+            start_ref,
+            end_ref,
+            path_prim=path_prim,
+            enable_periodic_recalc=True,
+            start_use_ground=True,
+            draw_path=True,
+            recalc_now_if_active=False,
+            face_direction=True,
+            auto_move=False,
+            via_points=vias,
+            corridor_section=section,
+            shortcut_eval_always=bool(
+                self._shortcuts_active and rid in SHORTCUT_ROUTE_IDS
+            ),
+        )
+        route = self._routes.get(rid)
+        if not ok or route is None:
+            return False
+        try:
+            if route._initial_task and not route._initial_task.done():
+                route._initial_task.cancel()
+        except Exception:
+            pass
+        route._initial_task = None
+
+        measure = getattr(preview, "measure", None)
+        speeds = list(getattr(preview, "segment_speeds", None) or [])
+        classes = list(getattr(preview, "segment_classes", None) or [])
+        apply_ok, out_pts, err, out_measure = route.apply_precomputed_path(
+            points,
+            measure if isinstance(measure, RouteMeasure) else None,
+            segment_speeds=speeds or None,
+            segment_classes=classes or None,
+        )
+        area = str(getattr(preview, "navmesh_area", "") or "")
+        if area:
+            route._navmesh_area_label = area
+        self._dispatch_waypoints(rid, apply_ok, out_pts, err, out_measure)
+        if apply_ok:
+            print(
+                f"[NAVMESH_ROUTE] {rid} reused bird-eye preview "
+                f"({len(out_pts)} waypoints, seat={getattr(preview, 'seat_id', '')})"
+            )
+        return apply_ok

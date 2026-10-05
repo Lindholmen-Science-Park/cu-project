@@ -199,6 +199,19 @@ def register(ctx: NavmeshWireContext) -> None:
             return
 
         if use_waypoints:
+            from ..services.kit_services.bird_eye_preview_cache import (
+                begin_seat,
+                clear as clear_seat_preview,
+            )
+
+            if end_seat and start_world is not None and end_world is not None:
+                begin_seat(
+                    str(end_seat),
+                    start_world,
+                    end_world,
+                )
+            else:
+                clear_seat_preview()
             via_points = _compute_bird_eye_waypoints(start_ref, end_ref, payload)
             try:
                 ext._bird_eye_route.clear_osm_segment()
@@ -221,6 +234,11 @@ def register(ctx: NavmeshWireContext) -> None:
             )
             return
 
+        from ..services.kit_services.bird_eye_preview_cache import (
+            clear as clear_seat_preview,
+        )
+
+        clear_seat_preview()
         composer = getattr(ext, "_route_composer", None)
         if composer is None:
             print("[navmesh_route] bird_eye_route: composer unavailable")
@@ -317,9 +335,34 @@ def register(ctx: NavmeshWireContext) -> None:
         if rid != "bird_eye":
             return
         if not payload.get("success", False):
+            # Choosing another destination stops the previous preview.
+            # That teardown is not a failed search.
+            err = str(payload.get("error") or "")
+            if err in ("stopped", "recalculating"):
+                return
             ext._bird_eye_route.clear_route()
             _dispatch_bird_eye_route_error("Bird-eye route calculation failed")
             return
+        try:
+            from ..services.kit_services.bird_eye_preview_cache import publish
+            from ..services.kit_services.route_measure.types import RouteMeasure
+
+            route = ext._svc._routes.get("bird_eye")
+            measure = None
+            if payload.get("distanceMetersBase") is not None:
+                measure = RouteMeasure(
+                    distance_meters_base=float(payload.get("distanceMetersBase") or 0),
+                    estimated_time_seconds_base=float(
+                        payload.get("estimatedTimeSecondsBase") or 0
+                    ),
+                    distance_meters_actual=payload.get("distanceMetersActual"),
+                    estimated_time_seconds_actual=payload.get(
+                        "estimatedTimeSecondsActual"
+                    ),
+                )
+            publish(route, ext._svc._navmesh_mode_name(), measure)
+        except Exception as exc:
+            print(f"[navmesh_route] bird-eye preview store failed: {exc}")
         raw_pts = payload.get("points") or []
         pts_3d = [(float(p[0]), float(p[1]), float(p[2])) for p in raw_pts if len(p) >= 3]
         if pts_3d:

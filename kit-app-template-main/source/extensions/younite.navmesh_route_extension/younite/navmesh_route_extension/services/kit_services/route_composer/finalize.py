@@ -23,12 +23,8 @@ def finalize_route(
     speeds: List[float] = []
     classes: List[str] = []
     prev_leg_kind: Optional[str] = None
-    # Leaving the arena for the street (NavMesh before the OSM leg) stays
-    # at street pace so the walk out to the plaza does not crawl. Once the
-    # route has entered OSM and comes back onto the nodemap, those later
-    # NavMesh legs are a normal indoor walk. Pure indoor routes stay at 1×.
-    has_osm = any(leg.kind == "osm" and leg.points for leg in legs)
-    seen_osm = False
+    # NavMesh legs always walk at 1×, before or after the street. Street
+    # pace belongs to the OSM leg, whose synthetic gate jumps are ``bridge``.
     for i, leg in enumerate(legs):
         pts = leg.points
         if not pts:
@@ -40,9 +36,6 @@ def finalize_route(
             polyline.extend(pts[1:])
         seg_count = max(0, len(pts) - 1)
         if leg.kind == "osm":
-            speed = OSM_SEGMENT_SPEED
-            seen_osm = True
-        elif leg.kind == "navmesh" and has_osm and not seen_osm:
             speed = OSM_SEGMENT_SPEED
         elif leg.kind == "shortcut":
             speed = SHORTCUT_SEGMENT_SPEED

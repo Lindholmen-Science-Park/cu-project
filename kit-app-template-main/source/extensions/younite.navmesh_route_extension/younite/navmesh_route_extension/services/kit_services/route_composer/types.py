@@ -31,15 +31,41 @@ NAVMESH_TOLERANCE_M = 0.50
 DEFAULT_ISLAND = "scandinavium"
 ENTRANCE_PREFIX = "nav_waypoint_entrance_"
 
+# Visitor-facing name of each NavMesh island. The id stays the routing
+# slug from the entrance prim (`scandinavium`); this is the name shown
+# in the travel pill. Add a row when a new island ships.
+ISLAND_LABELS = {
+    "scandinavium": "Scandinavium",
+}
+
+
+def island_label(island_id: Optional[str]) -> str:
+    """Display name for a NavMesh island id. Empty when unlisted."""
+    return ISLAND_LABELS.get(str(island_id or "").strip(), "")
+
 # Per-segment speed multipliers applied to ComposedRoute.segment_speeds.
 # 1.0 is the auto-mover indoor base (`PointClickAutoMover.BASE_WALK_SPEED_M_PER_S`
-# = 1.4 m/s). OSM street legs run at half the old 15 m/s city pace.
-# Pure indoor NavMesh legs stay at 1.0. Hybrid routes (any OSM leg)
-# run the NavMesh approach and the bridge handover at the street pace.
+# = 2.0 m/s; keep in sync). OSM street legs run at half the old 15 m/s city pace.
+# NavMesh legs always stay at 1.0, also on hybrid routes. Only the OSM
+# leg (including its ``bridge`` gate jumps) runs at street pace.
 OSM_TARGET_SPEED_M_PER_S = 7.5
-AUTO_MOVER_BASE_WALK_M_PER_S = 1.4
+AUTO_MOVER_BASE_WALK_M_PER_S = 2.0
 OSM_SEGMENT_SPEED = OSM_TARGET_SPEED_M_PER_S / AUTO_MOVER_BASE_WALK_M_PER_S
 NAVMESH_SEGMENT_SPEED = 1.0
+
+# ``segment_classes`` values that belong to a street leg or its handover.
+OSM_PATH_CLASSES = frozenset({
+    "bridge",
+    "pedestrian",
+    "steps",
+    "residential",
+    "arterial",
+    "highway",
+    "service",
+    "tram",
+    "light_rail",
+    "rail_heavy",
+})
 
 # Shortcut segments (entrance → exit) are not walked: the
 # ``shortcut_traversal_service`` intercepts the ``"shortcut"`` path-class
@@ -196,8 +222,11 @@ __all__ = [
     "NAVMESH_TOLERANCE_M",
     "DEFAULT_ISLAND",
     "ENTRANCE_PREFIX",
+    "ISLAND_LABELS",
+    "island_label",
     "OSM_SEGMENT_SPEED",
     "NAVMESH_SEGMENT_SPEED",
+    "OSM_PATH_CLASSES",
     "SHORTCUT_SEGMENT_SPEED",
     "DEFAULT_WALK_SPEED_M_PER_S",
     "ComposedLeg",

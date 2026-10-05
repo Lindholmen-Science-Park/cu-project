@@ -128,16 +128,21 @@ ENV
     nohup /opt/goteverse/stream-supervisor.sh >/var/log/goteverse-supervisor.log 2>&1 &
   fi
 
-  # Colocated TTS/STT on the same GPU as Kit causes CUDA contention / stream
-  # instability. Keep speech packages on the AMI but do not start them here.
-  # Re-enable only with dedicated speech GPU capacity (see speech-services/STACK.md).
+  # Chatterbox and the large Whisper model stay off. They contend with Kit
+  # for the GPU. CPU Piper + Faster Whisper small listens on 0.0.0.0:8088,
+  # which CloudFront /speech/v1 rewrites to.
   systemctl stop goteverse-speech 2>/dev/null || true
   systemctl disable goteverse-speech 2>/dev/null || true
   systemctl mask goteverse-speech 2>/dev/null || true
   mkdir -p /opt/goteverse/config
   echo "disabled=$(date -u +%Y-%m-%dT%H:%M:%SZ) reason=gpu_contention_with_kit" \
     >/opt/goteverse/config/speech-disabled || true
-  echo "colocated goteverse-speech left stopped (Kit-only GPU)"
+  if [ -f /opt/goteverse/speech-services/systemd/goteverse-speech-cpu.service ]; then
+    cp /opt/goteverse/speech-services/systemd/goteverse-speech-cpu.service /etc/systemd/system/goteverse-speech-cpu.service
+    systemctl daemon-reload
+    systemctl enable goteverse-speech-cpu
+    systemctl restart goteverse-speech-cpu
+  fi
 else
   echo "Missing /opt/goteverse/start-streaming.sh. AMI bootstrap is incomplete."
   WORKER_STATUS="error"

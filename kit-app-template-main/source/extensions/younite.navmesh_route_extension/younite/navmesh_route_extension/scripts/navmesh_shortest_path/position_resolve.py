@@ -131,6 +131,23 @@ def get_ground_position(stage, prim_path: str) -> "Gf.Vec3d":
     return world_pos
 
 
+def _tutorial_spawn_ref(stage, ref: str) -> str:
+    """Rewrite nav-tour spawn leaves to the session child under the guide."""
+    leaf = str(ref or "").rstrip("/").rsplit("/", 1)[-1]
+    if leaf not in ("tutorial_spawnpoint", "tutorial_meet_spawnpoint"):
+        return ref
+    try:
+        from younite.interactions_extension.services.kit_services.config_loader.session_spawn_authoring import (
+            resolve_tutorial_spawn_path,
+        )
+    except Exception:
+        return ref
+    try:
+        return resolve_tutorial_spawn_path(stage, ref)
+    except Exception:
+        return ref
+
+
 def resolve_position(stage, ref: Vec3Ref, *, use_ground: bool = False) -> "Gf.Vec3d":
     """
     Resolve a start/end reference into a world position.
@@ -139,5 +156,6 @@ def resolve_position(stage, ref: Vec3Ref, *, use_ground: bool = False) -> "Gf.Ve
     - vec / sequence: treated as world position
     """
     if isinstance(ref, str):
+        ref = _tutorial_spawn_ref(stage, ref)
         return get_ground_position(stage, ref) if use_ground else get_world_translation(stage, ref)
     return _to_gf_vec3d(ref)

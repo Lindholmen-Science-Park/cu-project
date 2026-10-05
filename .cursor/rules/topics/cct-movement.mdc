@@ -1,5 +1,5 @@
 ---
-description: PhysX CCT movement — WASD/joystick, auto-move walk 1.4 m/s, jump, PlayerUpdateLoop, WebRTC keyboard focus.
+description: PhysX CCT movement — WASD/joystick, auto-move walk 2.0 m/s, jump, PlayerUpdateLoop, WebRTC keyboard focus.
 globs:
   - "**/physx_bootstrap*"
   - "**/keyboard_mouse_input*"
@@ -25,7 +25,7 @@ The player can move using **point-and-click** (no physics), **WASD keyboard**, o
 - WebRTC: the `<video>` element **must** have keyboard focus for WASD. Auto-move is `PointClickAutoMover` along a polyline (`navigation_orchestrator`).
 - Jump is Space → `KeyboardMouseInput`. Do not duplicate CCT in a second extension.
 - Idle FP point-and-click continuous hold-swipe: hold + vertical swipe → `point-click-position-adjust.mdc` (not CCT, not auto-move polyline).
-- Indoor auto-move base is `BASE_WALK_SPEED_M_PER_S = 1.4` in `auto_mover.py` (metre stage). The dev Movement Speed slider is a **multiplier** on that (and on WASD `BASE_CCT_SPEED = 5.0`). Seat / POI / exit auto-move share the same mover.
+- Indoor auto-move base is `BASE_WALK_SPEED_M_PER_S = 2.0` in `auto_mover.py` (metre stage). Keep `AUTO_MOVER_BASE_WALK_M_PER_S` in `route_composer/types.py` equal so `OSM_SEGMENT_SPEED` stays ~7.5 m/s. The dev Movement Speed slider is a **multiplier** on that (and on WASD `BASE_CCT_SPEED = 5.0`). Seat / POI / exit auto-move share the same mover.
 - OSM street legs stay ~7.5 m/s via `OSM_SEGMENT_SPEED` (`7.5 / 1.4`) — `route-composer.mdc` / `osm-route-overlay.mdc`. The NavMesh walk out to that street uses the same pace. After the route comes back onto the nodemap, speed returns to the indoor 1× base. Do not raise the indoor base to restore OSM pace.
 - Casual FP point-click: must hit walkable NavMesh in 3D (`PATHFIND_CLICK_ON_MESH_M` = 0.50 m); wall/counter collider → no walk (`ignored_click:off_navmesh`). Path length cap `PLAYER_CLICK_MAX_PATH_M` = **25 m** — `navmesh-path-refinement.mdc`. Rich-media medium-range walks use approach floor snap — `interactions-approach.mdc`.
 
@@ -171,13 +171,13 @@ WASD/joystick **first-person CCT** is different: `FirstPersonCctMover` writes `c
 
 ### Auto-move ease-in / ease-out
 
-`PointClickAutoMover` scales each frame's **walk** time budget by a **smoothstep** factor from distance along the route (XZ polyline):
+`PointClickAutoMover` scales each frame's **walk** time budget:
 
-- **`EASE_IN_ZONE_DISTANCE_CM`** (default 120) — acceleration ramp at start; capped to 15% of route length on very short paths.
-- **`EASE_OUT_ZONE_DISTANCE_CM`** (default 450) — deceleration ramp at end; capped to 50% of route length on short paths (`cap_out_frac=0.5`).
-- **`EASE_MIN_SPEED_SCALE`** (default 0.05) — floor so the character never fully freezes at t=0.
+- **`EASE_IN_TIME_S`** (default 0.6) — **time-based** smoothstep acceleration since the walk (or a fresh path / Play) started. Not distance-based: a distance ramp from near-zero speed barely covers distance and crawls for seconds.
+- **`EASE_OUT_ZONE_DISTANCE_M`** (default 4.5) — **constant-deceleration** braking, speed ∝ sqrt(remaining / zone); capped to 50% of route length on short paths.
+- **`EASE_MIN_SPEED_SCALE`** (default 0.05) — floor so the character never fully freezes.
 
-Applies to **walk speed only** on navmesh/OSM polylines (not camera yaw or click face-turn). **`FINAL_ARRIVE_THRESHOLD_CM`** (default 10) on the last waypoint so ease-out is not cut short by the normal 50 cm arrive snap. Tune in **`auto_mover.py`** (hot-reload on save). Shared math: **`ease_helpers.ease_scale_traveled`**.
+Applies to **walk speed only** on navmesh/OSM polylines (not camera yaw or click face-turn). Only the **last** waypoint snaps (`FINAL_ARRIVE_THRESHOLD_M`, 0.10 m). Intermediate waypoints never snap: the time-budget walk lands on each vertex at walk speed. A 0.5 m intermediate snap hitched at every vertex and silently boosted speed. Tune in **`auto_mover.py`** (hot-reload on save).
 
 ### Click-to-navigate face-turn
 
@@ -214,7 +214,7 @@ The UI speed slider affects all movement modes: **WASD**, **joystick** (CCT-base
 | Mode | Where speed is read | Mechanism |
 |------|-------------------|-----------|
 | WASD / Joystick | `ControlState.speed` | CCT's built-in `update_movement` reads `state.speed * dt` each **physics** step; base **5 m/s** (`BASE_CCT_SPEED`) × slider |
-| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **1.4 m/s** (`BASE_WALK_SPEED_M_PER_S`); **1.2 m** ease-in, **4.5 m** ease-out (smoothstep, min 5% speed) |
+| Point-and-click | `_movement_speed_multiplier` | `PointClickAutoMover.update(dt)` — time budget `dt` × ease scale × `get_speed_multiplier()` × base **2.0 m/s** (`BASE_WALK_SPEED_M_PER_S`); **0.6 s** time-based ease-in, **4.5 m** constant-deceleration ease-out (min 5% speed) |
 | Bird-eye (finger drag-pan) | — | World-locked (`world-grab.mdc`); ignores movement-speed and pan-speed sliders |
 | Bird-eye (WASD) | `_movement_speed_multiplier` | `BirdEyeUsdTranslateMover` with `BIRD_EYE_SPEED_MULT_LEGACY` (8.0) |
 

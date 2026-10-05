@@ -47,6 +47,8 @@ export interface RemoteVideoPointerGesturesParams {
     navTourStep?: NavTourStep | null;
     onNavTourLookDrag?: () => void;
     onNavTourLookEnd?: () => void;
+    /** Move-step tap on the stream — scripted walk, not a free ground pick. */
+    onNavTourMoveTap?: () => void;
     /** Idle first-person point-and-click — hold then swipe up/down to nudge on NavMesh. */
     positionAdjustEnabled?: boolean;
     /** Localized hint while position-adjust mode is active (WCAG status). */
@@ -94,6 +96,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        onNavTourMoveTap,
         positionAdjustEnabled = false,
         positionAdjustHint = '',
     } = p;
@@ -123,6 +126,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
                 navTourStep: navTourStep ?? null,
                 onNavTourLookDrag,
                 onNavTourLookEnd,
+                onNavTourMoveTap,
             });
         }
 
@@ -283,12 +287,19 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
             setWorldGrabCursor(video, false);
             try { video.releasePointerCapture(evt.pointerId); } catch { /* optional */ }
 
+            // Move step: any press on the floor starts the scripted walk.
+            // A few pixels of movement used to count as a drag and drop the tap.
+            if (navTourStep === 'move') {
+                if (wasWorldGrab) sendWorldGrabEnd(sendCustomMessage);
+                onNavTourMoveTap?.();
+                return;
+            }
             if (wasDragging) {
                 if (wasWorldGrab) sendWorldGrabEnd(sendCustomMessage);
                 if (navTourStep === 'look') onNavTourLookEnd?.();
                 return;
             }
-            if (navTourStep === 'look' || navTourStep === 'move') return;
+            if (navTourStep === 'look') return;
             pickAt(startX, startY);
         };
 
@@ -345,6 +356,7 @@ export function useRemoteVideoPointerGestures(p: RemoteVideoPointerGesturesParam
         navTourStep,
         onNavTourLookDrag,
         onNavTourLookEnd,
+        onNavTourMoveTap,
         immersiveMediaOverlayOpen,
         pointerGesturesDisabled,
         positionAdjustEnabled,

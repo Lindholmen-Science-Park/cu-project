@@ -134,6 +134,29 @@ const CamerasSubmenu: React.FC<Props> = ({ onCameraChange: onCameraChangeProp, c
                 </div>
             )}
 
+            <h4 className="controls-subtitle" style={{ marginTop: 10 }}>CU venue map (dev)</h4>
+            <p className="controls-menu-hint">
+                When enabled, the venue map Sensory data sheet can pick a time period.
+                Off leaves Live only, which is what the citizen UI shows.
+            </p>
+            <div className="controls-menu-buttons">
+                <button
+                    type="button"
+                    className={`controls-menu-button ${ctrl.cuSensoryTimePeriodEnabled ? 'active' : ''}`}
+                    onClick={() => {
+                        ctrl.handleCuSensoryTimePeriodToggle();
+                        closeMenu();
+                    }}
+                >
+                    <div className="controls-button-icon">{ctrl.cuSensoryTimePeriodEnabled ? '📅' : '⏱️'}</div>
+                    <span>
+                        {ctrl.cuSensoryTimePeriodEnabled
+                            ? 'Sensory time period ON'
+                            : 'Sensory time period OFF'}
+                    </span>
+                </button>
+            </div>
+
             <h4 className="controls-subtitle" style={{ marginTop: 10 }}>Camera Data Visualization</h4>
             <div className="control-mode-toggle">
                 <button

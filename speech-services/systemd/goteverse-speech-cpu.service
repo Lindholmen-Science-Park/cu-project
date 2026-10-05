@@ -1,0 +1,20 @@
+[Unit]
+Description=Goteverse CPU speech (Piper TTS and Whisper small STT)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/goteverse/speech-services
+Environment=HOME=/home/ubuntu
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/goteverse/speech-services/scripts/run_cpu_speech.sh
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

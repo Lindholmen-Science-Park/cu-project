@@ -22,7 +22,7 @@ Single A → B walkable pathfinder used by **every** route in the engine — `pl
 - `allow_osm_bridge=False` runs only `_same_navmesh`. Threaded `player` clicks pass `True` for `birdEye`, or for one OSM-overlay handoff (click the route mesh while on NavMesh, or click NavMesh while standing off it). Overlay visibility alone does not enable bridging.
 - OSM mode is `NavMeshModeCache.get_active_mode()` (fallback `"walking"`). No per-compose `mode=` kwarg; dev `osmNavigateSetMode` does not go through the composer.
 - `FeatureCommandsService` and `navmesh_route_extension` share `get_route_composer()` so the mode cache stays consistent.
-- OSM street legs use `OSM_SEGMENT_SPEED = 7.5 / 1.4` (~7.5 m/s). On a hybrid route the NavMesh approach *out* to the street uses that same pace. Nodemap legs *after* the OSM bridge (city → seat / toilet / quiet zone) stay `1.0` × the 1.4 m/s auto-mover base (`cct-movement.mdc`). Overlay walk speed aliases this constant (`osm-route-overlay.mdc`).
+- OSM street legs use `OSM_SEGMENT_SPEED = 7.5 / AUTO_MOVER_BASE_WALK_M_PER_S` (2.0, ~7.5 m/s). On a hybrid route the NavMesh approach *out* to the street uses that same pace. Nodemap legs *after* the OSM bridge (city → seat / toilet / quiet zone) stay `1.0` × the 2.0 m/s auto-mover base (`cct-movement.mdc`). Overlay walk speed aliases this constant (`osm-route-overlay.mdc`).
 - Player start (`start_use_ground`) is a **short** downward PhysX ray from the prim (0.50 m / 5 m). Do not leave leftover centimetre `50` / `500` — the ray starts above indoor roofs and Recast cannot connect roof→floor.
 
 ## Key files

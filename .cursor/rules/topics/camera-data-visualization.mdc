@@ -1,5 +1,5 @@
 ---
-description: Camera data viz — heatmap, point cloud, sphere tracker on camera footprint, web UI toggles.
+description: Camera data viz — heatmap, point cloud, sphere tracker, and CU venue-map crowd/sound squares.
 status: stable
 ---
 
@@ -12,16 +12,20 @@ Visual overlays (heatmap density map, point cloud, sphere tracker) projected ont
 
 ## Invariants
 - Visualization only — independent of camera NavMesh cost areas (`camera-navmesh-areas.mdc`). Heatmap and density cloud are mutually exclusive; sphere tracker can run with either. Those three stay on `camera_main_entrance_exit` and `mqtt_messages.json`.
-- Venue-map overlay streams a density grid over WebRTC — no USD prims (`venue-map.mdc` sensory). Only `camera_cctv_*` with `deviceSerial`. The recorded test-camera clip is not on this map. Live is the last 5 minutes, refreshed about once a minute. Time period is up to 7 Stockholm dates within 90 days, fetched once, one page per day. Counts are people per square metre, the same bands on every camera: ≤1 low, 2–3 medium, ≥4 high. Each tracker id counts once per 30 s, and the metre keeps the busiest moment. The map draws 3 m patches; each patch uses the busiest metre inside it, so a queue reads as an area.
-- Each tracker pixel is placed in the camera's 1920×1080 frame on the ground, dropped past 48 m, then kept only inside that camera's footprint. A window can still leave a patch just outside the wall. One flat `cameraDataVisualizationMapOverlay` message per camera; the first has `reset: true` and the web hook merges the rest by `layerId`. A nested `overlays[]` payload is large enough that the livestream drops it.
+- Venue-map overlay streams crowd and sound grids over WebRTC — no USD prims (`venue-map.mdc` sensory). Every `/World` Camera with `customData.deviceSerial` (CCTV 01–07 plus the three entrance cameras). Live is the last 5 minutes of tracker rows and 10 minutes of sound, refreshed about once a minute, up to 2 pages per camera. A time period is up to 7 Stockholm dates within 90 days: one tracker page (1000 rows) per camera per day, plus one sound page for the whole span. Both are drawn the same way as Live — the busiest moment in each square, not an average.
+- Crowd is people per square metre. A tracker id counts once per 30 s, and the metre keeps its busiest moment. The map draws 3 m patches; each patch uses the busiest metre inside it. Bands are the same on every camera: ≤1 low, 2–3 medium, ≥4 high. Sound paints that camera's LEQ (dB) on every patch inside the footprint: <55 low, 55–70 medium, ≥70 high. Entrance cameras have tracker data and no microphones.
+- Feet are the DataQ box bottom (`bx`/`by`, else `x + w/2`, `y + h`) in a 0–1000 frame, raycast onto `footprint.ground_y`, dropped past 48 m, then kept inside that camera's hull. A track with `maxSpeed <= 0` and `age > 600` s is dropped. One flat `cameraDataVisualizationMapOverlay` message per layer (`kind:cameraId`); the first has `reset: true` and the web merges the rest by `layerId`. A nested `overlays[]` payload is large enough that the livestream drops it. Overlapping cameras keep the higher cell.
+- The hourly estimate chart component stays in the web tree and is commented out of `VenueMapSensorySheet`. Do not schedule `_build_map_estimate`, `profile_for`, or `fetch_slices` while it is paused. An `hour` on the map request is ignored.
 
 ## Key files
-- `younite.camera_data_visualization_extension/` (`heatmap_runner.py`, `density_cloud_runner.py`, `playback_runner.py`, `map_overlay_runner.py`)
+- `younite.camera_data_visualization_extension/` (`heatmap_runner.py`, `density_cloud_runner.py`, `playback_runner.py`, `map_overlay_runner.py`, `sensory_estimate.py`, `extension.py`)
 - `camera_footprint.py`
 
 ## Do not
-- Feed viz meshes into the bake orchestrator, or hardcode a second heatmap, density-cloud, or tracker camera. Map overlay may discover `camera_cctv_*`.
-- Use `zoneinfo` for the venue day. Kit Python has no `tzdata`. The Stockholm day uses the EU summer-time offset in `map_overlay_runner.py`.
+- Feed viz meshes into the bake orchestrator, or hardcode a second heatmap, density-cloud, or tracker camera. Map overlay discovers every `/World` Camera with `deviceSerial`.
+- Use `zoneinfo` for the venue day. Kit Python has no `tzdata`. The Stockholm day uses the EU summer-time offset in `sensory_estimate.py`.
+- Average a time period, or page past one tracker page per camera per day. A longer period should add squares, and extra pages are what made the fetch slow.
+- Start the hourly estimate fetch or bar calculation while that chart is commented out of the sheet.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -166,11 +170,11 @@ State in `useEnvironmentHandlers.ts`: `cameraDataVizMode` (`off` | `heatmap` | `
 | `cameraDataVisualizationHeatmapTimeline` | `{ playback: "timeline", binCount, bins: [{ index, activity, label }], fullClipActivity, selectedStartBin, selectedEndBin }` |
 | `cameraDataVisualizationTrackerStatus` | `{ active }` |
 | `cameraDataVisualizationStats` | `{ current, unique_last_1m, avg_concurrent_1m, traffic_level }` |
-| `cameraDataVisualizationMapOverlay` | `{ active, cameraId?, bbox?, hullXz?, gridW?, gridH?, values? }` — uint8 density grid, row-major |
+| `cameraDataVisualizationMapOverlay` | `{ active, reset?, layerId, kind: "crowd"\|"sound", cameraId, bbox, hullXz, gridW, gridH, values, unit }` — people/m² or dB, row-major. First message of a burst has `reset: true`. |
 
 ## Venue map (CU production)
 
-`VenueMapPanel` **Sensory data** sheet starts `map_overlay` for the placed CCTV cameras only. Each layer places that camera's tracker pixels on the ground (1920×1080 frame, hits past 48 m dropped) and bins them. **Live** fetches the last 5 minutes and the web asks again about once a minute (`refresh: true`). **Time period** fetches each Stockholm date from `day` through `end`, at most 7 days and not older than 90, once, one page per day. Kit sends one flat message per layer; the web merges them. See `venue-map.mdc`.
+`VenueMapPanel` **Sensory data** starts `map_overlay` for every `/World` camera with `deviceSerial`. Crowd and sound are separate layers, drawn as in the invariants above. **Live** is the last few minutes and the web asks again about once a minute (`refresh: true`). **Time period** (Cameras dev flag, session default on) is each Stockholm date from `day` through `end`. The hourly chart UI is commented out and must not be fetched. See `venue-map.mdc`.
 
 ## Interaction with other camera features
 

@@ -123,7 +123,9 @@ export function getSpeechServiceBaseUrl(): string {
             return trimTrailingSlash(window.location.origin);
         }
         if (hostname && !isLoopback) {
-            return `http://${hostname}:8088`;
+            // Same origin so the office viewer can proxy /speech/v1 through the
+            // port that is already forwarded to the phone. The gateway stays on 8088.
+            return trimTrailingSlash(window.location.origin);
         }
     }
 
