@@ -11,7 +11,10 @@
       "clipStartTimeCode": 0,
       "clipEndTimeCode": 400,
       "clipTimeCodesPerSecond": 24,
-      "matchEventIds": ["6fcab61f-c45f-4e9f-8a48-c49a52ffef9a"]
+      "matchEventIds": [
+        "75708030-986d-4713-bedf-73e27d217997",
+        "6fcab61f-c45f-4e9f-8a48-c49a52ffef9a"
+      ]
     }
   }
 }

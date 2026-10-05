@@ -61,7 +61,7 @@ Large pre-authored Nucleus USD packs shown when a matching CMS event is selected
 | `payloadPrimPath` | `/HorseShow_Main` |
 | `localClipPlayback` | `true` |
 | Clip range | `0`–`400` @ `24` (`clipStartTimeCode` / `clipEndTimeCode` / `clipTimeCodesPerSecond`) |
-| CMS match | event id `6fcab61f-c45f-4e9f-8a48-c49a52ffef9a` (**Copy of Gothenburg Horse Show 2026**). Exact id only — original `a4be4bcf-…` / name substring no longer mounts the pack. |
+| CMS match | default **Gothenburg Horse Show** `75708030-986d-4713-bedf-73e27d217997`, plus disabled **Gothenburg Horse Show 2026 - dev** `6fcab61f-c45f-4e9f-8a48-c49a52ffef9a`. Exact ids only. **No event** does not mount the pack. |
 | Local skip | `.env` `EVENT_SCENE_LAYERS_ENABLED=0` — missing/`1` mounts (production omit) |
 
 Upload the whole `HorseShowEvent_optimized/` folder to Nucleus `/Projects/CU/Events/HorseShowEvent_optimized/` (`HorseShowEvent_Main01A.usd` + `Assets/`). Open **Main01A** in Composer (no Git wrapper). Same filename drop-in keeps JSON; rename the USD → update `payloadAsset`.

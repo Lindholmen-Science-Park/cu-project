@@ -455,7 +455,7 @@ Normalizer: `placement + media + presentation + kind_defaults[kind] → interact
 - [ ] Changing event shows “Changing event…” until bake finishes; toilets / quiet / kiosks / elevators follow selected event (no engine fallback)
 - [ ] CMS event with `kind: kiosk` rows (`enabled: true`) → venue map Food & drinks → Kiosk pins + optional proximity coin pills — see `cms-kiosks.mdc`
 - [ ] CMS event with `kind: elevator` rows (`enabled: true`) → per-floor proximity coins + **Use elevator** floor ride; disabled/absent row → no coins and no routing through that lift — see `cms-elevators.mdc`
-- [ ] **Copy of Gothenburg Horse Show 2026** selected → `/World/HorseShowEvent` visible when pack is pulled and `EVENT_SCENE_LAYERS_ENABLED` is not `0`; horses/rider loop on the course (EventClipPlayer); original Horse Show event does not mount the pack — `cms-event-scene-layers.mdc`
+- [ ] Default **Gothenburg Horse Show** (`75708030-986d-4713-bedf-73e27d217997`) selected → `/World/HorseShowEvent` visible when pack is pulled and `EVENT_SCENE_LAYERS_ENABLED` is not `0`; horses/rider loop on the course (EventClipPlayer). Disabled **Gothenburg Horse Show 2026 - dev** (`6fcab61f-…`) also mounts. **No event** does not — `cms-event-scene-layers.mdc`
 - [ ] Stage opens without Horse Show Nucleus content (no crash; one `[cms:event_scene] optional asset not pulled` log)
 
 ---
