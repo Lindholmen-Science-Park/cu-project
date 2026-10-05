@@ -240,7 +240,9 @@ def make_dot_material(stage, mat_path, color):
 
 def _stage_wgs84_geo_block(x: float, y: float, z: float) -> dict:
     """Lat, lon, and stage Y. Same frame as Gate waypoint placement."""
-    from younite.external_wayfinding_extension.gate_frame import usd_to_wgs84_rh
+    from younite.usd_viewer_stage_core_extension.services.core_services.gate_frame import (
+        usd_to_wgs84_rh,
+    )
 
     lon, lat, height = usd_to_wgs84_rh(x, y, z)
     return {
