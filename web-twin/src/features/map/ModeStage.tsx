@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { CmsPin } from '../../services/cmsRows';
 import { CesiumCityView } from '../map/CesiumCityView';
@@ -71,6 +72,9 @@ export function ModeStage({
   onPickGround,
   gateGraph = null,
 }: ModeStageProps) {
+  const { t } = useTranslation();
+  const [liveVehicles, setLiveVehicles] = useState(true);
+  const showLiveVehicles = liveVehicles && mode !== 'venue';
   const [mapCamera, setMapCamera] = useState<MapCameraId>(cameraForMode(mode));
   const [venueMounted, setVenueMounted] = useState(mode === 'venue');
   const [venueVisible, setVenueVisible] = useState(mode === 'venue');
@@ -119,9 +123,22 @@ export function ModeStage({
     };
   }, [mode, mapEnabled, cityEngine]);
 
+  const liveToggle = mode === 'venue' ? null : (
+    <button
+      type="button"
+      className="vt-live-toggle"
+      aria-pressed={liveVehicles}
+      onClick={() => setLiveVehicles((on) => !on)}
+    >
+      {t('map.liveVehicles')}
+    </button>
+  );
+
   if (!mapEnabled) {
     return (
-      mode === 'venue' ? (
+      <>
+      {liveToggle}
+      {mode === 'venue' ? (
       <VenueView
         pins={pins}
         onSelectPin={onSelectPin}
@@ -146,6 +163,7 @@ export function ModeStage({
           onChooseMapPoint={onChooseMapPoint}
           routePicking={routePicking}
           showRoute
+          showLiveVehicles={showLiveVehicles}
         />
       ) : (
         <MapView
@@ -159,8 +177,10 @@ export function ModeStage({
           onChooseMapPoint={onChooseMapPoint}
           routePicking={routePicking}
           showRoute
+          showLiveVehicles={showLiveVehicles}
         />
-        )
+        )}
+      </>
       );
   }
 
@@ -188,6 +208,7 @@ export function ModeStage({
               onChooseMapPoint={onChooseMapPoint}
               routePicking={routePicking}
               showRoute={mapInteractive}
+              showLiveVehicles={showLiveVehicles}
             />
           )
         ) : (
@@ -204,9 +225,11 @@ export function ModeStage({
             onChooseMapPoint={onChooseMapPoint}
             routePicking={routePicking}
             showRoute={mapInteractive}
+            showLiveVehicles={showLiveVehicles}
           />
         )}
       </div>
+      {liveToggle}
       {venueMounted ? (
         <div className={`mode-stage__venue${venueVisible ? ' is-visible' : ''}`} aria-hidden={!venueVisible || undefined}>
           <VenueView

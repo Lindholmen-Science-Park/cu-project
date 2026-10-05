@@ -5,8 +5,10 @@ import type { CmsPin } from '../../services/cmsRows';
 import { readWebTwinEnv } from '../../services/env';
 import { SKANDINAVIUM_WGS84 } from '../../services/worldToWgs84';
 import type { PlayerPose, WalkingRoute } from '../navigation/routeTypes';
+import { clearCesiumVehicles, isVehicleEntityId, syncCesiumVehicles } from './cesiumVehicles';
 import { loadCesium, type CesiumNamespace, type CesiumViewer } from './cesiumLoader';
 import { CITY_MAP_CAMERA } from './mapCameras';
+import { bindVehicleStream, type MapBounds } from '../../services/vtLabsStream';
 
 type CesiumCityViewProps = {
   pins: CmsPin[];
@@ -17,6 +19,7 @@ type CesiumCityViewProps = {
   playerPose: PlayerPose;
   onChooseMapPoint?: (point: { lon: number; lat: number }) => void;
   routePicking?: boolean;
+  showLiveVehicles?: boolean;
 };
 
 const CITY_HEIGHT_M = 1600;
@@ -52,7 +55,12 @@ function paintScene(
   showRoute: boolean,
   playerPose: PlayerPose,
 ) {
-  viewer.entities.removeAll();
+  const drop = [];
+  for (const entity of viewer.entities.values) {
+    if (isVehicleEntityId(entity.id)) continue;
+    drop.push(entity);
+  }
+  for (const entity of drop) viewer.entities.remove(entity);
   const marker = pinMarkerImage();
   if (showPins) {
     for (const pin of pins) {
@@ -117,6 +125,7 @@ export function CesiumCityView({
   playerPose,
   onChooseMapPoint,
   routePicking = true,
+  showLiveVehicles = false,
 }: CesiumCityViewProps) {
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -206,6 +215,7 @@ export function CesiumCityView({
           const picked = viewer.scene.pick(movement.position);
           const id = picked?.id?.id;
           if (typeof id === 'string') {
+            if (isVehicleEntityId(id)) return;
             const pin = pinsRef.current.find((item) => item.id === id);
             if (pin) {
               onSelectPinRef.current(pin);
@@ -243,6 +253,37 @@ export function CesiumCityView({
     if (!viewer || !Cesium || phase !== 'ready') return;
     paintScene(Cesium, viewer, pins, showPins, route, showRoute, playerPose);
   }, [pins, showPins, route, showRoute, playerPose, phase]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = window.Cesium;
+    if (!viewer || !Cesium || phase !== 'ready' || !showLiveVehicles) {
+      if (viewer && phase === 'ready') clearCesiumVehicles(viewer);
+      return undefined;
+    }
+    const bounds = (): MapBounds | null => {
+      const rect = viewer.camera.computeViewRectangle();
+      if (!rect) return null;
+      return {
+        north: Cesium.Math.toDegrees(rect.north),
+        south: Cesium.Math.toDegrees(rect.south),
+        east: Cesium.Math.toDegrees(rect.east),
+        west: Cesium.Math.toDegrees(rect.west),
+      };
+    };
+    const stop = bindVehicleStream({
+      getBounds: bounds,
+      subscribeMoves: (onMove) => {
+        viewer.camera.moveEnd.addEventListener(onMove);
+        return () => viewer.camera.moveEnd.removeEventListener(onMove);
+      },
+      onVehicles: (vehicles) => syncCesiumVehicles(Cesium, viewer, vehicles),
+    });
+    return () => {
+      stop();
+      clearCesiumVehicles(viewer);
+    };
+  }, [showLiveVehicles, phase]);
 
   return (
     <div className="cesium-city">

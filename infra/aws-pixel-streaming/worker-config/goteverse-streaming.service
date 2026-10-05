@@ -1,0 +1,16 @@
+[Unit]
+Description=Goteverse Kit streaming
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/goteverse/start-streaming.sh
+
+[Service]
+Type=simple
+ExecStartPre=/opt/goteverse/prepare-worker-runtime.sh
+ExecStart=/opt/goteverse/stream-supervisor.sh
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target
