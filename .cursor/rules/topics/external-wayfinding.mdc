@@ -24,7 +24,7 @@ status: stable
 
 ## Invariants
 - Dev kit only. **Gate nodemap navigation** (Dev → Navigation), when ON, sends player and destination WGS84 to Gate `/route` and stitches the returned coordinates on our NavMesh (`via_points`). Our `navigation_graph.json` is the fallback if the API fails. List ETAs stay on our graph. Does **not** publish to `WorldStateSyncService`.
-- Gate API is WGS84 lon/lat + **RH2000** `z` (`x` = longitude, `y` = latitude). The debug panel fields are latitude, longitude, and RH2000, sent as EPSG:4326. Does not work in bird-eye. Start defaults to the live player (same lat/lon and stage Y as Gate nodemap navigation). Typed start fields are empty. There is no sample start.
+- Gate API is WGS84 lon/lat + **RH2000** `z` (`x` = longitude, `y` = latitude). Player and seat stage XYZ become that lat/lon through `gate_frame.usd_to_wgs84_rh` (inverse of `wgs84_rh_to_usd`). Cesium `usd_to_latlon` is a different map and shifts a seat onto the wrong row. `z` is stage Y. The debug panel fields are latitude, longitude, and RH2000, sent as EPSG:4326. Does not work in bird-eye. Start defaults to the live player. Typed start fields are empty. There is no sample start.
 - **Start `z` is not matched like destination `z`.** Sending the player’s walkable height (`5.28 m` in Gate’s own shortest-path tool; `5.08 m` on the A-6-9 call) returns a first node at **8+ m**. The enriched graph already has entrance-level nodes at about **4.6–5.8 m** in that same area (foyer node 455 is `6.42 m`; the snapped node was **13678** at `8.55 m`, ~14 m away and ~3.5 m up). The destination height is applied as the floor we sent. The start height is not: the same number does not select those entrance nodes. Reading: Gate treats the sent start height against some other zero, not as the absolute height stored on the entrance nodes. Do not offset our payload to chase it.
 - **No inside/outside test.** A start outside the stadium, off to the side of the arena rather than at the entrance, snaps to the geometrically nearest node within the ~50 m limit. That node need not be a door. Gate does not know the player is outside, so the route can enter through a side wall or concourse node instead of an entrance. The forecourt graph is sparse; nearest wins. Web Twin already forces plaza starts onto the front-door connector. This dev toggle does not.
 
@@ -36,6 +36,7 @@ status: stable
 - Feed Gate polylines into `RouteComposer` except through the dev **Gate nodemap navigation** toggle (`gateNodemapToggle`), which supplies via points only.
 - Publish Gate results to `WorldStateSyncService`.
 - POST raw EPSG:5845 — convert to WGS84 first.
+- Build the Gate `/route` lat/lon with Cesium `usd_to_latlon`. Use `usd_to_wgs84_rh`. Cesium remains the globe and city-imagery georeference.
 - Add a start-height offset on our side. The 5 m → 8 m snap is Gate’s datum, observed in their tool and in our log. Leave the sent `z` as stage Y. Do not snap it onto the NavMesh.
 - Load a local Gate node graph or draw it in the stage. There is no Show Gate nodes action.
 - Replace a returned waypoint with a packed node, thin the list, or drop endpoints. The API coordinate list is the via list and the debug spheres.
@@ -99,7 +100,7 @@ The debug panel sends longitude, latitude, and RH2000 (`crs_to_wgs84.py` passes 
 | **City tiles + stadium** | **RH2000** on authored meshes | Raised above glitchy Cesium terrain |
 | **Gate API `z`** | **RH2000** on their node graph | Must match floor, not ellipsoid height |
 
-**Horizontal:** Gate's lat/lon + our `GeoCoordinateService` ENU are close near Gothenburg for many nodes, but our **manual `/World/Skandinavium` translate/yaw** does not match Gate's city-aligned stadium graph — expect aisle offset until the CBO-aligned model ships or a calibration layer is added.
+**Horizontal:** `/route` lat/lon is `usd_to_wgs84_rh` of the stage point. That is the inverse of `wgs84_rh_to_usd`, which is how returned nodes are drawn. Cesium `usd_to_latlon` of the same chair is about 1.5 m off at the bowl (A-6-9 landed on Gate's A-8-9). Do not use it for this request.
 
 **Vertical:** Do **not** send `usd_to_latlon` ellipsoid height as API `z`. Use the bridges below. Marker Y comes from RH2000 via the CU_DT bridge, not from Cesium ellipsoid height.
 
@@ -112,7 +113,7 @@ The debug panel sends longitude, latitude, and RH2000 (`crs_to_wgs84.py` passes 
 | Input | Conversion |
 |-------|------------|
 | WGS84 lat, lon, H | `geo_block_to_api_point()` → `{ x: lon, y: lat, z: H }` (EPSG:4326 passthrough) |
-| **Player start** (default) | `_player_start_api_point()` → `gate_nav._usd_to_api`: lat/lon from the georeference, `z` = player stage Y. Same point as Gate nodemap navigation. No floor snap |
+| **Player and seat stage XYZ** | `gate_nav._usd_to_api` → `usd_to_wgs84_rh`: lon/lat in the Gate frame, `z` = stage Y. Same conversion for nodemap navigation and the debug panel’s player start. No floor snap. Not Cesium `usd_to_latlon` |
 
 ### API waypoints → USD (visualization and nav vias)
 
@@ -128,7 +129,7 @@ The debug panel sends this unless the player-start checkbox is off. There is no 
 
 1. **Reject bird's-eye** (`/younite/camera/viewType` = `birdEye`).
 2. Player world XYZ from `PlayerLocationService`.
-3. `gate_nav._usd_to_api`: lat/lon from `GeoCoordinateService.usd_to_latlon`, `z` = stage Y rounded to 2 decimals. Ellipsoid height is not sent. Y is not snapped to the NavMesh.
+3. `gate_nav._usd_to_api`: lon/lat from `usd_to_wgs84_rh`, `z` = stage Y rounded to 2 decimals. Ellipsoid height is not sent. Y is not snapped to the NavMesh.
 
 ### Pipeline A module
 
