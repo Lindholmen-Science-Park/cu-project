@@ -2,6 +2,7 @@ import React from 'react';
 import {
     ArrowLeftIcon,
     DirectionsIcon,
+    TeleportMeIcon,
     DestinationIcon,
     InverseIcon,
     LocationPinIcon,
@@ -68,6 +69,24 @@ export function GetDirectionsButtonIcon({
             className={withNavClass('cu-get-directions-btn__icon nav-icon nav-icon--get-directions', className)}
             width={width}
             height={height}
+            {...rest}
+        />
+    );
+}
+
+/** Shared 20×20 glyph for the seat-panel “Teleport me” pill (same chrome as Get directions). */
+export function TeleportMeButtonIcon({
+    className,
+    width = 20,
+    height = 20,
+    ...rest
+}: NavigationIconProps) {
+    return (
+        <TeleportMeIcon
+            className={withNavClass('cu-teleport-me-btn__icon nav-icon nav-icon--teleport-me', className)}
+            width={width}
+            height={height}
+            fit="contain"
             {...rest}
         />
     );

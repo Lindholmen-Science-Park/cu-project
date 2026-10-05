@@ -1,5 +1,5 @@
 ---
-description: USD editing (dev) — vertex nudge, markers, copy coords, pose clipboard, persistent edit sublayer.
+description: USD editing — vertex nudge, markers, copy coords, pose clipboard, persistent edit sublayer. Production base kit.
 globs:
   - kit-app-template-main/source/extensions/younite.usd_edit_extension/**
   - web-viewer-sample-main/src/features/dev/controls/UsdEditPanel.tsx
@@ -13,13 +13,13 @@ status: stable
 
 Lightweight "super-admin" mode for making small geometry and transform adjustments to the scene through the streaming web UI without opening Composer. Edits are written to a dedicated sublayer (`usd_edits.usda`) so original scene files are never modified.
 
-**Dev-only** — loaded in `younite.usd_viewer_streaming_dev.kit` (order 1200).
+Loaded from `younite.usd_viewer_streaming_base.kit` (order 1200). The dev kit inherits it. The Tools menu entry is still the developer viewer layout.
 
 ## Invariants
 - Writes only `usd_edits.usda` (dedicated sublayer). Never mutate original scene layers.
 - Arm-to-pick: after a selection, scene clicks are navigation until "Pick Prim/Vertex" re-arms (`usdEditIntent`).
 - Marker copy → CMS `placement` clipboard; coordinate probe is session-only (`copyLocationCoordinates`).
-- Dev kit only — not production streaming.
+- Production streaming includes this extension. Do not move it back to the dev kit only.
 
 ## Key files
 - `younite.usd_edit_extension/` (`edit_layer_manager.py`, vertex / transform / marker services)
@@ -28,7 +28,7 @@ Lightweight "super-admin" mode for making small geometry and transform adjustmen
 ## Do not
 - Persist probe markers into the edit sublayer (clipboard probe is session-only).
 - Leave `usdEditIntent` armed after a successful pick (auto-disarm on Kit select events).
-- Add this extension to the production `.kit`.
+- Remove this extension from the production base `.kit`.
 
 ## Appendix — skip unless debugging this subsystem
 
@@ -199,7 +199,7 @@ Separate from USD Edit — **session-only** coordinate picking for CMS admins. N
 1. **Place on ground** arms placement (`copyLocationCoordinates.armPlacement`).
 2. Next scene click (pick intent `copyLocationCoordinates`) creates `/World/CopyLocationCoordinatesProbe` on the **session layer** with a cyan dot child and yellow facing arrow (`placement_helpers.show_facing_direction_line`).
 3. Panel nudges position/rotation (`copyLocationCoordinates.nudgeTranslate` / `.nudgeRotate`).
-4. **Copy location JSON** → `copyLocationCoordinates.copyWorldTransform` → `copyLocationCoordinatesWorldTransform` → browser clipboard. Default `geo` is WGS84 latitude, longitude, and stage Y (`axisOrder: latLonHeight`), from the same CBO frame as Gate waypoint placement. Marker copy still emits EPSG:5845.
+4. **Copy location JSON** → `copyLocationCoordinates.copyWorldTransform` → `copyLocationCoordinatesWorldTransform` → browser clipboard. Default `geo` is WGS84 latitude, longitude, and stage Y (`axisOrder: latLonHeight`), from `stage_core` `gate_frame.usd_to_wgs84_rh` (same CBO frame as Gate waypoint placement). That module is on the production kit. Marker copy still emits EPSG:5845.
 5. **Exit** → `copyLocationCoordinates.exitMode` removes all session prims.
 
 Mutually exclusive with USD Edit mode (opening one closes the other).

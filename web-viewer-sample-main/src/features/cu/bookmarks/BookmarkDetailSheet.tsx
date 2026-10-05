@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookmarkEditIcon, BookmarkLocationPinIcon } from './BookmarkIcons';
 import { GetDirectionsButtonIcon } from '../../streaming/widgets/NavigationIcons';
+import TeleportMeButton from '../../streaming/widgets/TeleportMeButton';
 import PoiSheetHeaderActions from './PoiSheetHeaderActions';
 import { useControl, useEnvironment, useNavigation } from '../../streaming/contexts';
 import type { BookmarkEntry } from './bookmarkTypes';
@@ -104,13 +105,7 @@ const BookmarkDetailSheet: React.FC<BookmarkDetailSheetProps> = ({
                         {t('bookmarks.getDirections')}
                     </button>
                     {canNavigate ? (
-                        <button
-                            type="button"
-                            className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
-                            onClick={handleTeleport}
-                        >
-                            {t('bookmarks.teleportThere')}
-                        </button>
+                        <TeleportMeButton onClick={handleTeleport} />
                     ) : null}
                 </div>
             </div>

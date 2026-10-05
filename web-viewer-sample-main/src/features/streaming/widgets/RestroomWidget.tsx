@@ -8,6 +8,7 @@ import { PanelCloseIcon } from '../../cu/controls/settings-icons/SettingsIcons';
 import { FigmaCheckbox } from '../../../components/FigmaCheckbox';
 import { BackReverseIcon, FunnelIcon } from '@icons/FigmaIcons';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
+import TeleportMeButton from './TeleportMeButton';
 import { resolvePoiLocalizedTitle } from '../utils/poiLocalizedTitle';
 import PoiMetadataRows from '../../cu/widgets/PoiMetadataRows';
 import {
@@ -520,17 +521,13 @@ const RestroomWidget: React.FC = () => {
                                 {isMoving ? t('common.stop') : t('search.toiletGetDirections')}
                             </button>
                             {activePrimPath ? (
-                                <button
-                                    type="button"
-                                    className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele"
+                                <TeleportMeButton
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'poi_nav' }); } catch { /* ignore */ }
                                         appUI.dismissSearchFlowForTeleport();
                                         onTeleport(activePrimPath);
                                     }}
-                                >
-                                    {t('search.toiletTeleportThere')}
-                                </button>
+                                />
                             ) : null}
                         </div>
                         <PoiMetadataRows

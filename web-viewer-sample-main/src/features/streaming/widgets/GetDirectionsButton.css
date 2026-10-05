@@ -8,7 +8,9 @@
 }
 
 .cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.nav-icon,
-.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.cu-settings-fa-icon {
+.cu-seat-panel__btn--primary:disabled .cu-get-directions-btn__icon.cu-settings-fa-icon,
+.cu-seat-panel__btn--primary:disabled .cu-teleport-me-btn__icon.nav-icon,
+.cu-seat-panel__btn--primary:disabled .cu-teleport-me-btn__icon.cu-settings-fa-icon {
     color: rgba(220, 255, 125, 0.55);
 }
 

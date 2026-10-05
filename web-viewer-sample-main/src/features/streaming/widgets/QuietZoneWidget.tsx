@@ -5,6 +5,7 @@ import { useNavigation, useAppUI, useEnvironment } from '../contexts';
 import { sendMessage } from '../messaging';
 import PanelCloseButton from '../../cu/controls/PanelCloseButton';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
+import TeleportMeButton from './TeleportMeButton';
 import {
     QuietZoneCardIcon,
     QuietZoneMetaClockIcon,
@@ -349,17 +350,13 @@ const QuietZoneWidget: React.FC = () => {
                                 {isMoving ? t('common.stop') : t('search.toiletGetDirections')}
                             </button>
                             {activePrimPath ? (
-                                <button
-                                    type="button"
-                                    className="cu-outlined-pill-btn cu-quiet-widget__btn cu-quiet-widget__btn--tele"
+                                <TeleportMeButton
                                     onClick={() => {
                                         try { sendMessage('navmeshRouteStop', { routeId: 'quiet_zone_nav' }); } catch { /* ignore */ }
                                         appUI.dismissSearchFlowForTeleport();
                                         onTeleport(activePrimPath);
                                     }}
-                                >
-                                    {t('search.toiletTeleportThere')}
-                                </button>
+                                />
                             ) : null}
                         </div>
                         <div className="cu-quiet-widget__sheet-info">

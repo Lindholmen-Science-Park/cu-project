@@ -12,6 +12,7 @@ import { beginViewTransition } from '../viewTransition';
 import PoiSheetHeaderActions from '../../cu/bookmarks/PoiSheetHeaderActions';
 import { BookmarkLocationPinIcon } from '../../cu/bookmarks/BookmarkIcons';
 import { GetDirectionsButtonIcon } from './NavigationIcons';
+import TeleportMeButton from './TeleportMeButton';
 import {
     adHocBookmarkSaveInput,
     adHocLocationLabel,
@@ -271,9 +272,7 @@ const MapMarkerPoiSheet: React.FC = () => {
                         {t('search.toiletGetDirections')}
                     </button>
                     {canTeleport ? (
-                        <button type="button" className="cu-outlined-pill-btn cu-restroom-widget__btn cu-restroom-widget__btn--tele" onClick={handleTeleport}>
-                            {t('search.toiletTeleportThere')}
-                        </button>
+                        <TeleportMeButton onClick={handleTeleport} />
                     ) : null}
                 </div>
                 {showWheelchairRow ? (

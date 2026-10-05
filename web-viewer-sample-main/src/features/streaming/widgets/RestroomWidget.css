@@ -740,18 +740,6 @@ img.cu-restroom-widget__filter-type-icon {
     filter: brightness(1.05);
 }
 
-.cu-restroom-widget__btn--tele {
-    display: flex;
-    padding: 14px 16px;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 110%;
-    text-align: right;
-}
-
 .cu-restroom-widget__sheet-info {
     margin-top: 0;
     padding: 14px 16px;

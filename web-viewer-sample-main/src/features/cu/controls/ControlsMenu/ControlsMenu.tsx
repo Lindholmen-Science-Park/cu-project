@@ -2,7 +2,8 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, typ
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
 import { CUControlsSearchChipIntent } from '../../types';
-import { SEARCH_SUGGESTION_CHIPS } from './searchSuggestionChips';
+import { SEARCH_SUGGESTION_CHIPS, searchSuggestionFromChatActions } from './searchSuggestionChips';
+import { seatFindPrefillFromPayload } from '../../../../services/aiChatActions';
 import { useVoiceSearch } from '../../hooks/useVoiceSearch';
 import { searchChatPortraitSrc } from '@icons/npcPortraitIcons';
 import { useChat, useAppUI, useNavigation, useEnvironment } from '../../../streaming/contexts';
@@ -52,6 +53,16 @@ function ControlsMenu({
     const aiTyping = chat.avatarAgentTyping;
     const { t, i18n } = useTranslation();
     const [searchText, setSearchText] = useState('');
+    /**
+     * Cards named by the Saga reply that arrived during this search visit.
+     * Cleared when search closes so the next open shows every card again.
+     */
+    const [searchVisitSuggestion, setSearchVisitSuggestion] = useState<{
+        intents: readonly CUControlsSearchChipIntent[];
+        seatPayload: Record<string, unknown> | null;
+    } | null>(null);
+    const appliedSearchMessageRef = useRef<typeof chat.lastSearchAssistantMessage>(null);
+    const lastSearchAssistantMessage = chat.lastSearchAssistantMessage;
     const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(
         () =>
             isVisualCaptureMode() &&
@@ -119,6 +130,23 @@ function ControlsMenu({
         if (!isSearchOverlayOpen) setSearchText('');
     }, [isSearchOverlayOpen]);
 
+    // A reply that arrives while search is open can narrow the cards to the
+    // tool it names. Closing search consumes that reply so the next visit
+    // shows every card, even though the conversation still has the message.
+    useLayoutEffect(() => {
+        if (!isSearchOverlayOpen) {
+            setSearchVisitSuggestion(null);
+            if (lastSearchAssistantMessage) {
+                appliedSearchMessageRef.current = lastSearchAssistantMessage;
+            }
+            return;
+        }
+        if (!lastSearchAssistantMessage) return;
+        if (lastSearchAssistantMessage === appliedSearchMessageRef.current) return;
+        appliedSearchMessageRef.current = lastSearchAssistantMessage;
+        setSearchVisitSuggestion(searchSuggestionFromChatActions(lastSearchAssistantMessage.chatActions));
+    }, [isSearchOverlayOpen, lastSearchAssistantMessage]);
+
     // Stop voice recognition when search overlay closes
     useEffect(() => {
         if (!isSearchOverlayOpen) cleanupVoiceSearch();
@@ -126,9 +154,17 @@ function ControlsMenu({
 
     const filteredChips = useMemo(() => {
         const q = searchText.trim().toLowerCase();
-        if (!q) return SEARCH_SUGGESTION_CHIPS;
-        return SEARCH_SUGGESTION_CHIPS.filter((c) => t(c.labelKey).toLowerCase().includes(q));
-    }, [searchText, t]);
+        if (q) {
+            return SEARCH_SUGGESTION_CHIPS.filter((c) => t(c.labelKey).toLowerCase().includes(q));
+        }
+        if (searchVisitSuggestion && searchVisitSuggestion.intents.length > 0) {
+            const narrowed = SEARCH_SUGGESTION_CHIPS.filter((c) =>
+                searchVisitSuggestion.intents.includes(c.intent),
+            );
+            if (narrowed.length > 0) return narrowed;
+        }
+        return SEARCH_SUGGESTION_CHIPS;
+    }, [searchText, searchVisitSuggestion, t]);
 
     // Search chips keep the search overlay mounted behind seat / toilet / quiet.
     // When that child UI closes (sheet X / nav overlay X), return to the search card view.
@@ -182,6 +218,10 @@ function ControlsMenu({
             setSearchText(t(chipLabelKey));
             return;
         }
+        if (intent === 'seat' && searchVisitSuggestion?.seatPayload) {
+            const prefill = seatFindPrefillFromPayload(searchVisitSuggestion.seatPayload);
+            if (prefill) appUI.requestSeatFindPrefill(prefill);
+        }
         // Do not mirror the chip label into `searchText` — pressed styling uses `activeSearchChipIntent` + filter match.
         setSearchText('');
         setActiveSearchChipIntent(intent);
@@ -218,6 +258,7 @@ function ControlsMenu({
         if (!isSearchOverlayOpen) {
             flushSync(() => setIsSearchOverlayOpen(true));
         }
+        setSearchVisitSuggestion(null);
         onSendToAI?.(q);
         setSearchText('');
         queueMicrotask(() => searchInputRef.current?.blur());

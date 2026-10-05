@@ -92,6 +92,8 @@ export interface ChatContextType {
     welcomeAvatarChatConfig: AvatarChatConfig;
     lastAIResponseText?: string;
     lastAIResponseIsError?: boolean;
+    /** Latest Saga reply that was sent from search. Absent once Open Chat clears that flag. */
+    lastSearchAssistantMessage?: AvatarChatMessage;
     handleChatClose: () => void;
     handleChatBack: (() => void) | undefined;
     handleChatSend: (text: string) => void;
@@ -454,6 +456,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         welcomeAvatarChatConfig,
         lastAIResponseText: lastAIResponse?.text,
         lastAIResponseIsError: lastAIResponse?.isError,
+        lastSearchAssistantMessage: lastAIResponse,
         handleChatClose,
         handleChatBack,
         handleChatSend,
