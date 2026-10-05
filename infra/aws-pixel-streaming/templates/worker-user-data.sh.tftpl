@@ -112,7 +112,21 @@ ENV
     echo "Missing worker-config/stream-supervisor.sh in artifacts bucket"
     exit 1
   fi
-  nohup /opt/goteverse/stream-supervisor.sh >/var/log/goteverse-supervisor.log 2>&1 &
+  if [ -f /opt/goteverse/config/prepare-worker-runtime.sh ]; then
+    cp /opt/goteverse/config/prepare-worker-runtime.sh /opt/goteverse/prepare-worker-runtime.sh
+    chmod 755 /opt/goteverse/prepare-worker-runtime.sh
+  fi
+  if [ -f /opt/goteverse/config/goteverse-streaming.service ]; then
+    cp /opt/goteverse/config/goteverse-streaming.service /etc/systemd/system/goteverse-streaming.service
+  fi
+  touch /opt/goteverse/config/bootstrap-complete
+  if [ -f /etc/systemd/system/goteverse-streaming.service ]; then
+    systemctl daemon-reload
+    systemctl enable goteverse-streaming
+    systemctl restart goteverse-streaming
+  else
+    nohup /opt/goteverse/stream-supervisor.sh >/var/log/goteverse-supervisor.log 2>&1 &
+  fi
 
   # Chatterbox and the large Whisper model stay off. They contend with Kit
   # for the GPU. CPU Piper + Faster Whisper small listens on 0.0.0.0:8088,

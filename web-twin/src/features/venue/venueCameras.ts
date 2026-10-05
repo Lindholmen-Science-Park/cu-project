@@ -44,7 +44,10 @@ function parseVenueCameras(source: string): VenueCamera[] {
     if (!serial) return [];
     const translate = /double3 xformOp:translate = \(([^)]+)\)/.exec(block)?.[1].split(',').map(Number);
     const rotate = /double3 xformOp:rotateYXZ = \(([^)]+)\)/.exec(block)?.[1].split(',').map(Number);
-    const wgs84 = /WGS84\s+(-?[\d.]+),\s*(-?[\d.]+)/.exec(metadata(block, 'description'));
+    const description = metadata(block, 'description');
+    const wgs84 = /WGS84\s+(-?[\d.]+),\s*(-?[\d.]+)/.exec(description);
+    const localCm = /OV\s+(-?[\d.]+),\s*(-?[\d.]+),\s*(-?[\d.]+)/.exec(description);
+    const localAim = /yaw\s+(-?[\d.]+)\s+pitch\s+(-?[\d.]+)/.exec(description);
     if (!translate || translate.length !== 3 || !rotate || rotate.length !== 3 || !wgs84) {
       throw new Error(`Invalid venue camera definition: ${match[1]}`);
     }
@@ -52,11 +55,12 @@ function parseVenueCameras(source: string): VenueCamera[] {
       id: metadata(block, 'publicCameraId') || provisional?.id || match[1].replace('camera_', '').replace(/_/g, '-'),
       serial,
       sourceReference: metadata(block, 'sourceReference') || provisional?.sourceReference || '',
-      worldX: translate[0],
-      worldY: translate[1],
-      worldZ: translate[2],
-      pitchDeg: rotate[0],
-      yawDeg: rotate[1],
+      // USDA translate is city metres. The venue schematic is the OV centimetre frame.
+      worldX: localCm ? Number(localCm[1]) : translate[0],
+      worldY: localCm ? Number(localCm[2]) : translate[1],
+      worldZ: localCm ? Number(localCm[3]) : translate[2],
+      pitchDeg: localAim ? Number(localAim[2]) : rotate[0],
+      yawDeg: localAim ? Number(localAim[1]) : rotate[1],
       latitude: Number(wgs84[1]),
       longitude: Number(wgs84[2]),
     }];

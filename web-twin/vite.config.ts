@@ -3,6 +3,7 @@ import { resolve } from 'path';
 import react from '@vitejs/plugin-react';
 
 import { cmsMediaProxyPlugin } from './vite.media-proxy';
+import { vtLabsProxyPlugin } from './vite.vt-labs-proxy';
 
 const DEFAULT_GATE_ROUTE_URL = 'https://citylab.gate-ai.eu/wayfinding/api/route';
 
@@ -68,7 +69,7 @@ export default defineConfig(({ command, mode }) => {
   const cmsBase = String(env.VITE_CMS_API_BASE_URL || env.CMS_API_BASE_URL || '').replace(/\/+$/, '');
 
   return {
-    plugins: [react(), cmsMediaProxyPlugin()],
+    plugins: [react(), cmsMediaProxyPlugin(), vtLabsProxyPlugin()],
     // Production (and Terraform S3 prefix) is /web-twin on the landing-page CloudFront.
     // Local `npm run dev` stays at / for a shorter URL.
     base: command === 'build' ? '/web-twin/' : '/',

@@ -910,6 +910,17 @@ html[data-theme='dark'] .settings-radio input {
   background: var(--younite-cream);
 }
 
+.venue-stage--map {
+  display: flex;
+  flex-direction: column;
+}
+
+.venue-stage--map .venue-stage__viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
 .venue-root {
   position: relative;
   height: 100%;
@@ -1100,13 +1111,6 @@ html[data-theme='dark'] .settings-radio input {
   --camera-color: #8a8a8a;
 }
 
-.venue-camera[data-level='low'],
-.venue-camera-heat[data-level='low'] { --camera-color: #f2c94c; }
-.venue-camera[data-level='medium'],
-.venue-camera-heat[data-level='medium'] { --camera-color: #ff702e; }
-.venue-camera[data-level='high'],
-.venue-camera-heat[data-level='high'] { --camera-color: #e82d16; }
-
 .venue-camera-heat-layer {
   position: absolute;
   inset: 0;
@@ -1206,22 +1210,28 @@ html[data-theme='dark'] .settings-radio input {
 }
 
 .venue-camera-metrics {
-  position: absolute;
-  top: 72px;
-  left: 50%;
+  position: static;
   z-index: 4;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: min(360px, calc(100% - 32px));
+  flex: 0 0 auto;
+  width: min(560px, calc(100% - 24px));
+  max-height: min(42vh, 380px);
+  margin: 0 auto max(12px, env(safe-area-inset-bottom, 0px));
+  overflow: auto;
   padding: 4px;
   border-radius: 12px;
   background: var(--off-white);
   color: var(--ink);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
-  transform: translateX(-50%);
+}
+
+.venue-camera-metrics [role='group'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 
 .venue-camera-metrics button {
+  min-height: 44px;
   padding: 8px;
   border: 0;
   border-radius: 8px;
@@ -1235,34 +1245,98 @@ html[data-theme='dark'] .settings-radio input {
   color: var(--accent-ink);
 }
 
-.venue-camera-metrics__legend {
-  grid-column: 1 / -1;
+.venue-camera-metrics .venue-forecast-days {
   display: grid;
-  grid-template-columns: 10px auto 1fr 10px auto;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px 2px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px 4px 0;
+}
+
+.venue-camera-metrics .venue-forecast-days button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  font-size: 0.68rem;
+  line-height: 1.15;
+}
+
+.venue-forecast-time {
+  display: grid;
+  gap: 2px;
+  padding: 4px 8px 8px;
+  font-size: 0.85rem;
+}
+
+.venue-forecast-bars {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  align-items: end;
+  gap: 2px;
+  height: 52px;
+}
+
+.venue-forecast-bars > span {
+  display: block;
+  height: var(--bar, 0%);
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+
+.venue-forecast-bars > span[data-state='pending'],
+.venue-forecast-bars > span[data-state='empty'] {
+  height: 8%;
+  opacity: 0.28;
+}
+
+.venue-forecast-ticks {
+  position: relative;
+  height: 1rem;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
 }
 
-.venue-camera-metrics__legend::before {
-  content: '';
-  grid-column: 3;
-  height: 5px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #f2c94c, #ff8a45, #e94b28);
+.venue-forecast-ticks > span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
-.venue-camera-metrics__legend i,
-.venue-camera-metrics__legend b {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.venue-forecast-ticks > span:first-child {
+  transform: none;
 }
 
-.venue-camera-metrics__legend i { background: #f2c94c; }
-.venue-camera-metrics__legend b { grid-column: 4; background: #e94b28; }
+.venue-forecast-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 0 8px 8px;
+  font-size: 0.85rem;
+}
+
+.venue-live-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.venue-live-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.venue-forecast-time input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+}
 
 .venue-camera-card__metrics {
   display: grid;
@@ -1294,7 +1368,7 @@ html[data-theme='dark'] .settings-radio input {
   height: 100%;
   min-width: 2px;
   border-radius: inherit;
-  background: linear-gradient(90deg, #f2c94c, #ff8a45 62%, #e94b28);
+  background: linear-gradient(90deg, #2ea043, #e6c229 50%, #e23b2b);
 }
 
 .venue-camera-meter small,

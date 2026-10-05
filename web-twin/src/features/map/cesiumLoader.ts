@@ -8,10 +8,20 @@ export type CesiumViewer = {
     lookAt: (target: CesiumCartesian, offset: CesiumCartesian) => void;
     lookAtTransform: (transform: CesiumCartesian) => void;
     getPickRay: (windowPosition: { x: number; y: number }) => CesiumCartesian | undefined;
+    computeViewRectangle: () => { north: number; south: number; east: number; west: number } | undefined;
+    moveEnd: { addEventListener: (fn: () => void) => void; removeEventListener: (fn: () => void) => void };
   };
   entities: {
     removeAll: () => void;
-    add: (entity: Record<string, unknown>) => void;
+    add: (entity: Record<string, unknown>) => { id?: string };
+    remove: (entity: { id?: string }) => void;
+    getById: (id: string) => {
+      id?: string;
+      position?: CesiumCartesian;
+      point?: { color?: CesiumCartesian };
+      label?: { text?: string };
+    } | undefined;
+    values: Iterable<{ id?: string }>;
   };
   scene: {
     canvas: HTMLCanvasElement;
